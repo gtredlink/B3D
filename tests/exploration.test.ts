@@ -20,10 +20,12 @@ import { lecteur, lireCoordonnees, lireLot, type Lot, type Rectangle } from "../
 import type { TuileReelle } from "../src/carte/explo/tuile.ts";
 import { regrouper, TuilesEnDirect, type Message } from "../src/carte/explo/tuilesEnDirect.ts";
 import { TraficReseau } from "../src/trafic.ts";
+import { garesOsm } from "../src/carte/explo/peages.ts";
 import { osmSain } from "../src/carte/explo/assainir.ts";
 import { controler, saine } from "../src/carte/explo/controleTuile.ts";
 import { routesOsm } from "../src/carte/explo/osm.ts";
 import { limiteLegale } from "../src/carte/limites.ts";
+import { nomRoute } from "../src/carte/explo/donneesTuile.ts";
 
 const brut = JSON.parse(fs.readFileSync(new URL("./donnees/extrait-ville.json", import.meta.url), "utf8"));
 const alt = (x: number, y: number) => 60 + 18 * Math.sin(x / 700) + 12 * Math.cos(y / 520); // relief inventé, mais doux et continu
@@ -250,4 +252,80 @@ test("péage : l'autoroute continue sur l'esplanade que le relevé ne dessine pa
   const t = convertirTuile({ ...l, routes: [f(1, 716_000, 716_300, plein), f(2, 716_300, 716_600, vide), f(3, 716_600, 717_100, plein)] } as unknown as Lot, 716, 7007);
   const R = jouer(A, new Map([...lues, [A, t]])).donnees.routes.filter((r) => r.importance === 1 && !r.voisine); assert.ok(R.length >= 1); for (const r of R) { assert.equal(r.voies, 3); assert.ok(r.largeur >= 13); }
   assert.ok(R.reduce((s, r) => s + r.points[r.points.length - 1].s, 0) > 950, "trou dans l'autoroute");
+});
+
+test("2×2 voies à une limite de tuiles : même axe, même largeur et même cap des deux côtés, sans herbe en travers, même au coin et pour un changement de voies", () => {
+  const base = { importance: "1", etat_de_l_objet: "En service", acces_vehicule_leger: "Libre", sens_de_circulation: "Sens direct", position_par_rapport_au_sol: "0", cpx_numero: "A1", nature: "Type autoroutier", fictif: false };
+  // Les deux chaussées passent de part et d'autre du coin commun à quatre tuiles, ou franchissent la limite là où l'une d'elles change de tronçon et de nombre de voies.
+  const cas: [string, [number, number], [number, number], number | null][] = [["coin", [716_300, 7_007_370], [717_700, 7_006_630], null], ["changement de voies", [716_200, 7_007_480], [717_800, 7_007_560], 0.56], ["fin de tronçon sur la limite", [716_200, 7_007_480], [717_800, 7_007_560], 0.5]];
+  for (const [nom, p, q, coupe] of cas) {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, ny = (q[0] - p[0]) / L, en = (u: number, d: number) => [p[0] + (q[0] - p[0]) * u + nx * d, p[1] + (q[1] - p[1]) * u + ny * d, 50];
+    const f = (id: string, d: number, u0: number, u1: number, v: number) => ({ type: "Feature", properties: { ...base, cleabs: id, nombre_de_voies: v, largeur_de_chaussee: v * 3.5 }, geometry: { type: "LineString", coordinates: Array.from({ length: 9 }, (_, i) => en(u0 + ((u1 - u0) * i) / 8, d)) } });
+    const routes = [...(coupe ? [f("T1", -8, 0, coupe, 4), f("T2", -8, coupe, 1, 3)] : [f("T1", -8, 0, 1, 3)]), f("T3", 8, 1, 0, 3)];
+    const l = { ...lot({ e: 715, n: 7005, le: 4, ln: 4 }), routes, batiments: [], eaux: [], habitations: [] } as unknown as Lot, tuiles = new Map<string, TuileReelle>();
+    for (let e = 715; e < 719; e++) for (let n = 7005; n < 7009; n++) tuiles.set(`${e}_${n}`, controler(convertirTuile(l, e, n)).tuile);
+    const c = new CarteGlissante("t", "t", O); for (const k of ["716_7006", "717_7006", "716_7007", "717_7007"]) { const { donnees, carte } = jouer(k, tuiles); c.ajouter(k, donnees, carte); }
+    const R = c.routes.filter((r) => r.importance === 1 && !r.voisine); assert.ok(R.length > 1 && R.every((r) => r.terrePlein), `${nom} : une chaussée reste seule (${R.map((r) => r.id)})`);
+    let cousus = 0; for (const n of c.noeuds) { if (!n.cle?.endsWith("c")) continue; const l = R.filter((r) => r.noeudDepart === n.id || r.noeudArrivee === n.id); if (l.length !== 2) continue; cousus++;
+      const [a, b] = l.map((r) => { const fin = r.noeudArrivee === n.id, i = fin ? r.points.length - 1 : 0, p = r.points[i], g = fin ? 1 : -1; return { p, tx: p.tx * g, tz: p.tz * g, larg: r.largeur + (r.surLargeurD?.[i] ?? 0) + (r.surLargeurG?.[i] ?? 0) }; });
+      assert.ok(Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) < 0.03 && Math.abs(a.p.y - b.p.y) < 0.03, `${nom} : axe décousu`); assert.ok(a.tx * b.tx + a.tz * b.tz < -0.9995, `${nom} : cap différent`); assert.ok(Math.abs(a.larg - b.larg) < 0.15, `${nom} : largeur ${a.larg} contre ${b.larg}`); }
+    assert.ok(cousus >= 1, `${nom} : aucune couture`);
+    // D'un bout à l'autre du trajet, le sol porte la chaussée des deux sens.
+    for (let u = 0.12; u < 0.88; u += 2 / L) for (const d of [-10, 10]) { const [e, n] = en(u, d), x = e - O.e, z = O.n - n, m = Math.min(...R.flatMap((r) => r.points.map((p, i) => { const s = (x - p.x) * p.tx + (z - p.z) * p.tz, t = Math.abs((x - p.x) * -p.tz + (z - p.z) * p.tx); return Math.abs(s) < 4 ? t - r.largeur / 2 : Infinity; }))); assert.ok(m < 0, `${nom} : herbe en travers à ${(u * L).toFixed(0)} m, ${d} m de l'axe`); }
+  }
+});
+
+test("autoroute longée par une voie à double sens qui y débouche : le flot file, personne en travers, ni saut de file, ni usager à contre-courant", () => {
+  const P = (x0: number, z0: number, x1: number, z1: number) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 5); return Array.from({ length: n + 1 }, (_, i) => ({ x: x0 + ((x1 - x0) * i) / n, y: 0, z: z0 + ((z1 - z0) * i) / n, tx: (x1 - x0) / L, tz: (z1 - z0) / L, courbure: 0, devers: 0, s: (L * i) / n })); };
+  const tp = { terrePlein: { demi: 1.5, coupures: [] } } as unknown as Partial<TronconRoute>, routes = [
+    droite("a", 900, 0, { ...tp, largeur: 35.7, voies: 8, noeudDepart: 0, noeudArrivee: 1 }), droite("b", 0, -900, { ...tp, largeur: 28.7, voies: 6, noeudDepart: 1, noeudArrivee: 2 }),
+    droite("c", 0, -500, { importance: 2, largeur: 6.5, voies: 2, vitesseMax: 90, affichee: 90, noeudDepart: 1, noeudArrivee: 3, points: P(10, 0, 40, -500) })];
+  const noeuds = [[0, 900, 1], [0, 0, 3], [0, -900, 1], [40, -500, 1]].map(([x, z, bras], id) => ({ id, x, y: 0, z, nom: "", rayon: id === 3 ? 7 : 0, bras, voie: "passage" }));
+  const T = new TraficReseau(routes, noeuds as any) as any, j = { x: 60, z: 60, y: 0, cap: 0, vitesse: 0, u: 0, v: 0, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1 }, genre: "voiture" }; T.graine = 5; T.erreurs = 0; T.regler(24, j.x, j.z);
+  const av = new Map<number, { x: number; z: number }>(); let vus = 0;
+  for (let t = 0; t < 60; t += 1 / 30) { T.pas(1 / 30, j); T.usagers.forEach((o: any, i: number) => { const a = av.get(i), st = T.etats[i], r = T.routes[st.route].r; av.set(i, { x: o.x, z: o.z }); if (!a || o.libre > 0 || st.sommeil > 0 || Math.abs(o.z) > 850) return;
+    assert.notEqual(r.id, "c", "usager engagé dans une voie sans issue"); const dx = o.x - a.x, dz = o.z - a.z; if (Math.hypot(dx, dz) > 15) return; vus++;
+    assert.ok(Math.abs(dx * Math.cos(o.cap) + dz * Math.sin(o.cap)) < 0.12 + (o.vit / 30) * 0.25, `saut de ${Math.hypot(dx, dz).toFixed(2)} m en ${o.z.toFixed(0)}`); assert.ok(Math.abs(Math.sin(o.cap)) < 0.35, `en travers en ${o.z.toFixed(0)}`); assert.ok(o.vit > 30 / 3.6, `${(o.vit * 3.6).toFixed(0)} km/h en ${o.z.toFixed(0)}`); }); }
+  assert.ok(vus > 5000, `${vus} relevés`);
+});
+test("noms : « Autoroute » reste aux autoroutes, une route nationale ou fédérale à chaussées séparées est une voie rapide", () => {
+  for (const [a, b] of [["Autoroute A 48", "Autoroute A 48"], ["Autoroute A2", "Autoroute A2"], ["Autoroute M6", "Autoroute M6"], ["Autoroute E411", "Autoroute E411"], ["Autoroute B 258", "Voie rapide B 258"], ["Autoroute K 44", "Voie rapide K 44"], ["Autoroute N104", "Voie rapide N104"], ["Autoroute", "Voie rapide"], ["Rue de l'Autoroute", "Rue de l'Autoroute"]]) assert.equal(nomRoute(a), b);
+});
+
+test("gare de péage : plateforme continue d'une tuile à l'autre, couloirs libres, et chacun passe par le sien en ralentissant", () => {
+  const base = { importance: "1", etat_de_l_objet: "En service", acces_vehicule_leger: "A péage", sens_de_circulation: "Sens direct", position_par_rapport_au_sol: "0", cpx_numero: "A1", nature: "Type autoroutier", fictif: false, nombre_de_voies: 3, largeur_de_chaussee: 11 };
+  // La barrière est à 60 m de la limite entre les deux tuiles : l'esplanade déborde des deux côtés.
+  const f = (cleabs: string, y: number, a: number, b: number) => ({ type: "Feature", properties: { ...base, cleabs }, geometry: { type: "LineString", coordinates: Array.from({ length: 9 }, (_, i) => [a + ((b - a) * i) / 8, y, 50]) } }), E = 717_060, N = 7_007_500;
+  const emprise = { type: "Feature", properties: { cleabs: "P1", nature: "Péage" }, geometry: { type: "Polygon", coordinates: [[[E - 300, N - 20], [E - 50, N - 60], [E + 50, N - 60], [E + 300, N - 20], [E + 300, N + 20], [E + 50, N + 60], [E - 50, N + 60], [E - 300, N + 20], [E - 300, N - 20]]] } };
+  const l = { ...lot({ e: 715, n: 7006, le: 4, ln: 3 }), routes: [f("T1", N - 9, 716_100, 717_900), f("T2", N + 9, 717_900, 716_100)], batiments: [], eaux: [], habitations: [] } as unknown as Lot, tuiles = (peages: unknown[]) => { const m = new Map<string, TuileReelle>(); for (let e = 715; e < 719; e++) for (let n = 7006; n < 7009; n++) m.set(`${e}_${n}`, controler(convertirTuile({ ...l, peages } as unknown as Lot, e, n)).tuile); return m; };
+  const T = tuiles([emprise]), c = new CarteGlissante("t", "t", O), gares = []; for (const k of [A, B]) { const { donnees, carte } = jouer(k, T); c.ajouter(k, donnees, carte); gares.push(...(donnees.peages ?? [])); }
+  assert.equal(gares.length, 1, "une gare, dessinée par une seule tuile"); const g = gares[0]; assert.ok(Math.abs(g.x - (E - O.e)) < 8 && Math.abs(g.z - (O.n - N)) < 8); assert.ok(g.couloirs.length >= 12 && g.couloirs.length % 2 === 0, `${g.couloirs.length} couloirs`);
+  const R = c.routes.filter((r) => !r.voisine), larg = (r: TronconRoute, i: number) => r.largeur + (r.surLargeurD?.[i] ?? 0) + (r.surLargeurG?.[i] ?? 0); assert.ok(R.length >= 2 && R.every((r) => r.peage && r.terrePlein));
+  for (const r of R) for (let i = 1; i < r.points.length; i++) assert.ok(Math.abs(larg(r, i) - larg(r, i - 1)) / 2 < 0.6 * (r.points[i].s - r.points[i - 1].s), `évasement brusque en ${r.points[i].s.toFixed(0)}`);
+  const bouts = R.flatMap((r) => [0, r.points.length - 1].map((i) => ({ x: r.points[i].x, z: r.points[i].z, w: larg(r, i) }))), joint = bouts.filter((p) => bouts.some((q) => q !== p && Math.hypot(p.x - q.x, p.z - q.z) < 0.1)); assert.ok(joint.length >= 2 && Math.abs(joint[0].w - joint[1].w) < 0.2 && joint[0].w > 50, "largeur rompue à la limite");
+  for (const q of g.couloirs) { let av: number | null = null; for (let s = -45; s <= 45; s += 0.5) { const x = q.x + Math.sin(q.cap) * s, z = q.z - Math.cos(q.cap) * s, h = c.hauteurSol(x, z); assert.ok(c.lireSol(x, z).mu > 0.9, `couloir hors chaussée à ${s} m`); if (av !== null) assert.ok(Math.abs(h - av) < 0.06, `marche de ${Math.abs(h - av).toFixed(2)} m`); av = h; for (const o of c.autour(x, z)) { if (o.nom === "un îlot du péage" && o.forme === "boite") assert.ok(Math.abs((x - o.x) * Math.cos(o.cap) + (z - o.z) * Math.sin(o.cap)) > o.dl + 1.3, "îlot dans le couloir"); } } }
+  const trafic = new TraficReseau(R, c.noeuds) as any, j = { x: g.x, z: g.z + 200, y: -500, cap: 0, vitesse: 0, u: 0, v: 0, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1 }, genre: "voiture" }; trafic.graine = 5; trafic.erreurs = 0; trafic.regler(24, j.x, j.z);
+  const avant = new Map<number, number>(), pris = new Set<number>(); let passages = 0;
+  for (let t = 0; t < 90; t += 1 / 30) { trafic.pas(1 / 30, j); trafic.usagers.forEach((o: any, i: number) => { const a = avant.get(i), dx = o.x - g.x; if (trafic.etats[i].sommeil > 0) { avant.delete(i); return; } avant.set(i, dx); assert.ok(!o.libre, "accident au péage"); if (a === undefined || a > 0 === dx > 0 || Math.abs(a - dx) > 5) return;
+    passages++; const e = g.couloirs.map((q, k) => [Math.hypot(q.x - o.x, q.z - o.z), k]).sort((p, q) => p[0] - q[0])[0]; pris.add(e[1]); assert.ok(e[0] < 0.7, `à ${e[0].toFixed(2)} m de l'axe du couloir`); assert.ok(o.vit < 45 / 3.6, `${(o.vit * 3.6).toFixed(0)} km/h à la barrière`); }); }
+  assert.ok(passages >= 8 && pris.size >= 4, `${passages} passages, ${pris.size} couloirs`);
+  const sans = jouer(B, tuiles([])).donnees; assert.ok(!sans.peages && sans.routes.every((r) => !r.peage), "pas d'emprise relevée, pas de gare");
+});
+
+test("péage hors de France : les cabines alignées font une seule barrière, axée sur la voie qui les porte", () => {
+  const voie = (id: number, y: number, n: number) => ({ type: "way", id, tags: { highway: "motorway" }, nodes: [id * 10, n, id * 10 + 1], geometry: [[0, y], [50, y], [100, y]].map(([lon, lat]) => ({ lon, lat })) }), cabine = (id: number, y: number) => ({ type: "node", id, lon: 50, lat: y, tags: { barrier: "toll_booth" } });
+  const l = garesOsm([voie(1, 0, 901), voie(2, 6, 902), voie(3, 12, 903), cabine(901, 0), cabine(902, 6), cabine(903, 12)] as any, (q) => [q.lon, q.lat]); assert.equal(l.length, 1); assert.ok(Math.abs(l[0].ux) > 0.99); assert.equal(l[0].passages.length, 3);
+});
+
+test("altitude mal saisie sur une route au sol : le terrain la remplace", () => {
+  const l = lot({ e: 716, n: 7007, le: 1, ln: 1 }), y = 7_007_500, xs = [716_100, 716_300, 716_500, 716_700, 716_900], f = (z: (x: number) => number) => ({ type: "Feature", properties: { cleabs: "T1", importance: "3", etat_de_l_objet: "En service", acces_vehicule_leger: "Libre", sens_de_circulation: "Double sens", position_par_rapport_au_sol: "0", nature: "Route à 1 chaussée", nombre_de_voies: 2, largeur_de_chaussee: 6, fictif: false }, geometry: { type: "LineString", coordinates: xs.map((x) => [x, y, z(x)]) } });
+  const t = (z: (x: number) => number) => jouer(A, new Map([...lues, [A, convertirTuile({ ...structuredClone(l), routes: [f(z)] } as unknown as Lot, 716, 7007)]])).donnees.routes.find((r) => r.importance === 3 && !r.voisine && r.points.length > 100)!;
+  const bon = t((x) => alt(x, y)), faux = t((x) => (x === 716_500 ? 210 : alt(x, y))); assert.ok(Math.max(...faux.points.map((p, i) => Math.abs(p.y - bon.points[i].y))) < 3);
+});
+
+test("autoroute coupée au bord de la zone : qui la quitte attend hors du monde, jamais arrêté sur la voie, et personne ne se percute", () => {
+  const tp = { terrePlein: { demi: 1.5, coupures: [] }, largeur: 29.7, voies: 6 } as unknown as Partial<TronconRoute>, R = [droite("a", 450, 0, { ...tp, noeudDepart: 0, noeudArrivee: 1 }), droite("b", 0, -450, { ...tp, noeudDepart: 1, noeudArrivee: 2 })];
+  const noeuds = [450, 0, -450].map((z, id) => ({ id, x: 0, y: 0, z, nom: "", rayon: 0, bras: id === 1 ? 2 : 1, voie: "passage" })), T = new TraficReseau(R, noeuds as any) as any, j = { x: 70, z: 0, y: 0, cap: 0, vitesse: 0, u: 0, v: 0, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1 }, genre: "voiture" }; T.graine = 77; T.erreurs = 0; T.regler(40, j.x, j.z); let dormeurs = 0;
+  for (let t = 0; t < 60; t += 1 / 30) { T.pas(1 / 30, j); T.usagers.forEach((o: any, i: number) => { if (T.etats[i].sommeil > 0) { dormeurs++; assert.ok(Math.hypot(o.x, o.z) > 1e5, `usager en attente posé sur la route à t ${t.toFixed(1)}`); } assert.ok(!o.libre, `accident à t ${t.toFixed(1)}`); }); }
+  assert.ok(dormeurs > 20);
 });

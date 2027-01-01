@@ -7,9 +7,9 @@
 const { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } = require("electron");
 const fs = require("node:fs"), path = require("node:path"), { pathToFileURL } = require("node:url");
 
-const { Dossier } = require("./sauvegarde.cjs");
+const { Dossier } = require("./sauvegarde.cjs"), { MiseAJour } = require("./miseajour.cjs");
 
-const JEU = app.isPackaged ? path.join(process.resourcesPath, "jeu") : path.join(__dirname, "..", "dist");
+const LIVRE = app.isPackaged ? path.join(process.resourcesPath, "jeu") : path.join(__dirname, "..", "dist");
 const ORIGINE = "b3d://jeu";
 const essai = process.argv.find((a) => a.startsWith("--essai="))?.slice(8);
 
@@ -17,6 +17,8 @@ const essai = process.argv.find((a) => a.startsWith("--essai="))?.slice(8);
 protocol.registerSchemesAsPrivileged([{ scheme: "b3d", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 if (essai) app.setPath("userData", fs.mkdtempSync(path.join(app.getPath("temp"), "b3d-essai-")));
+/** Jeu servi : celui de l'application, ou une version plus récente reçue depuis. Choisi une fois, au lancement. */
+let JEU = LIVRE;
 
 function servir(requete) {
   const { host, pathname } = new URL(requete.url);
@@ -41,6 +43,9 @@ function ouvrir() {
     if (t.key === "F11") { e.preventDefault(); fenetre.setFullScreen(!fenetre.isFullScreen()); }
     else if (t.control && t.key.toLowerCase() === "q") { e.preventDefault(); app.quit(); }
   });
+  // Page arrêtée en pleine partie (mémoire, carte graphique) : on la rouvre, en image allégée. Une deuxième fois dans la minute, on laisse.
+  let dernier = -Infinity;
+  if (!essai) page.on("render-process-gone", (_e, d) => { if (d.reason === "clean-exit" || Date.now() - dernier < 60_000) return; dernier = Date.now(); void fenetre.loadURL(ORIGINE + "/index.html?arret"); });
   if (essai) essayer(page);
   void fenetre.loadURL(ORIGINE + "/index.html");
   return fenetre;
@@ -54,6 +59,20 @@ function garderSurDisque() {
   ipcMain.on("sauvegarde:vite", (e, texte) => { e.returnValue = deNous(e) ? dossier.ecrire(texte) : "refusé"; });
   ipcMain.handle("sauvegarde:ouvrir", async (e) => { if (!deNous(e)) return; fs.mkdirSync(dossier.chemin, { recursive: true }); await shell.openPath(dossier.chemin); });
   return dossier;
+}
+
+/** Télécharge un fichier de nos versions GitHub, en s'arrêtant au-delà de `max` octets. */
+async function prendre(url, max) {
+  const r = await net.fetch(url, { cache: "no-store", signal: AbortSignal.timeout(600_000) }); if (!r.ok || !r.body) throw new Error(`réponse ${r.status}`);
+  const l = []; let n = 0; for await (const b of r.body) { n += b.length; if (n > max) throw new Error("fichier trop gros"); l.push(b); } return Buffer.concat(l);
+}
+function suivreMisesAJour() {
+  const maj = new MiseAJour({ dossier: path.join(app.getPath("userData"), "versions"), livree: LIVRE, version: app.getVersion(), prendre, source: "https://github.com/gtredlink/B3D/releases" }), deNous = (e) => e.senderFrame?.url.startsWith(ORIGINE + "/") === true;
+  if (app.isPackaged && !essai) JEU = maj.choisir();
+  ipcMain.handle("maj:demarree", (e) => { if (deNous(e)) maj.demarree(); });
+  ipcMain.handle("maj:etat", (e) => (deNous(e) ? maj.etat : null));
+  ipcMain.handle("maj:chercher", (e) => (deNous(e) && app.isPackaged && !essai ? maj.chercher() : maj.etat));
+  ipcMain.handle("maj:relancer", (e) => { if (deNous(e) && maj.etat.genre === "prete") { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : process.env.PORTABLE_EXECUTABLE_FILE ? { execPath: process.env.PORTABLE_EXECUTABLE_FILE } : {}); app.quit(); } });
 }
 
 function essayer(page) {
@@ -77,7 +96,7 @@ else {
   app.on("window-all-closed", () => app.quit());
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
-    protocol.handle("b3d", servir); garderSurDisque();
+    suivreMisesAJour(); protocol.handle("b3d", servir); garderSurDisque();
     // Seules autorisations utiles au jeu : plein écran, écran allumé.
     const permis = new Set(["fullscreen", "screen-wake-lock"]);
     session.defaultSession.setPermissionRequestHandler((_p, droit, rendre) => rendre(permis.has(droit)));

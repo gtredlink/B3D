@@ -139,3 +139,14 @@ export class QualiteAuto {
 }
 /** Première qualité essayée : prudente au doigt et sur les petites machines. */
 export const qualiteDepart = (tactile: boolean, coeurs: number, memoire: number, bureau = false): Qualite => (bureau ? "ultra" : tactile || coeurs <= 4 || memoire <= 4 ? "moyen" : "hd");
+/**
+ * Qualité reprise au lancement. Un arrêt brutal en automatique retire un cran pour de bon.
+ * Jeu installé : chaque lancement repart de `depart` (Ultra), une baisse en route ne vaut que pour la partie ; et un choix fait
+ * sur un autre appareil, arrivé avec une sauvegarde (`ailleurs`), n'y compte pas.
+ */
+export function reprendreQualite(lus: { style?: unknown; styleAuto?: unknown; stylePlafond?: unknown; styleAppareil?: unknown }, appareil: string, bureau: boolean, brutal: boolean, premiere: Qualite) {
+  const connu = (q: unknown): q is Qualite => CRANS.includes(q as "hd"), ailleurs = bureau && !String(lus.styleAppareil ?? "").includes("×bureau");
+  const auto = ailleurs || (typeof lus.styleAuto === "boolean" ? lus.styleAuto : !["fluide", "moyen", "ultra"].includes(lus.style as string)), essaye = auto && !ailleurs && lus.styleAppareil === appareil;
+  const prevu = connu(lus.style) && (!auto || essaye) ? lus.style : premiere, style = brutal && auto ? apresArret(prevu) : prevu;
+  return { auto, style, ailleurs, depart: style, plafond: brutal && auto ? style : essaye && connu(lus.stylePlafond) ? lus.stylePlafond : bureau ? "ultra" as Qualite : "hd" as Qualite };
+}

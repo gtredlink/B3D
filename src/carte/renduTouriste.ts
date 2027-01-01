@@ -8,7 +8,7 @@ import { Atelier, toon } from "../formes.ts";
 import { creerMotoExposition } from "../modeleMotoUsager.ts";
 import { MOTOS } from "../motos.ts";
 import { Faces } from "./renduCircuit.ts";
-import { type AireTouriste, CLOTURES, DRAPEAUX, FERMETURES, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, pancarte, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
+import { type AireTouriste, DRAPEAUX, FERMETURES, GLISSIERES, GUICHET, KIOSQUE, type Motif, MURET, pancarte, PANNEAUX, PARASOLS, PAVILLON, PEAGE, PLACES, PONT_CHRONO, PORTAIL, PORTIQUE_CHRONO, RESTAURANT, TERRASSE, TOTEM } from "./touriste.ts";
 import type { Carte } from "./types.ts";
 
 type P = [number, number, number];
@@ -89,8 +89,8 @@ export class DecorTouriste {
     const parcourir = (l: readonly (readonly [number, number])[], pas: number, faire: (a: readonly [number, number], b: readonly [number, number]) => void) => { for (let i = 1; i < l.length; i++) { const [p, q] = [l[i - 1], l[i]], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / pas)); for (let k = 0; k < n; k++) faire([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n], [p[0] + ((q[0] - p[0]) * (k + 1)) / n, p[1] + ((q[1] - p[1]) * (k + 1)) / n]); } };
     for (const l of GLISSIERES) parcourir(l, 4, (p, q) => { tige(p[0], p[1] + 0.12, 0.05, 0.9, 0x7b838d, natif(...p)[1]); for (const [y0, y1, k] of [[0.28, 0.42, 0x9ba2a9], [0.42, 0.56, 0xc4cad0], [0.62, 0.76, 0x9ba2a9], [0.76, 0.9, 0xc4cad0]]) f.quad(natif(...p, y0), natif(...p, y1), natif(...q, y0), natif(...q, y1), k); });
     const grillage = new THREE.MeshStandardMaterial({ color: 0x6f7a80, transparent: true, opacity: 0.32, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide, depthWrite: false }), voile: number[] = [];
-    for (const l of CLOTURES) parcourir(l, 3, (p, q) => { tige(p[0], p[1], 0.035, 1.9, 0x46604f, natif(...p)[1]); const [A, B, C, D] = [natif(...p, 0.1), natif(...q, 0.1), natif(...p, 1.8), natif(...q, 1.8)]; voile.push(...A, ...B, ...C, ...B, ...D, ...C); for (const y of [0.1, 1.8]) f.quad(natif(...p, y - 0.03), natif(...p, y + 0.03), natif(...q, y - 0.03), natif(...q, y + 0.03), 0x46604f); });
-    { const { s0, s1, d } = PORTAIL; for (let k = 0; k < 4; k++) bloc((s0 + s1) / 2, d - 0.2, 0.07, 0.09, s1 - s0, 0.3 + k * 0.4, k % 2 ? BLANC : ROUGE); }
+    for (const l of a.clotures) parcourir(l, 3, (p, q) => { tige(p[0], p[1], 0.035, 1.9, 0x46604f, natif(...p)[1]); const [A, B, C, D] = [natif(...p, 0.1), natif(...q, 0.1), natif(...p, 1.8), natif(...q, 1.8)]; voile.push(...A, ...B, ...C, ...B, ...D, ...C); for (const y of [0.1, 1.8]) f.quad(natif(...p, y - 0.03), natif(...p, y + 0.03), natif(...q, y - 0.03), natif(...q, y + 0.03), 0x46604f); });
+    if (!a.ouvert) { const { s0, s1, d } = PORTAIL; for (let k = 0; k < 4; k++) bloc((s0 + s1) / 2, d - 0.2, 0.07, 0.09, s1 - s0, 0.3 + k * 0.4, k % 2 ? BLANC : ROUGE); }
 
     // ----- Péage : îlots, lecteurs de carte, auvent -----
     PEAGE.ilots.forEach((d, i) => {

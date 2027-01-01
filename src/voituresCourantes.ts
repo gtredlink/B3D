@@ -13,7 +13,7 @@ const CITADINE = { tailleMax: "M", emplacements: 4, poidsMaxKg: 190 } as const;
 
 export const COURANTES: readonly Modele[] = [
   { ref: "CITADINE", id: "mirabelle", nom: "Mirabelle 0.9", categorie: "Citadine", architecture: "3 cyl 0.9 Turbo • Traction", description: "La citadine que tout le monde a conduite un jour : ronde, souple, bonne à tout faire.",
-    ch: 90, masse: 1082, L: 4.062, l: 1.731, h: 1.448, emp: 2.589, roue: 0.302, visuel: { carrosserie: "citadine", couleur: 0xb3202a, jantes: ALU }, plus: { reservoir: 45, emport: CITADINE } },
+    ch: 90, masse: 1082, L: 4.062, l: 1.731, h: 1.448, emp: 2.589, roue: 0.310, visuel: { carrosserie: "citadine", couleur: 0xb3202a, jantes: ALU }, plus: { reservoir: 45, emport: CITADINE } },
   { ref: "CITADINE", id: "pastille", nom: "Pastille 1.2", categorie: "Citadine", architecture: "3 cyl 1.2 • Traction", description: "Des rondeurs partout et des coussins dans les portes : elle ne craint ni les parkings ni les pavés.",
     ch: 82, masse: 1055, L: 3.996, l: 1.749, h: 1.474, emp: 2.54, roue: 0.312, visuel: { carrosserie: "citadine", couleur: 0xeceff2, jantes: ALU }, plus: { turbo: undefined, reservoir: 45, emport: CITADINE } },
   { ref: "CITADINE", id: "codru", nom: "Codru 0.9", categorie: "Citadine", architecture: "3 cyl 0.9 Turbo • Traction", description: "Rien de trop, tout ce qu'il faut : de la place, un grand coffre et un prix qui fait taire les moqueurs.",

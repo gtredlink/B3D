@@ -17,7 +17,7 @@ import { decorOsm, MAX_ELEMENTS, ROUTES_OSM, routesOsm, type Altitude } from "./
 
 export interface Rectangle { e: number; n: number; le: number; ln: number }
 /** Données brutes d'un rectangle, avant découpe par tuile. `osm` null : non reçu. */
-export type Lot = Omit<Brut, "zone" | "osm" | "habitations" | "communes"> & { osm: any[] | null; habitations: any[]; /** Hors des données IGN : relief approximatif. */ approx?: boolean };
+export type Lot = Omit<Brut, "zone" | "osm" | "habitations" | "communes"> & { osm: any[] | null; habitations: any[]; /** Emprises des gares de péage (IGN). */ peages?: any[]; /** Hors des données IGN : relief approximatif. */ approx?: boolean };
 /** Décodage d'une image PNG en RGBA (navigateur ; les essais en fournissent un autre). */
 export type Decoder = (png: ArrayBuffer) => Promise<{ data: Uint8ClampedArray; width: number; height: number }>;
 export type Lire = (url: string, corps?: string, delai?: number) => Promise<ArrayBuffer>;
@@ -35,6 +35,7 @@ const COUCHES = {
   surface_hydrographique: "cleabs,nature,persistance,position_par_rapport_au_sol,geometrie",
   zone_de_vegetation: "cleabs,nature,geometrie",
   zone_d_habitation: "cleabs,nature,toponyme,importance,geometrie",
+  equipement_de_transport: "cleabs,nature,geometrie",
 } as const;
 
 export const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -107,9 +108,9 @@ export async function lireReliefMondial(lire: Lire, decoder: Decoder, x0: number
 
 /** Requête Overpass du rectangle : légère là où l'IGN fournit la géométrie, complète ailleurs. */
 export function requeteOsm(r: Rectangle, complet: boolean): string {
-  const [x0, y0, x1, y1] = bornes(r, MARGE), [o, s] = versDegres(x0, y0), [e, n] = versDegres(x1, y1), bb = `${s.toFixed(4)},${o.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)}`, noeuds = `node["highway"~"^(traffic_signals|stop|give_way)$"](${bb});`;
+  const [x0, y0, x1, y1] = bornes(r, MARGE), [o, s] = versDegres(x0, y0), [e, n] = versDegres(x1, y1), bb = `${s.toFixed(4)},${o.toFixed(4)},${n.toFixed(4)},${e.toFixed(4)}`, noeuds = `node["highway"~"^(traffic_signals|stop|give_way)$"](${bb});`, peages = `node["barrier"="toll_booth"](${bb});`;
   // Complet : les voies du rectangle, puis toutes celles qui les touchent, pour que les coupures aux carrefours soient les mêmes d'une lecture à l'autre.
-  if (complet) return `[out:json][timeout:40][maxsize:134217728];way["highway"~"^(${ROUTES_OSM})$"](${bb});node(w);way(bn)["highway"~"^(${ROUTES_OSM})$"];out body geom qt;(way["building"](${bb});way["natural"~"^(water|wood|scrub)$"](${bb});way["landuse"="forest"](${bb});node["place"~"^(city|town|village|hamlet|suburb|quarter)$"](${bb});${noeuds});out body geom qt;`;
+  if (complet) return `[out:json][timeout:40][maxsize:134217728];way["highway"~"^(${ROUTES_OSM})$"](${bb});node(w);way(bn)["highway"~"^(${ROUTES_OSM})$"];out body geom qt;(way["building"](${bb});way["natural"~"^(water|wood|scrub)$"](${bb});way["landuse"="forest"](${bb});node["place"~"^(city|town|village|hamlet|suburb|quarter)$"](${bb});${peages}${noeuds});out body geom qt;`;
   return `[out:json][timeout:20][maxsize:33554432];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"][~"^(maxspeed|surface)$"~"."](${bb});way["highway"="living_street"](${bb});way["highway"="raceway"](${bb});${noeuds});out body geom qt;`;
 }
 let reposOverpass = 0;
@@ -132,11 +133,13 @@ export async function lireLot(lire: Lire, r: Rectangle, lireBenevole: Lire = lir
   let relief = routes.length ? await lireRelief(lire, x0, y0, x1, y1, PAS_RELIEF) : null;
   const approx = !routes.length;
   if (approx) relief = await lireReliefMondial(lire, decoder, x0, y0, x1, y1, PAS_RELIEF);
-  let batiments: any[] = [], habitations: any[] = [], eaux: any[] = [], vegetation: any[] = [];
+  let batiments: any[] = [], habitations: any[] = [], peages: any[] = [], eaux: any[] = [], vegetation: any[] = [];
   if (!approx) {
     suivi("bâtiments");
     batiments = await wfs(lire, "batiment", r);
     habitations = await wfs(lire, "zone_d_habitation", r, MARGE_NOMS, " AND importance IN ('1','2','3','4')");
+    // Gares de péage : demandées seulement là où une route est payante, ou sur une autoroute (certaines sections gratuites ont leur barrière).
+    if (routes.some((f) => f.properties?.acces_vehicule_leger === "A péage" || f.properties?.nature === "Type autoroutier")) peages = await wfs(lire, "equipement_de_transport", r, MARGE, " AND nature='Péage'");
     suivi("paysage");
     eaux = await wfs(lire, "surface_hydrographique", r); vegetation = await wfs(lire, "zone_de_vegetation", r);
   }
@@ -145,7 +148,7 @@ export async function lireLot(lire: Lire, r: Rectangle, lireBenevole: Lire = lir
   if (approx) ({ batiments, eaux, vegetation, habitations } = decorOsm(osm!));
   // Pistes de vitesse (et, hors de France, toutes les voies) : mêmes chaussées que les autres.
   routes = routes.concat(routesOsm((osm ?? []).filter((o) => approx || o?.tags?.highway === "raceway"), alt));
-  return { routes, batiments, eaux, vegetation, habitations, osm, relief: relief!, approx };
+  return { routes, batiments, eaux, vegetation, habitations, peages, osm, relief: relief!, approx };
 }
 
 export interface LieuTrouve { nom: string; contexte: string; lon: number; lat: number }

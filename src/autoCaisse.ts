@@ -56,7 +56,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     const r = carene.p.roues[ri];
     if (t.corps === "barquette") continue;
     so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche, flanc, (k) => { so.m[k] = M.VIDE; });
-    if (t.baroud) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - 0.065, flanc, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
+    if (t.baroud && !portraitDe(m)?.archesPeintes) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - 0.065, flanc, (k) => { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; });
     const lisere = portraitDe(m)?.lisereArche;
     if (lisere) so.couper((k) => Math.hypot(v()[k + 2] - r.z, v()[k + 1] - r.r) - r.arche - lisere, flanc, (k) => { if (so.m[k] !== M.VIDE) { so.m[k] = M.PLASTIQUE; so.c[k] = BRUT; } });
     const yb = carene.p.bas(r.z), a0 = Math.asin(Math.min(0.95, Math.max(-0.95, (yb - r.r) / r.arche))), nb = Math.max(8, Math.round(18 * q)), 
@@ -72,7 +72,7 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
       const cour = [S(x, y, z, 0, -sa, ca), S(x - 0.028, y, z, 0, -sa, ca), S(xi, y, z, 0, -sa, ca), S(xi, r.r, r.z, 1, 0, 0)];
       if (pleine) { const zb = r.z - ca * (r.arche + 0.004), yb = Math.max(carene.p.bas(zb), r.r + sa * (r.arche + 0.004)); cour.push(S(carene.surFlanc(zb, yb, pt).x - 0.003, yb, zb, 0.5, -sa, ca)); }
       if (prec) {
-        const A = prec, B = cour, brute = t.baroud || pf?.levreBrute, lip = brute ? M.PLASTIQUE : M.PEINTURE, cl = brute ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
+        const A = prec, B = cour, brute = (t.baroud && !pf?.archesPeintes) || pf?.levreBrute, lip = brute ? M.PLASTIQUE : M.PEINTURE, cl = brute ? BRUT : couleur, plat = (n: number[]) => [n[0], n[1], n[2], 1, 0, 0, 0, 0, 0];
         so.facette(A[0], A[1], B[1], lip, cl); so.facette(A[0], B[1], B[0], lip, cl);
         so.facette(A[1], A[2], B[2], M.PLASTIQUE, NOIR); so.facette(A[1], B[2], B[1], M.PLASTIQUE, NOIR);
         // Le retour part du bord même de la découpe, dans la teinte de l'aile : pas de filet noir entre les deux.

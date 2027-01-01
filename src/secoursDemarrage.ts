@@ -5,6 +5,7 @@
 /**
  * Arrêts brutaux (navigateur ou carte graphique à bout, surtout sur téléphone) : un témoin reste posé tant que le jeu est à l'écran.
  * S'il est encore là au lancement suivant, la partie précédente s'est arrêtée sans prévenir : on repart en image allégée, pour cette fois seulement.
+ * Jeu installé : Steam ou le système le ferment sans prévenir la page, ce n'est pas une panne. Seule compte une panne constatée, par la page ou par l'application (`?arret`).
  */
 /** Hors du préfixe « b3d. » : ce témoin de l’appareil ne part jamais dans une sauvegarde exportée. */
 export const CLE_TEMOIN = "b3d-temoin";
@@ -17,8 +18,8 @@ export class Temoin {
   private s: Stockage | null;
   /** Panne constatée : le témoin reste, même si le joueur recharge la page. */
   panne = false;
-  constructor(s: Stockage | null) { this.s = s; let la = false; try { la = s?.getItem(CLE_TEMOIN) === "1"; } catch { /* stockage refusé */ } this.brutal = la; this.poser(); }
-  poser() { try { this.s?.setItem(CLE_TEMOIN, "1"); } catch { /* stockage refusé */ } }
+  constructor(s: Stockage | null, installe = false, arret = false) { this.s = s; let la: string | null = null; try { la = s?.getItem(CLE_TEMOIN) ?? null; } catch { /* stockage refusé */ } this.brutal = arret || la === "panne" || (!installe && la === "1"); this.poser(); }
+  poser() { try { this.s?.setItem(CLE_TEMOIN, this.panne ? "panne" : "1"); } catch { /* stockage refusé */ } }
   /** Page quittée ou mise de côté : le système peut la fermer sans que ce soit une panne. */
   lever() { if (this.panne) return; try { this.s?.removeItem(CLE_TEMOIN); } catch { /* stockage refusé */ } }
 }

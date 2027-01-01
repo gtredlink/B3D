@@ -20,7 +20,7 @@ export const JOUEURS_MAX = 10;
 export const RELEVE = 1000, RETRAIT = 60_000;
 export interface Presentation { nom: string; genre: "voiture" | "moto"; vehicule: string; couleur: number; mobile: boolean }
 /** Réglages communs, fixés par l'hôte. */
-export interface Salle { monde: string; /** Heure du jeu à l'instant `t` commun (ms), et heures écoulées par seconde. */ heure: number; t: number; cadence: number; pluie: boolean; /** Circulation commune et caractère des pilotes : clés des réglages du menu, « aucune » par défaut. */ pilotes?: string; conduite?: string; /** Adhérence des pneus imposée à tous, part de la gomme réelle ; absente : chacun la sienne. */ gomme?: number }
+export interface Salle { /** Circuit du jeu, région (`ID_REGION`), ou lieu réel (`mondeLieu`). */ monde: string; /** Nom du lieu réel. */ lieu?: string; /** Heure du jeu à l'instant `t` commun (ms), et heures écoulées par seconde. */ heure: number; t: number; cadence: number; pluie: boolean; /** Circulation commune et caractère des pilotes : clés des réglages du menu, « aucune » par défaut. */ pilotes?: string; conduite?: string; /** Adhérence des pneus imposée à tous, part de la gomme réelle ; absente : chacun la sienne. */ gomme?: number }
 export interface Mobile { x: number; z: number; cap: number; vx: number; vz: number; w: number }
 /** Un choc tel qu'il a eu lieu : point, normale vers celui qui l'encaisse, vitesse, et les deux véhicules juste avant. Chaque jeu en calcule l'effet lui-même. */
 export interface ChocRecu { px: number; pz: number; nx: number; nz: number; vn: number; /** Instant commun du choc (ms). */ t: number; /** Celui qui annonce. */ lui: Mobile; /** Celui qui reçoit, vu par l'autre. */ moi: Mobile }
@@ -50,7 +50,10 @@ function lirePresentation(o: unknown): Presentation | null {
   const p = objet(o); if (!p || typeof p.vehicule !== "string" || !/^[a-z0-9_]{1,40}$/i.test(p.vehicule)) return null;
   return { nom: lireNom(p.nom), genre: p.genre === "moto" ? "moto" : "voiture", vehicule: p.vehicule, couleur: Math.round(Math.abs(nb(p.couleur, 0xffffff))), mobile: p.mobile === true };
 }
-function lireSalle(o: unknown): Salle | null { const s = objet(o); return s && typeof s.monde === "string" && /^reel-[a-z]{1,20}$/.test(s.monde) ? { monde: s.monde, heure: Math.abs(nb(s.heure, 24)), t: nb(s.t, 1e13), cadence: Math.abs(nb(s.cadence, 0.1)), pluie: s.pluie === true, pilotes: cle(s.pilotes), conduite: cle(s.conduite), gomme: lireGomme(s.gomme) } : null; }
+/** Lieu réel d'une partie : son point de départ suffit, chacun lit la même carte autour. L'origine des coordonnées en découle, donc la même pour tous. */
+export const mondeLieu = (lat: number, lon: number) => `lieu_${lat.toFixed(4)}_${lon.toFixed(4)}`;
+export function lireLieu(monde: string | undefined): { lat: number; lon: number } | null { const m = /^lieu_(-?\d{1,2}\.\d{4})_(-?\d{1,3}\.\d{4})$/.exec(monde ?? ""); return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null; }
+export function lireSalle(o: unknown): Salle | null { const s = objet(o); return s && typeof s.monde === "string" && (/^reel-[a-z-]{1,24}$/.test(s.monde) || lireLieu(s.monde)) ? { monde: s.monde, lieu: typeof s.lieu === "string" ? s.lieu.replace(/[^\p{L}\p{N} ,.'’()-]/gu, "").slice(0, 40) : undefined, heure: Math.abs(nb(s.heure, 24)), t: nb(s.t, 1e13), cadence: Math.abs(nb(s.cadence, 0.1)), pluie: s.pluie === true, pilotes: cle(s.pilotes), conduite: cle(s.conduite), gomme: lireGomme(s.gomme) } : null; }
 const lireMobile = (o: unknown): Mobile => { const m = objet(o) ?? {}; return { x: nb(m.x, 3e4), z: nb(m.z, 3e4), cap: nb(m.cap, 1e4), vx: nb(m.vx, 150), vz: nb(m.vz, 150), w: nb(m.w, 40) }; };
 const lireBosse = (o: unknown): Bosse | null => { const b = objet(o); return b ? { x: nb(b.x, 8), z: nb(b.z, 12), nx: nb(b.nx, 1), nz: nb(b.nz, 1), force: Math.abs(nb(b.force, 3)), vn: Math.abs(nb(b.vn, 90)) } : null; };
 const lireCoup = (o: unknown): Coup | null => { const b = objet(o); return b ? { x: nb(b.x, 8), z: nb(b.z, 12), nx: nb(b.nx, 1), nz: nb(b.nz, 1), vn: Math.abs(nb(b.vn, 90)) } : null; };

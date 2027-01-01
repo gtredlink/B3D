@@ -2,6 +2,48 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.84 (1 janvier 2027)
+
+- Moto : les curseurs « Bascule » et « Redressement » ont tous deux leur réglage conseillé au milieu. Redressement tout à droite : la moto se relève d'un coup, direction lâchée ; tout à gauche : elle garde son angle.
+- Simulation pure : pneus à 120 % par défaut, comme en Réaliste ; tout le reste est inchangé, et un réglage personnel est gardé.
+- Moteur : freiner jusqu'à l'arrêt ne le fait plus caler ni tomber sous le ralenti en Simulation pure, en voiture comme à moto, boîte manuelle ou automatique.
+- Voitures : la caisse bouge davantage, roulis en virage, plongée au freinage, cabrage à l'accélération. L'adhérence ne change pas.
+- Isar Coupé 343 : feux arrière remontés à leur vraie place, et joint du coffre continu entre les feux jusqu'au bord du couvercle.
+- Départ arrêté à moto : poignée ouverte d'un coup, le moteur monte tout de suite au régime de départ. Les 600-700 gagnent environ un dixième au 0 à 100 et rejoignent les chiffres de la presse. L'embrayage et les départs en douceur ne changent pas.
+- Motos : l'embrayage ne patine plus une fois lâché. La puissance perdue revient à la roue : environ 0,1 s de gagné de 0 à 100 km/h sur les routières de 600 à 700 cm³, presque rien sur les 1000. Le compte-tours suit exactement la roue.
+- Nouvelle carte en bac à sable, en bêta : la région de l'Eifel, 40 km de côté autour du circuit, avec ses vraies routes et ses villages. On passe de la piste à la route, et la position est reprise au retour. Plus lourde que le circuit seul, qui reste disponible tel quel.
+- Nouveau circuit, le Circuit des Genévriers : 3,7 km vallonnés en forêt, une très longue ligne droite et de grands bacs à gravier ; en bac à sable et en journée au circuit de la carrière.
+- Multijoueur : les autres joueurs se voient au volant, casque et combinaison blancs ; leurs appels de phares et pleins phares aussi, de jour comme de nuit. Leurs véhicules ne tremblent plus dans les côtes ni sur les bosses.
+- Exploration : plus de bande d'herbe en travers de la route entre deux morceaux de carte, terre-plein et nombre de voies continus sur autoroute ; les autres conducteurs ne sautent plus d'une file à l'autre et n'arrivent plus à contresens.
+- Exploration : les maisons suivent l'architecture de la région (toits, couleurs, volets, colombages, chalets, cheminées, clochers), aux mêmes emprises et hauteurs qu'avant ; les détails ne se dressent qu'autour de vous.
+- Pilotes de circuit plus humains : ils gardent leur place à allure proche, se rangent à droite avec le clignotant quand ils ont vu arriver nettement plus rapide, et quelques bons pilotes tentent de reprendre leur place puis soufflent après un échec. Bien moins d'accrochages entre eux. Ils se trompent encore de temps en temps (freinage trop tardif, trop de gaz en sortie, distance mal jugée, porte fermée trop tard) : touchette, sortie de piste ou tête-à-queue, selon l'adhérence. Le réglage Prudents, Réalistes ou Imprudents en règle la fréquence.
+- Boucle de l'Eifel : la file ne se bloque plus à la sortie du parking ni au péage. Les autres conducteurs contournent une voiture arrêtée ou prennent un autre couloir, une épave y est dégagée en moins de trente secondes, et les toucher au pas ne les met plus en travers.
+- Circuit : une touchette sans gravité n'arrête plus un pilote. Il poursuit sa route, contre un autre pilote, contre vous ou contre un rail ; seuls les vrais chocs l'immobilisent.
+- Pneus salis : après une flaque d'huile ou de liquide d'accident, ils glissent très fort puis se nettoient en quelques dizaines de mètres, en laissant une trace sombre. Après un passage dans l'herbe, la terre ou le sable, la route glisse un peu plus sur les premiers mètres.
+- Feux stop bien plus visibles, de jour comme de nuit, sur tous les véhicules ; troisième feu central sur les voitures récentes, allumé seulement au freinage.
+- Exploration à plusieurs : rejoindre un joueur marche même s'il roule loin, la carte s'ouvre autour de lui.
+- Jeu installé (Steam Deck, Linux, Windows) : il se met à jour tout seul. La nouvelle version arrive pendant que vous jouez, son contenu est contrôlé, et elle sert au lancement suivant ; un bouton du menu permet de relancer tout de suite. Une version qui ne démarre pas est écartée et la précédente revient.
+- Circulation : les conducteurs de cabriolets et de targas se voient enfin, leur tête était cachée sous la carrosserie.
+- Jeu installé : chaque lancement repart en Ultra, sauf si vous avez choisi une autre qualité sur cette machine.
+- Jeu installé : il reste en qualité Ultra. Le quitter par le menu de Steam était pris pour une panne et faisait baisser l'image au lancement suivant ; les appareils déjà abaissés repartent en Ultra. Si la page s'arrête vraiment, elle se rouvre toute seule.
+- Choix d'un véhicule : Type, Pays et Marque sont dans le bandeau, à côté de « Tout voir » et « Favoris ». Chacun déroule seulement son détail, et affiche ensuite le choix fait.
+- Menu plus simple : Solo, Multijoueur, Réglages. Solo et Multijoueur proposent ensuite la carrière, le bac à sable et l'exploration (la carrière à plusieurs viendra plus tard).
+- Liste des cartes refaite : une fiche par carte, avec la forme du circuit et sa longueur ; « Explorer un lieu réel » est en tête.
+- Exploration à plusieurs, en bêta : l'hôte choisit un lieu réel, les autres le rejoignent avec le code. La circulation, légère par défaut et la même pour tous, est au choix de l'hôte ; qui s'éloigne à plus d'un kilomètre de lui retrouve la sienne.
+- Exploration : la suite de la carte se prépare plus tôt, même sur un appareil moyen ; les maisons en brique rouge sont nombreuses seulement dans les régions où c'est le cas, et moins vives.
+- Jeu installé : plus d'inclinaison ni de commandes de conduite à l'écran, même sur l'écran tactile du Steam Deck ; les menus répondent toujours au doigt.
+- Circuits : les dépanneuses sont sur place en une minute à une minute et demie, et quittent la piste par la voie d'accès la plus proche.
+- Sons de moteurs plus vivants, surtout en accélérant à fond : deux accélérations ne sonnent plus jamais pareil, le timbre change avec les gaz et pas seulement le volume, le régime monte sans marches et le sifflement des turbos n'est plus une note tenue. Voix refaites pour la Boxer Piste 4.0 et les Boxer refroidies par eau, les diesels des compactes et citadines, la Kanadé et les deux V12 modernes ; la Quaranta est moins robotique. Les sons déjà appréciés ne bougent pas.
+- Choix d'un circuit : des cartes avec la silhouette de chaque piste, dans un volet à dérouler, au lieu d'une rangée de boutons.
+- Boxer Piste 4.0 et Boxer Biturbo : ailes avant en relief et phares ronds, comme le reste de la génération VIII.
+- Voiture : le volant lâché revient en douceur, comme rappelé par les roues, au lieu de claquer au centre. Deux nouveaux curseurs dans « Réponse de la manette » : « Retour du volant » et « Braquage adouci de la voiture ». Le premier va de « aucun » (le volant lâché reste braqué) à « immédiat ». Contre-braquer reste immédiat.
+- Mirabelle et Luciole : roues au diamètre de leurs vrais pneus ; sur la Mirabelle, la poignée arrière est cachée au bout de la vitre.
+- Pastille : montants de pare-brise noirs, pavillon détaché et passages de roue gainés de noir.
+- Plai : ailes et passages de roue dans la teinte de la caisse, montant peint devant la dernière vitre.
+- Rainette : phares en demi-lune à bande orange, feux arrière en quart de lune et plaque posée sur le hayon.
+- Nouvelle voiture, Brennwald Isar Coupé 321 : coupé propulsion des années 90, six cylindres en ligne atmosphérique de 321 ch, boîte à six rapports, ABS pour seule aide. Son, poste de conduite et carrosserie à lui.
+- Mésange 700 de 2018 : elle sort tout en noir, jantes comprises, avec une ligne complète Skarabec à silencieux court en titane et embout en carbone à deux sorties. Un peu plus légère (2 kg) et un souffle plus puissante (1 ch), avec une voix plus pleine et plus présente. Les autres teintes restent au choix, et l'atelier remonte la ligne de série sans frais.
+
 ## 0.1.83 (1 janvier 2027)
 
 - Réglage « Redressement de la moto » : valeur actuelle au milieu du curseur. Vers la droite, elle se redresse plus vite ; vers la gauche, de plus en plus lentement, jusqu'à garder son angle toute seule tant que vous ne la relevez pas.

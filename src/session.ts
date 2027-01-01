@@ -13,7 +13,7 @@ export interface LigneJoueur { id: string; nom: string; hote: boolean; liaison: 
 export interface Choix { id: string; nom: string }
 /** Ce que le menu montre à cet instant ; il ne se redessine que si quelque chose a changé. */
 export interface VueSession {
-  titre: string; vehicule: string | null; stands: boolean;
+  titre: string; vehicule: string | null; stands: boolean; /** Faux dans un lieu réel : ni tour ni chrono. */ circuit: boolean;
   /** Partie à plusieurs, ou `null` en solo. */ partie: { code: string; joueurs: LigneJoueur[]; hote: boolean } | null;
   /** Peut-on ouvrir une partie à plusieurs d'ici ? */ inviter: boolean;
   /** Réglages communs, pour qui les choisit, et l'affichage des noms, propre à chacun. */ reglages: { cle: CleSession; nom: string; valeur: string; choix: Choix[] }[];
@@ -48,7 +48,7 @@ export class MenuSession {
     const agir = (a: ActionSession, nom: string, c = "") => marquer(bouton(nom, () => this.a.agir(a), c), a);
     const tete = el("div", "", "session-tete"), fermer = marquer(bouton("✕", () => this.ouvrir(false)), "fermer"); fermer.setAttribute("aria-label", "Fermer"); tete.append(el("strong", v.titre), fermer);
     const actions = el("div", "", "session-actions"); if (v.vehicule !== null) { const b = agir("vehicule", "Changer de véhicule"); b.append(el("small", v.vehicule)); actions.append(b); }
-    actions.append(agir("tour", "Recommencer le tour")); if (v.stands) actions.append(agir("stands", "Retour aux stands")); actions.append(agir("menu", "Menu principal"));
+    if (v.circuit) actions.append(agir("tour", "Recommencer le tour")); if (v.stands) actions.append(agir("stands", "Retour aux stands")); actions.append(agir("menu", "Menu principal"));
     const corps: HTMLElement[] = [tete, actions];
     if (v.partie) {
       const q = v.partie, c = el("div", "", "session-code"); c.append(el("span", "Code de la partie"), el("strong", q.code), agir("inviter", "Inviter")); corps.push(c);

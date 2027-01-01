@@ -13,7 +13,7 @@ import { TraficCircuit } from "../src/traficCircuit.ts";
 import { voitureParId } from "../src/voitures.ts";
 
 /** Défauts tolérés, à 4 m de pas (8 m dans l'Eifel) : restent des bouts de vibreur et une bande d'herbe peinte le long d'un parking. */
-const SEUILS = { "reel-eifel": { pas: 8, enfonce: 8, flotte: 10, matiere: 80 }, "reel-vermandois": { pas: 4, enfonce: 5, flotte: 4, matiere: 25 }, "reel-tardenois": { pas: 4, enfonce: 3, flotte: 3, matiere: 30 }, "reel-vesle": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 }, "reel-rouvraie": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 } } as const;
+const SEUILS = { "reel-eifel": { pas: 8, enfonce: 8, flotte: 10, matiere: 80 }, "reel-vermandois": { pas: 4, enfonce: 5, flotte: 4, matiere: 25 }, "reel-tardenois": { pas: 4, enfonce: 3, flotte: 3, matiere: 30 }, "reel-vesle": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 }, "reel-rouvraie": { pas: 8, enfonce: 5, flotte: 5, matiere: 30 }, "reel-genevriers": { pas: 4, enfonce: 5, flotte: 5, matiere: 30 } } as const;
 
 for (const [id, s] of Object.entries(SEUILS)) {
   const { donnees, carte } = await ouvrirCircuit(id), c = donnees.reel!.circuit;
@@ -36,7 +36,8 @@ for (const [id, s] of Object.entries(SEUILS)) {
     j.x = m.x - m.tz * 60; j.z = m.z + m.tx * 60; t.regler(16, j.x, j.z);
     for (let k = 0; k < 15000; k++) {
       const a = q.points[t.etats[0].i]; j.x = a.x - a.tz * 40; j.z = a.z + a.tx * 40; t.pas(0.02, j);
-      t.usagers.forEach((o, n) => { const e = t.etats[n]; if (!o.libre && e.faute !== "sortie" && e.faute !== "arret") assert.ok(Math.abs(o.d) - q.demi[e.i] < 2, `sorti de ${(Math.abs(o.d) - q.demi[e.i]).toFixed(1)} m à ${o.s.toFixed(0)} m`); });
+      t.usagers.forEach((o, n) => { const e = t.etats[n]; if (!o.libre && !e.emporte && !e.hors && !e.dehors && // parti à la faute, puis en train de revenir
+        e.faute !== "arret") assert.ok(Math.abs(o.d) - q.demi[e.i] < 2, `sorti de ${(Math.abs(o.d) - q.demi[e.i]).toFixed(1)} m à ${o.s.toFixed(0)} m`); });
     }
   });
 }

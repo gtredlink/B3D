@@ -22,19 +22,20 @@ export function lignesJoueurs(m: JeuMulti, a: { nom(): string }): { id: string; 
   return l.sort((x, y) => (x.meilleur || Infinity) - (y.meilleur || Infinity));
 }
 export function fenetreMulti(m: JeuMulti, a: AccesEcran): HTMLElement[] {
-  const avis = el("p", "Fonctionnalité en bêta : bac à sable, sur circuit ; votre carrière reste où elle en est. Les joueurs se relient directement entre eux, sans serveur : chacun peut donc voir l'adresse IP des autres. N'invitez que des gens que vous connaissez.", "info-discret");
+  const avis = el("p", "Fonctionnalité en bêta : bac à sable, sur circuit ou dans un lieu réel ; votre carrière reste où elle en est. Les joueurs se relient directement entre eux, sans serveur : chacun peut donc voir l'adresse IP des autres. N'invitez que des gens que vous connaissez.", "info-discret");
   if (m.phase === "aucune") {
     const nom = el("input"); nom.value = a.nom(); nom.maxLength = 15; nom.placeholder = "Votre nom"; nom.setAttribute("aria-label", "Votre nom"); nom.onchange = () => { a.nommer(nom.value); nom.value = a.nom(); };
-    const choix = el("select"); choix.setAttribute("aria-label", "Circuit"); for (const c of a.circuits) { const o = el("option", c.nom); o.value = c.id; choix.append(o); } if (a.circuits.some((c) => c.id === a.circuit)) choix.value = a.circuit;
+    const choix = el("select"); choix.setAttribute("aria-label", "Où rouler"); for (const c of a.circuits) { const o = el("option", c.nom); o.value = c.id; choix.append(o); } if (a.circuits.some((c) => c.id === a.circuit)) choix.value = a.circuit;
     const code = el("input"); code.placeholder = "Code : ABCD-EFGH"; code.maxLength = 11; if (a.invite) code.value = direCode(a.invite); code.autocapitalize = "characters"; code.autocomplete = "off"; code.spellcheck = false; code.setAttribute("aria-label", "Code de la partie");
     const aller = () => { a.nommer(nom.value); const c = lireCode(code.value); if (c) a.rejoindre(c); else a.dire("Ce code n'est pas complet : huit lettres ou chiffres", 3); }; code.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") aller(); }; nom.onkeydown = (e) => e.stopPropagation();
     const trafic = el("select"); trafic.setAttribute("aria-label", "Circulation"); for (const c of a.circulations) { const o = el("option", c.nom); o.value = c.id; trafic.append(o); } trafic.value = a.circulation;
     const tete = el("label", "Votre nom", "multi-nom"); tete.append(nom); const auto = el("p", "", "multi-auto"); auto.append(el("span", "Votre véhicule"), el("strong", a.vehicule), bouton("Changer", () => { a.nommer(nom.value); a.choisirVehicule(); }));
     const panne = m.panne ? [el("p", m.panne, "multi-panne")] : [], champ = (t: string, e: HTMLElement) => { const l = el("label", t, "multi-nom"); l.append(e); return l; };
     // Invité par un lien : un nom, un bouton. Le véhicule se change aussi une fois en piste.
-    if (a.invite) return [...panne, el("p", "Vous êtes invité à rouler sur circuit avec d'autres joueurs. Tout est prêt : donnez votre nom et rejoignez-les. Véhicule, temps et réglages se changent en piste, par le bouton Session."), tete, auto, bouton("Rejoindre la partie", aller, "principal"), avis];
+    if (a.invite) return [...panne, el("p", "Vous êtes invité à rouler avec d'autres joueurs. Tout est prêt : donnez votre nom et rejoignez-les. Véhicule, temps et réglages se changent en roulant, par le bouton Session."), tete, auto, bouton("Rejoindre la partie", aller, "principal"), avis];
     const g = el("div", "", "multi-choix"), un = el("div"), deux = el("div"); const meme = el("input"), ligne = el("label", "", "multi-case"); meme.type = "checkbox"; meme.checked = true; ligne.append(meme, el("span", "Même adhérence des pneus pour tous (Réaliste)"));
-    un.append(el("h3", "Créer une partie"), champ("Circuit", choix), champ("Circulation", trafic), ligne, bouton("Créer", () => { a.nommer(nom.value); a.creer(choix.value, trafic.value, meme.checked); }, "principal")); deux.append(el("h3", "Rejoindre une partie"), champ("Code de la partie", code), bouton("Rejoindre", aller, "principal")); g.append(un, deux);
+    const rue = champ("Circulation", trafic);
+    un.append(el("h3", "Créer une partie"), champ("Où rouler", choix), rue, ligne, bouton("Créer", () => { a.nommer(nom.value); a.creer(choix.value, trafic.value, meme.checked); }, "principal")); deux.append(el("h3", "Rejoindre une partie"), champ("Code de la partie", code), bouton("Rejoindre", aller, "principal")); g.append(un, deux);
     return [...panne, tete, auto, g, avis];
   }
   if (m.phase === "recherche") return [el("p", `Recherche de la partie ${direCode(m.code)}…`), bouton("Annuler", () => a.quitter())];

@@ -28,6 +28,8 @@ export interface TuileReelle {
   eaux: number[][];
   /** Genre (0 station, 1 garage, 2 relais), route, rang du point, côté, nom, complément. */
   services: [0 | 1 | 2, string, number, 1 | -1, string, string][];
+  /** Gares de péage dont la barrière est dans cette tuile : x, z (cm), cap de l'axe (dix-millièmes de radian), emprise devant, derrière et en largeur (dm ; 0 = inconnue), puis position en travers de chaque voie payante (dm, positif à droite de l'axe). */
+  peages?: number[][];
   /** Tuiles converties en direct : lieux habités (nom, x, z, rang) et présence des données OpenStreetMap. */
   lieux?: [string, number, number, number][];
   osm?: 0 | 1;

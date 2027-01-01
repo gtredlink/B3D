@@ -10,7 +10,8 @@ import { DRAPEAUX, ecrireEtat, lireEtat, prolonger, TAILLE_ETAT, type EtatVehicu
 import { HorlogeCommune } from "../src/multi/horloge.ts";
 import { clesDe, lireCode, nouveauCode } from "../src/multi/liaison.ts";
 import { lieuPres, placePres } from "../src/multi/pres.ts";
-import { PartieMulti, type Presentation, type Reaction } from "../src/multi/partie.ts";
+import { ID_REGION } from "../src/carte/region/types.ts";
+import { lireSalle, PartieMulti, type Presentation, type Reaction } from "../src/multi/partie.ts";
 import { etatDe } from "../src/multi/releve.ts";
 import { corpsDe } from "../src/physique/collisions.ts";
 import { Moto } from "../src/physique/moto.ts";
@@ -187,4 +188,7 @@ test("versions : même version, on entre ; invité en retard ou hôte en retard,
   const ok = essai("0.1.81", "0.1.81"); assert.ok(ok.b.p.salle); assert.equal(ok.a.p.joueurs.size, 1); assert.equal(ok.a.versions.length + ok.b.versions.length, 0);
   const vieux = essai("0.1.81", "0.1.80"); assert.equal(vieux.b.p.salle, null); assert.equal(vieux.a.p.joueurs.size, 0); assert.deepEqual(vieux.a.versions, [false]); assert.ok(vieux.b.versions.every((x) => x));
   const neuf = essai("0.1.81", "0.1.100"); assert.equal(neuf.b.p.salle, null); assert.deepEqual(neuf.a.versions, [true]); assert.ok(neuf.b.versions.every((x) => !x));
+});
+test("la région de l'Eifel se partage comme un circuit, et un monde inventé est refusé", () => {
+  const s = { monde: ID_REGION, heure: 12, t: 0, cadence: 0, pluie: false }; assert.equal(lireSalle(s)?.monde, ID_REGION); assert.equal(lireSalle({ ...s, monde: "reel-vesle" })?.monde, "reel-vesle"); assert.equal(lireSalle({ ...s, monde: "reel-../x" }), null);
 });

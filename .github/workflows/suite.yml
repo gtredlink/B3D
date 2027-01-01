@@ -4,7 +4,7 @@
 # Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 name: Full test suite
 
-# Toute la suite, répartie sur vingt machines : lancée en poussant une version à tester sur la branche develop.
+# Toute la suite, répartie sur dix-sept machines (vingt au plus en même temps : il en reste pour les applications et le contrôle de sécurité) : lancée en poussant une version à tester sur la branche develop.
 on:
   push:
     branches: [develop]
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,11 +36,14 @@ jobs:
           node-version: "22"
           cache: "npm"
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build & Typecheck
         if: matrix.part == 0
         run: npm run build
       - name: Tests
         env:
           PART: ${{ matrix.part }}
-        run: bash outils/lotsCi.sh "$PART" 20
+        run: bash outils/lotsCi.sh "$PART" 17
+      - name: Clumsy rider smoke test
+        if: matrix.part == 1
+        run: node outils/joueur-maladroit.ts sec route

@@ -72,7 +72,9 @@ const puissance = (f: FicheMoto | FicheVoiture) => f.couple.reduce((m, [t, n]) =
 const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 let options: OptionsShowroom | null = null;
-let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "favoris" | "miens" | "portee" | "occasions" = "tous", aConfirmer = "", ouverte = "", quand = 0, filtresOuverts = false;
+let genre: Genre = "voiture", categorie = "", marque = "", pays = "", branche = false, vue: "tous" | "favoris" | "miens" | "portee" | "occasions" = "tous", aConfirmer = "", ouverte = "", quand = 0;
+/** Filtre déroulé sous le bandeau : un seul à la fois, aucun à l'ouverture. */
+let deroule: "" | "type" | "pays" | "marque" = "";
 const favoris = new Favoris((() => { try { return localStorage; } catch { return null; } })());
 /** Version et teintes retenues tant que le menu reste ouvert, par famille et par véhicule. */
 const versions = new Map<string, string>(), teintes = new Map<string, ChoixUsine>();
@@ -100,9 +102,8 @@ export function ouvrirShowroom(o: OptionsShowroom | null, roule = false) {
     if ([...tri.options].some((q) => q.value === garde)) tri.value = garde;
     tri.onchange = () => { try { localStorage.setItem(CLE_TRI, tri.value); } catch { /* stockage refusé */ } rendre(); };
     $("fermer-showroom").onclick = () => ouvrirShowroom(null);
-    $("sr-ouvrir-filtres").onclick = () => { filtresOuverts = !filtresOuverts; rendre(); };
   }
-  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; ouverte = ""; filtresOuverts = false; quand = Date.now(); favoris.relire(); if (o.chez) vue = "tous"; versions.clear(); teintes.clear(); vue = o.achat?.premier() && !o.chez ? "portee" : "tous";
+  genre = o.genre; categorie = ""; marque = ""; pays = ""; aConfirmer = ""; ouverte = ""; deroule = ""; quand = Date.now(); favoris.relire(); if (o.chez) vue = "tous"; versions.clear(); teintes.clear(); vue = o.achat?.premier() && !o.chez ? "portee" : "tous";
   ($("sr-recherche") as HTMLInputElement).value = "";
   rendre();
   // En concession, on commence en haut : l'occasion du moment s'y trouve.
@@ -124,7 +125,7 @@ function drapeau(pays: string) {
 }
 
 /** Petit écran : un filtre choisi referme le panneau, la liste reprend sa place. */
-const plier = () => { if (innerWidth <= 640 || innerHeight <= 480) filtresOuverts = false; };
+const plier = () => { if (innerWidth <= 640 || innerHeight <= 480) deroule = ""; };
 
 /** Remet tous les filtres à zéro, recherche comprise. */
 function effacer() {
@@ -212,19 +213,26 @@ function rendre() {
   const P = a?.places?.(), plein = Boolean(P && P.pris >= P.total), echange = plein ? a?.echange?.() ?? null : null, bloque = plein && !echange;
   $("fermer-showroom").hidden = a?.premier() ?? false;
   $("sr-titre").textContent = a ? `${a.premier() ? "Votre premier véhicule" : "Véhicules"} : ${a.credits().toLocaleString("fr-FR")} € en poche${P && !a.premier() ? ` • ${plein ? "Garage plein" : "Garage"} : ${P.pris}/${P.total}` : ""}` : "Choisir un véhicule";
-  $("sr-filtres").hidden = !!chez;
   // En concession, une seule famille et quelques marques : pas de choix de genre ni de pays, et les catégories seulement si la liste est longue.
-  $("sr-genres").hidden = !!chez; $("sr-ouvrir-filtres").hidden = vue === "favoris" || (!!chez && tous.length < 7 && chez.marques.length < 2); $("sr-plus").hidden = !filtresOuverts || $("sr-ouvrir-filtres").hidden; $("sr-ouvrir-filtres").setAttribute("aria-expanded", String(filtresOuverts)); $("sr-pays").hidden = !!chez || vue === "favoris"; $("sr-categories").hidden = vue === "favoris" || (!!chez && tous.length < 7); $("sr-marque").hidden = !!chez && chez.marques.length < 2;
+  $("sr-genres").hidden = !!chez; const sans = { type: !!chez && tous.length < 7, pays: !!chez, marque: !!chez && chez.marques.length < 2 }; if (deroule && sans[deroule]) deroule = "";
+  $("sr-plus").hidden = !deroule; $("sr-categories").hidden = deroule !== "type"; $("sr-pays").hidden = deroule !== "pays"; $("sr-marque").hidden = deroule !== "marque";
   document.querySelector<HTMLElement>(".showroom-boite")!.style.borderTop = chez ? `8px solid ${hex(chez.couleur)}` : "";
   if (chez) $("sr-titre").textContent = a ? `${chez.nom} : ${a.credits().toLocaleString("fr-FR")} € en poche` : chez.nom;
   if (chez) $("sr-titre").prepend(...chez.marques.slice(0, 6).map((m) => elementLogo(m, 34)));
   const annonces = a?.premier() && !chez ? o.annonces?.(genre) ?? [] : []; if (vue === "occasions" && !annonces.length) vue = "tous";
   const aimes = bouton(`★ Favoris (${compter((g, f) => favoris.a(g, f.id))})`, vue === "favoris", () => { vue = "favoris"; if (!tous.some((f) => favoris.a(genre, f.id)) && (genre === "moto" ? o.voitures : o.motos).some((f) => favoris.a(genre === "moto" ? "voiture" : "moto", f.id))) genre = genre === "moto" ? "voiture" : "moto"; categorie = marque = pays = ""; $("sr-liste").scrollTop = 0; });
-  if (!a) $("sr-filtres").replaceChildren(bouton("Tout voir", vue === "tous", () => { vue = "tous"; }), aimes);
+  const voirTout = bouton("Tout voir", vue === "tous" && !categorie && !pays && !marque, () => { vue = "tous"; categorie = marque = pays = ""; });
+  /** Type, pays et marque : chacun déroule son détail sous le bandeau, et garde à la place de son nom le choix fait. */
+  const volets = (["type", "pays", "marque"] as const).filter((v) => !sans[v]).map((v) => {
+    const b = bouton("", false, () => { deroule = deroule === v ? "" : v; }); b.removeAttribute("aria-pressed"); b.className = "sr-deroule"; b.dataset.volet = v;
+    b.setAttribute("aria-expanded", String(deroule === v)); b.setAttribute("aria-controls", "sr-plus"); return b;
+  });
+  if (chez) $("sr-filtres").replaceChildren(...volets);
+  else if (!a) $("sr-filtres").replaceChildren(voirTout, aimes, ...volets);
   else {
     const n = [compter(a_moi), regrouper(o.voitures.filter((f) => portee("voiture", f))).length + regrouper(o.motos.filter((f) => portee("moto", f))).length];
     $("sr-filtres").replaceChildren(
-      bouton("Tout voir", vue === "tous", () => { vue = "tous"; }), aimes,
+      voirTout, aimes, ...volets,
       ...(a.premier() ? [] : [bouton(`Mes véhicules (${n[0]})`, vue === "miens", () => { vue = "miens"; })]),
       ...(annonces.length ? [bouton(`Occasions (${annonces.length})`, vue === "occasions", () => { vue = "occasions"; })] : []),
       bouton(`À ma portée (${n[1]})`, vue === "portee", () => { vue = "portee"; }),
@@ -236,6 +244,8 @@ function rendre() {
   if (pays && !proposees.some((f) => paysDe(genre, f) === pays)) pays = "";
   if (categorie && !proposees.some((f) => f.categorie === categorie)) categorie = "";
   if (marque && !proposees.some((f) => f.marque === marque && (!pays || paysDe(genre, f) === pays))) marque = "";
+  // Un choix devenu impossible dans cette vue s'efface aussi du bandeau.
+  for (const b of volets) { const [nom, choisi] = { type: ["Type", categorie], pays: ["Pays", pays], marque: ["Marque", marque] }[b.dataset.volet as "type"]; b.textContent = choisi || nom; b.title = choisi ? `${nom} : ${choisi}` : ""; b.classList.toggle("actif", choisi !== ""); }
   // Une famille compte pour un seul modèle.
   const modeles = vue === "miens" || chez?.lot ? proposees : regrouper(proposees).map((g) => g[0]);
   const { categories: comptes, marques: parNom, pays: parPays } = compterFiltres(genre, modeles, { categorie, marque, pays, cherche });
@@ -255,11 +265,10 @@ function rendre() {
 
   // Marques : par ordre alphabétique, avec le nombre de modèles
   const parMarque = [...MARQUES[genre], ...(genre === "voiture" ? MARQUES_PRETEES : [])].map((m) => [m.nom, parNom.get(m.nom) ?? 0] as const).filter(([, n]) => n > 0).sort((p, q) => p[0].localeCompare(q[0], "fr"));
-  const choixMarque = $("sr-marque") as HTMLSelectElement;
-  choixMarque.replaceChildren(new Option("Toutes les marques", ""), ...parMarque.map(([m, n]) => new Option(`${m} (${n})`, m)));
-  choixMarque.value = marque; choixMarque.onchange = () => { marque = choixMarque.value; plier(); rendre(); };
-
-  const actifs = [categorie, pays, marque].filter(Boolean), bf = $("sr-ouvrir-filtres"); bf.textContent = actifs.length ? `Filtres (${actifs.length})` : "Filtres"; bf.title = actifs.join(", "); bf.classList.toggle("actif", actifs.length > 0);
+  $("sr-marque").replaceChildren(
+    bouton("Toutes les marques", !marque, () => { marque = ""; plier(); }),
+    ...parMarque.map(([m, n]) => { const b = bouton(`${m} (${n})`, m === marque, () => { marque = m; plier(); }); b.prepend(elementLogo(m, 20)); return b; }),
+  );
 
   const ordre = [...new Set(tous.map((f) => f.categorie))], emport = (f: FicheMoto | FicheVoiture) => o.emport(genre, f.id);
   const prixTri = (f: FicheMoto | FicheVoiture) => (o.prete?.(f) ? 0 : o.achat ? des(genre, f) : prixVehicule(f));

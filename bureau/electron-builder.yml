@@ -5,7 +5,7 @@
 appId: io.github.gtredlink.b3d
 productName: B3D
 directories: { output: sortie, buildResources: . }
-files: [principal.cjs, pont.cjs, sauvegarde.cjs, icone.png]
+files: [principal.cjs, pont.cjs, sauvegarde.cjs, miseajour.cjs, icone.png]
 extraResources:
   - { from: ../dist, to: jeu }
   - { from: ../LICENSE, to: LICENSE-B3D.txt }

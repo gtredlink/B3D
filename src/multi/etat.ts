@@ -14,7 +14,7 @@ export interface EtatVehicule {
   braquage: number; regime: number; gaz: number; tour: number;
   drapeaux: number;
 }
-export const DRAPEAUX = { frein: 1, phares: 2, chute: 4, absent: 8, klaxon: 16, recul: 32, protege: 64 } as const;
+export const DRAPEAUX = { frein: 1, phares: 2, chute: 4, absent: 8, klaxon: 16, recul: 32, protege: 64, appel: 128 } as const;
 export const TAILLE_ETAT = 64;
 const GENRE_ETAT = 1;
 
@@ -47,6 +47,8 @@ const PAS = 0.01;
 /** Prolonge un état de `dt` secondes : l'accélération tourne avec la voiture, et un freinage s'arrête à l'arrêt au lieu de repartir en arrière. */
 export function prolonger(e: EtatVehicule, dt: number): Pose {
   const p: Pose = { x: e.x, y: e.y, z: e.z, cap: e.cap, vx: e.vx, vz: e.vz, w: e.w };
+  // Nouvelle plus récente que l'image en cours (joueurs voisins, trajet très court) : on recule d'autant, sinon la voiture avancerait par à-coups.
+  if (dt < 0) { const h = Math.max(-0.1, dt); p.x += e.vx * h; p.z += e.vz * h; p.cap += e.w * h; return p; }
   let { ax, az } = e, reste = Math.max(0, Math.min(dt, 1.5)), t = 0;
   while (reste > 1e-6) {
     const h = Math.min(PAS, reste); reste -= h; t += h;

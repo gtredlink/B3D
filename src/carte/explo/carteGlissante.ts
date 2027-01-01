@@ -28,16 +28,16 @@ export const coinTuile = (o: Origine, cle: string) => { const [e, n] = cle.split
 export const voisinesDe = (cle: string) => { const [e, n] = cle.split("_").map(Number), l: string[] = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.push(`${e + i}_${n + j}`); return l; };
 
 /** Données et carte d'une tuile, par petites étapes. Résultat : fonction de la tuile et de ses huit voisines seulement. */
-export function* etapesTuile(cle: string, origine: Origine, lues: ReadonlyMap<string, TuileReelle>, mouille: () => boolean): Generator<void, { donnees: DonneesMonde; carte: Carte }> {
+export function* etapesTuile(cle: string, origine: Origine, lues: ReadonlyMap<string, TuileReelle>, mouille: () => boolean, retoucher?: (donnees: DonneesMonde) => void): Generator<void, { donnees: DonneesMonde; carte: Carte }> {
   const cles = voisinesDe(cle).sort(), index: IndexReel = { v: 1, id: "direct", nom: "Campagne", origine, cote: 3, tuiles: cles, departs: [], lieux: [], sources: SOURCES_DIRECT };
   const donnees = yield* etapesDonnees(index, new Map(cles.map((k) => [k, lues.get(k)!])), cle);
-  yield; return { donnees, carte: yield* etapesCarteMonde(donnees, mouille) };
+  retoucher?.(donnees); yield; return { donnees, carte: yield* etapesCarteMonde(donnees, mouille) };
 }
 
 export class CarteGlissante implements Carte {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
-  readonly id: string; readonly nom: string; readonly rayon = 2600; readonly altitudeBase = 0; readonly estPiste = false; readonly lieux = [];
-  readonly mention = SOURCES_DIRECT.join(" · ");
+  readonly id: string; readonly nom: string; readonly rayon: number = 2600; readonly altitudeBase = 0; readonly estPiste = false; readonly lieux = [];
+  readonly mention: string = SOURCES_DIRECT.join(" · ");
   readonly origine: Origine;
   readonly tuiles = new Map<string, TuileJouable>();
   routes: TronconRoute[] = []; noeuds: NoeudMonde[] = []; stations: Station[] = []; garages: Garage[] = []; relais: PointRelais[] = []; departs: PointDepart[] = []; lampadaires: NonNullable<Carte["lampadaires"]> = [];
@@ -61,7 +61,7 @@ export class CarteGlissante implements Carte {
   centrer(x: number, z: number) { this.milieu = { x, z }; }
   centre() { return this.milieu; }
 
-  private refaire() {
+  protected refaire() {
     const l = [...this.tuiles.values()].sort((a, b) => (a.cle < b.cle ? -1 : 1)), noeuds = new Map<number, NoeudMonde>();
     for (const t of l) for (const n of t.noeuds) { const d = noeuds.get(n.id); if (!d || (d.voisin && !n.voisin)) noeuds.set(n.id, n); }
     this.routes = l.flatMap((t) => t.routes); this.noeuds = [...noeuds.values()]; this.stations = l.flatMap((t) => [...t.carte.stations]); this.garages = l.flatMap((t) => [...t.carte.garages]); this.relais = l.flatMap((t) => [...t.carte.relais]);
@@ -69,7 +69,7 @@ export class CarteGlissante implements Carte {
   }
 
   sous(x: number, z: number): TuileJouable | undefined { return this.tuiles.get(nomTuile(this.origine, x, z)); }
-  private proche(x: number, z: number): TuileJouable | undefined {
+  protected proche(x: number, z: number): TuileJouable | undefined {
     const t = this.sous(x, z); if (t) return t; let d = Infinity, m: TuileJouable | undefined;
     for (const q of this.tuiles.values()) { const e = Math.hypot(Math.max(q.x - x, 0, x - q.x - TAILLE_TUILE), Math.max(q.z - z, 0, z - q.z - TAILLE_TUILE)); if (e < d) { d = e; m = q; } } return m;
   }
@@ -88,7 +88,7 @@ export class CarteGlissante implements Carte {
   lireSol = (x: number, z: number, y?: number): Sol => { const t = this.sous(x, z); if (t) return t.carte.lireSol(x, z, y); const p = this.proche(x, z)!, s = p.carte.lireSol(Math.min(p.x + TAILLE_TUILE - 0.1, Math.max(p.x + 0.1, x)), Math.min(p.z + TAILLE_TUILE - 0.1, Math.max(p.z + 0.1, z)), y); return s; };
   depart = () => this.recaler(this.milieu.x, this.milieu.z);
   surPlace = (x: number, z: number, y: number, cap: number) => this.sous(x, z)?.carte.surPlace(x, z, y, cap) ?? null;
-  recaler = (x: number, z: number) => {
+  recaler: Carte["recaler"] = (x, z) => {
     // La rue la plus proche peut être de l'autre côté du bord : on demande aussi aux tuiles voisines.
     let m: { x: number; z: number; cap: number } | null = null, d = Infinity;
     for (const t of this.tuiles.values()) { if (!t.routes.length || Math.hypot(Math.max(t.x - x, 0, x - t.x - TAILLE_TUILE), Math.max(t.z - z, 0, z - t.z - TAILLE_TUILE)) > d) continue; const r = t.carte.recaler(x, z); if (!r) continue; const e = Math.hypot(r.x - x, r.z - z); if (e < d) { d = e; m = r; } }

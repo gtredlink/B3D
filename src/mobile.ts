@@ -222,7 +222,7 @@ export class ControleMobile {
 
   constructor() {
     this.supportTactile =
-      typeof window !== "undefined" &&
+      typeof window !== "undefined" && !surBureau && // jeu installé (Steam Deck) : manette ou clavier, l'écran ne sert qu'aux menus
       (window.matchMedia?.("(pointer: coarse)").matches || "ontouchstart" in window || navigator.maxTouchPoints > 0);
     this.estIos =
       typeof navigator !== "undefined" &&
@@ -241,9 +241,11 @@ export class ControleMobile {
       if (typeof lu.curseurGaz === "boolean") this.curseurGaz = lu.curseurGaz;
       if (typeof lu.inverser === "boolean") this.inverser = lu.inverser;
     } catch { /* ignoré */ }
+    if (surBureau) this.mode = "off";
   }
 
   sauvegarder() {
+    if (surBureau) return; // le choix fait sur un téléphone reste dans la partie
     try {
       localStorage.setItem(
         CLE_MOBILE,

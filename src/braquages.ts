@@ -25,7 +25,7 @@ const RELEVES: Record<string, string> = {
   "10.7": "farallon_hr farallon_x versant plai estu3_sw",
   "10.8": "coupe sorano2000 onyx grenadine16 kaminari shizuku shizuku_r quadri corsaire embrun",
   "10.9": "mistral alcyon tarn32 isar23 gti7 gti7_m gti7_230m gti7_230 gti7_245m gti7_245 tarn7_10 tarn7_16d tarn7_20d tarn7_x tarn7_10a tarn7_16da tarn7_20da tarn7_xa tarn7_15a tarn7_15sw tarn7_20sw tarn7_gtdm tarn7_gtd gti7_265m gti7_265 gti7_290 tarn7_elec endurance clairiere pastille boxer2_30 boxer2_32 boxer2_t boxer6_c boxer6_s boxer6_sa boxer6_club boxer6_t",
-  "11.0": "rallye kitsune kitsune_370 tarn28 isar343 hayama kazoku farallon farallon_a farallon_c boxer1_t boxer1_s boxer1_rs estu3_elec",
+  "11.0": "rallye kitsune kitsune_370 tarn28 isar321 isar343 hayama kazoku farallon farallon_a farallon_c boxer1_t boxer1_s boxer1_rs estu3_elec",
   "11.1": "tarn7_xsw gti eclair_roadster boxer7_s boxer7_sa boxer7_s2 boxer7_club boxer7_clubt",
   "11.2": "godai34 sterling boxer8_c boxer8_s boxer8_gts boxer8_ts",
   "11.3": "riviera taxi_diesel",

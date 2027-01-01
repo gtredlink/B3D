@@ -15,7 +15,8 @@ import { etatDe } from "../src/multi/releve.ts";
 import { corpsDe } from "../src/physique/collisions.ts";
 import { COMMANDES_NEUTRES } from "../src/physique/vehicule.ts";
 import { Voiture } from "../src/physique/voiture.ts";
-import { TYPES, type Usager } from "../src/trafic.ts";
+import { LIMBES, TraficReseau, TYPES, type Usager } from "../src/trafic.ts";
+import { genererMonde } from "../src/carte/mondeProcedural.ts";
 import { TraficCircuit } from "../src/traficCircuit.ts";
 import { voitureParId } from "../src/voitures.ts";
 import { Reseau } from "./reseau.ts";
@@ -68,8 +69,10 @@ test("circulation commune : trois joueurs voient les mêmes pilotes au même end
   }
 });
 test("circulation commune : des joueurs dispersés ont chacun du monde autour d'eux", () => {
-  const r = new Reseau(8), h = new Poste(r, "a", true, 3000, 30), b = new Poste(r, "b", false, 9500, 30), d = new Poste(r, "c", false, 15500, 30); jouer(r, [h, b, d], 30);
-  for (const p of [h, b, d]) assert.ok(h.t.usagers.filter((o) => Math.hypot(o.x - p.v.x, o.z - p.v.z) < 900).length >= 2, `${p.p.id} est seul`);
+  const r = new Reseau(8), h = new Poste(r, "a", true, 3000, 30), b = new Poste(r, "b", false, 9500, 30), d = new Poste(r, "c", false, 15500, 30); jouer(r, [h, b, d], 20);
+  // Suivi dix secondes : chacun peut se trouver seul un instant, entre deux pilotes qui le rejoignent.
+  let vues = 0; const seul = [0, 0, 0]; jouer(r, [h, b, d], 10, () => { vues++; [h, b, d].forEach((p, k) => { if (h.t.usagers.filter((o) => Math.hypot(o.x - p.v.x, o.z - p.v.z) < 900).length < 2) seul[k]++; }); });
+  for (const [k, p] of [h, b, d].entries()) assert.ok(seul[k] < vues / 2, `${p.p.id} est seul ${seul[k]} fois sur ${vues}`);
 });
 test("jeton d'hôte : la circulation continue sans saut chez ceux qui restent, l'ancien hôte la reprend en copie à son retour", () => {
   const r = new Reseau(12), h = new Poste(r, "a", true, 3000, 30), b = new Poste(r, "b", false, 3060, 30), d = new Poste(r, "c", false, 2940, 30); jouer(r, [h, b, d], 5);
@@ -107,4 +110,18 @@ test("dégâts des pilotes : la même tôle chez tous, d'où que vienne le choc,
 test("une bosse annoncée par un joueur doit être possible : place sur la tôle, portée et vitesse", () => {
   const o = { x: 0, z: 0, vx: 0, vz: -10, vit: 10, dl: 0.9, dL: 2.2 }, c = { x: 0.3, z: 2.1, nx: 0, nz: -1, vn: 12 }, pres = { x: 1, z: 5, vx: 0, vz: -25 };
   assert.ok(coupPlausible(c, o, pres)); assert.ok(coupPlausible(c, o, null), "l'hôte"); assert.ok(!coupPlausible(c, o, undefined)); assert.ok(!coupPlausible(c, o, { ...pres, z: 90 })); assert.ok(!coupPlausible({ ...c, vn: 80 }, o, pres)); assert.ok(!coupPlausible({ ...c, x: 5 }, o, null)); assert.ok(!coupPlausible({ ...c, nx: 0, nz: 0 }, o, null));
+});
+
+test("route ouverte : mêmes usagers chez tous, du monde autour de chacun, et chacun les reprend là où ils sont", () => {
+  const m = genererMonde(42, "azur", "Grande Île d'Azur"), h = new TraficReseau(m.routes, m.noeuds), b = new TraficReseau(m.routes, m.noeuds), ch = new ConvoiPartage(), cb = new ConvoiPartage(), r = m.routes.find((q) => q.id.startsWith("a1") && q.points.length > 300) ?? m.routes.find((q) => q.points.length > 300)!;
+  const vh = new Voiture(voitureParId("gti7")), vb = new Voiture(voitureParId("gti7")), poser = (v: Voiture, k: number) => { const q = r.points[k]; v.x = q.x; v.z = q.z; v.y = q.y; v.cap = Math.atan2(q.tx, -q.tz); }; poser(vh, 10); let loin = 10; while (loin < r.points.length - 1 && r.points[loin].s - r.points[10].s < 800) loin++; poser(vb, loin);
+  ch.brancher(h); cb.brancher(b); h.joueurs = [corpsDe(vb) as Usager]; b.joueurs = [corpsDe(vh) as Usager]; h.regler(23, vh.x, vh.z);
+  let t = 1000; const pas = () => { h.pas(0.02, vh); b.pas(0.02, vb); t += 20; const e = ch.relever(t); if (e) cb.recevoir(lireConvoi(e)!, t, 800); cb.poser(t, 0.02); }; for (let k = 0; k < 1500; k++) pas();
+  assert.ok(b.miroir && !h.miroir); assert.equal(b.usagers.length, 23); let vus = 0;
+  h.usagers.forEach((o, k) => { const q = b.usagers[k]; if (Math.abs(o.x) > LIMBES / 2) assert.ok(q.x > LIMBES / 2); else { vus++; assert.ok(Math.hypot(o.x - q.x, o.z - q.z) < 1, `${k} : ${Math.hypot(o.x - q.x, o.z - q.z)} m`); assert.ok(Math.abs((o.y ?? 0) - (q.y ?? 0)) < 0.5, "altitude"); } });
+  assert.ok(vus > 8, `${vus} en route`); for (const v of [vh, vb]) assert.ok(h.usagers.filter((o) => Math.hypot(o.x - v.x, o.z - v.z) < 500).length >= 3, "un joueur est seul");
+  // L'hôte s'éloigne : sa circulation n'est plus la nôtre, la nôtre continue sans saut.
+  const avant = b.usagers.map((o) => ({ x: o.x, z: o.z })); assert.equal(cb.recevoir(lireConvoi(ch.relever(t + 100)!)!, t + 100, 2000), false); cb.poser(t + 600, 0.02); assert.ok(!b.miroir && !cb.suit);
+  let sauts = 0, gardes = 0; b.usagers.forEach((o, k) => { if (Math.abs(avant[k].x) > LIMBES / 2 || Math.abs(o.x) > LIMBES / 2) return; gardes++; if (Math.hypot(o.x - avant[k].x, o.z - avant[k].z) > 3) sauts++; }); assert.ok(gardes >= vus * 0.7, `${gardes} gardés sur ${vus}`); assert.ok(sauts <= gardes * 0.15, `${sauts} sauts sur ${gardes}`);
+  for (let k = 0; k < 500; k++) b.pas(0.02, vb); assert.ok(b.usagers.filter((o) => o.vit > 3 && Math.abs(o.x) < LIMBES / 2).length >= 4, "ils roulent");
 });

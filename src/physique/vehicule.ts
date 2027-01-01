@@ -25,6 +25,10 @@ export interface Sol {
   profond?: number;
   /** Chemin ou accotement de gravier : les pneus y crépitent. */
   gravier?: boolean;
+  /** Nappe d'huile ou d'autre fluide sous la roue : adhérence gardée (déjà comptée dans `mu`). */
+  fluide?: number;
+  /** Saleté portée par le pneu (0 à 1), déjà comptée dans `mu`, et s'il s'agit d'huile (`pneuSale.ts`). */
+  sali?: number; huile?: boolean;
   /** Revêtement dur couvert d'eau : la gomme, la largeur du pneu et la vitesse comptent (`tenueMouillee`, pneu.ts). */
   eau?: boolean;
   /** Champ cultivé : terre brune, quel que soit le biome. */

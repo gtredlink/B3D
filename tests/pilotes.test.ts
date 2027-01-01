@@ -68,7 +68,7 @@ test("pilotes : freinages variables et petites erreurs avec rattrapage", () => {
   t.regler(24, j.x, j.z);
   const decals = new Set<number>();
   let fautesVues = 0, rattrapageVu = false;
-  for (let k = 0; k < 12000; k++) {
+  for (let k = 0; k < 24000; k++) {
     t.pas(0.02, j);
     for (let q = 0; q < t.etats.length; q++) {
       const ia = t.etats[q].ia;
@@ -158,6 +158,8 @@ test("pilotes : attaque préparée au freinage et abandon si la place manque", (
   // Intérieur libre : prépare une attaque à droite (+1).
   const vLibreCote: VoisinPiste[] = [{ s: 112, d: -1.5, v: 36, dl: 0.9, dL: 2.2, qui: 2, lent: false, double: false }];
   deciderPilote({ ...base, voisins: vLibreCote });
+  assert.equal(st.double, 0, "le temps de voir l'ouverture");
+  for (let k = 0; k < 6; k++) deciderPilote({ ...base, voisins: vLibreCote });
   assert.ok(st.double > 0 && st.attaque && st.cote === 1, "attaque à l'intérieur");
   // Le rival ferme la porte à droite avant que l'attaquant ne soit à côté : abandon.
   const vFerme: VoisinPiste[] = [{ s: 111, d: 2.2, v: 36, dl: 0.9, dL: 2.2, qui: 2, lent: false, double: false }];
@@ -283,4 +285,41 @@ test("pilotes : à niveau égal, trajectoire, mordant et bonne volonté restent 
   assert.ok(l.some((q) => q.agressivite > 0.7 && q.cooperation > 0.6) && l.some((q) => q.agressivite < 0.5 && q.cooperation < 0.4), "un pilote mordant peut être courtois, un calme peut rester sur sa ligne");
   const sages = Array.from({ length: 500 }, () => tirerTemperament(h, { conduite: "prudents" })), m = (v: typeof l) => v.reduce((a, q) => a + q.agressivite, 0) / v.length; assert.ok(m(l) > m(sages) + 0.25);
   assert.ok(l.every((q) => q.part <= 0.99), "jamais au-delà de ce que permet le véhicule");
+});
+
+/** Décision seule, en ligne droite : `derriere` rend l'autre véhicule à l'instant donné, `moi` la vitesse du pilote. Rend son état après `duree` secondes. */
+const enDroite = (o: { temp: object; duree: number; moi?: (t: number) => number; autre: (t: number, s: number) => VoisinPiste | null; mode?: "libre" | "course"; vLibre?: number; vu?: (t: number, st: ReturnType<typeof creerEtatPilote>, clignotant: number) => void }) => {
+  const temp = { ...tirerTemperament(alea(17), { conduite: "realistes", niveau: 0.8 }), cooperation: 0.5, agressivite: 0.4, bouche: false, colle: false, droite: false, tard: false, rabat: false, ...o.temp }, st = creerEtatPilote(), h = alea(3); let s = 1000;
+  for (let k = 0; k * 0.1 < o.duree; k++) {
+    const t = k * 0.1, v = o.moi?.(t) ?? 40, a = o.autre(t, s); s += v * 0.1;
+    const dec = deciderPilote({ moi: { s, d: 0, v, dl: 0.9, dL: 2.2 }, temp, st, voisins: a ? [a] : [], dangers: [], params: PARAMS_CIRCUIT, longueur: 20000, demi: 5, ligneIci: 0, kIci: 0, kAvant: 0, kAxe: 0, aveugle: false, vLibre: o.vLibre ?? v, freinMax: 10, mode: o.mode ?? "libre", dt: 0.1, zoneCones: false, alea: h });
+    o.vu?.(t, st, dec.clignotant);
+  } return st;
+};
+const gabarit = { d: 0, dl: 0.9, dL: 2.2, lent: false, double: false };
+/** Premier instant où il se range, ou 99. */
+const range = (o: Omit<Parameters<typeof enDroite>[0], "vu">) => { let q = 99; enDroite({ ...o, vu: (t, st, c) => { if (st.cede > 0 && q === 99) { q = t; assert.equal(c, 1, "clignotant à droite dès qu'il cède"); } } }); return q; };
+
+test("pilotes : on ne cède qu'à un véhicule nettement plus rapide, qu'on a vu ; à allure voisine on garde sa place", () => {
+  const suit = (dv: number, qui = 4) => (t: number, s: number): VoisinPiste => ({ ...gabarit, qui, v: 40 + dv, s: Math.min(s - 12, 910 + (40 + dv) * t) });
+  for (const cooperation of [0.1, 0.5, 0.9]) assert.equal(range({ temp: { cooperation }, duree: 30, autre: suit(0) }), 99, "à la même allure, personne ne se range en trente secondes");
+  const t12 = range({ temp: {}, duree: 60, autre: suit(12) }), t5 = range({ temp: {}, duree: 60, autre: suit(5.5) }); assert.ok(t12 > 0.5 && t12 < 8, `30 % plus vite : ${t12} s`); assert.ok(t5 > t12 && t5 < 35, `14 % plus vite : ${t5} s`);
+  assert.equal(range({ temp: { bouche: true }, duree: 30, autre: suit(12) }), 99, "l'étourdi ne regarde pas derrière lui");
+  // Freinage : celui de derrière, encore lancé, paraît fondre sur lui sans aller plus vite.
+  assert.equal(range({ temp: {}, duree: 3, moi: (t) => 60 - 9 * t, autre: (t, s) => ({ ...gabarit, qui: 4, v: 60 - 9 * Math.max(0, t - 0.9), s: s - 50 + 12 * t }) }), 99, "on ne se range pas au freinage");
+});
+
+test("pilotes : mêmes règles envers le joueur, un pilote ou un joueur distant", () => {
+  const quand = [{ qui: -1, estJoueur: true }, { qui: 4 }, { qui: 1002, estJoueur: true }].map((q) => range({ temp: {}, duree: 60, autre: (t, s) => ({ ...gabarit, ...q, v: 47, s: Math.min(s - 12, 910 + 47 * t) }) }));
+  assert.ok(quand[0] < 60 && quand[1] === quand[0] && quand[2] === quand[0], quand.join());
+});
+
+test("pilotes : doublé, le bagarreur attend son heure, tente, puis souffle ; le tranquille laisse partir", () => {
+  for (const qui of [-1, 4, 1002]) for (const [agressivite, combat] of [[0.9, true], [0.35, false]] as const) {
+    // L'autre arrive, passe à gauche en cinq secondes, puis reste quinze mètres devant, un peu moins vite qu'il ne pourrait.
+    let debut = 99, essais = 0, avant = false, arrete = 0, pause = 0; const st = enDroite({ temp: { agressivite }, duree: 60, vLibre: 44, autre: (t, s) => ({ ...gabarit, qui, d: t < 6 ? -2.6 : 0, v: t < 6 ? 41.5 : 40, s: s + Math.min(15, -14 + 5 * t) }),
+      vu: (t, e) => { const q = e.double > 0; if (q && !avant) { essais++; if (debut === 99) debut = t; if (arrete) pause = Math.max(pause, t - arrete); } if (!q && avant) arrete = t; avant = q; if (Math.abs(t - 7) < 0.01) assert.equal(e.revanche > 0, combat, `${qui}, mordant ${agressivite}`); } });
+    assert.ok(essais <= 3, `${essais} tentatives en une minute`);
+    if (combat) { assert.ok(debut > 7.5 && debut < 20, `première tentative à ${debut} s`); assert.ok(st.repit > 0 || pause > 10, "il souffle après un échec"); } else assert.ok(debut > 24, `le tranquille a tenté à ${debut} s`);
+  }
 });

@@ -60,6 +60,8 @@ export interface TronconRoute {
   /** Surlargeur revêtue (m) par point, à droite puis à gauche du sens du tracé : bretelles et aires de service. */
   surLargeurD?: ArrayLike<number>;
   surLargeurG?: ArrayLike<number>;
+  /** Gare de péage sur cette route ou sur sa suite : abscisse de la barrière (hors du tronçon si elle est sur un voisin), demi-longueur du plateau à pleine largeur, biseaux avant et après à droite du tracé (`gauche` : de l'autre côté, s'ils diffèrent), couloirs (position en travers, positif à droite). */
+  peage?: { gare: string; s: number; plat: number; avant: number; apres: number; gauche?: { avant: number; apres: number }; couloirs: number[] };
   /** Nature du revêtement de la surlargeur : bitume (station, garage) ou stabilisé (relais). */
   surLargeurStabilisee?: ArrayLike<number>;
   /** Ouvrage qui aboutit à un carrefour d'au moins trois branches : parapets limités à cette plage d'abscisses, le plateau reste ouvert. */
@@ -132,6 +134,8 @@ export interface BatimentMonde {
   hauteur: number;
   mur: number;
   toit: number;
+  /** Habillage régional d'un lieu réel (`explo/architecture.ts`). */
+  archi?: import("./explo/architecture.ts").Habit;
   style: "maison" | "hangar" | "phare" | "refuge" | "clocher" | "immeuble";
   /** Îlot urbain de Port-Azur (0..3, 4 = faubourg) : les bâtiments d'un même îlot sont fusionnés au rendu. */
   ilot?: number;
@@ -169,6 +173,8 @@ export interface NoeudMonde {
 export interface DonneesMonde {
   /** Lieu réel exploré : compléments d'une tuile (absent des autres cartes). */
   explo?: import("./explo/donneesTuile.ts").ComplementExplo;
+  /** Gares de péage dont la barrière est ici (exploration). */
+  peages?: import("./explo/peages.ts").GarePosee[];
   /** Une seule tuile d'une zone glissante : coin nord-ouest et côté. */
   tuile?: { x: number; z: number; cote: number };
   id: string;
@@ -252,6 +258,8 @@ export interface DecorRoutier {
   railsPoses?: { empreinte: string; plages: Readonly<Record<string, readonly [readonly number[], readonly number[]]>>; rejoue: boolean };
 }
 
+/** Carré de `taille` mètres, coin nord-ouest en (x, z), découpé en `cote` cases de côté. */
+export interface Apercu { x: number; z: number; taille: number; cote: number; biomes: string[]; routes: { importance: number; points: [number, number][] }[] }
 export interface Carte {
   readonly id: string;
   readonly nom: string;
@@ -295,6 +303,8 @@ export interface Carte {
   readonly acces?: readonly { x: number; z: number; s: number }[];
   /** Accès des tours touristes : parking, barrières, cônes. */
   readonly touriste?: AireTouriste;
+  /** Circuit entouré de routes publiques : sommes-nous sur la piste, ses abords ou son parking ? `avant` : la réponse précédente, pour ne pas hésiter au bord. */
+  enceinte?(x: number, z: number, y: number, avant: boolean): boolean;
   /** Surface relevée d'une carte réelle, en km². */
   readonly superficie?: number;
   /** Vrai hors de la zone relevée d'une carte réelle. */
@@ -310,6 +320,8 @@ export interface Carte {
   hauteurTerrainRendu?(x: number, z: number, maille?: number): number;
   /** Zone glissante : centre de la grande carte, numéro qui change quand la zone glisse, et suite pas encore là. */
   centre?(): { x: number; z: number };
+  /** Fond de toute la zone pour la grande carte, lu à la demande : `null` tant qu'il n'est pas là, `pret` est appelé à son arrivée. */
+  apercu?(pret: () => void): Apercu | null;
   readonly version?: number;
   enAttente?(x: number, z: number): boolean;
   /** Place dans la voie, quand le réseau change en roulant : toujours lue sur les routes présentes. */

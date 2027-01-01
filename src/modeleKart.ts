@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Kart de location : châssis ceinturé de pare-chocs, pilote casqué, volant et bras qui suivent les roues avant. Avant vers −z, sol en y = 0. */
+import { geoStop } from "./feuxStop.ts";
+import { STOP_HALO } from "./autoMatieres.ts";
 import * as THREE from "three";
 import type { FlammesEchappement } from "./flammes.ts";
 import { geoAvantBras, geoCasque, geoGant, poseBras } from "./autoConducteur.ts";
@@ -134,7 +136,7 @@ export interface PoseKart { braquage: number; tour: number; freine: boolean; int
 export class CorpsKart {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
-  private buste: THREE.Mesh; private roues: { pivot: THREE.Group; roue: THREE.Mesh; avant: boolean }[] = []; private volant = new THREE.Group(); private feu: THREE.Mesh;
+  private buste: THREE.Mesh; private roues: { pivot: THREE.Group; roue: THREE.Mesh; avant: boolean }[] = []; private volant = new THREE.Group(); private feu: THREE.Mesh; private eclat: THREE.Mesh;
   private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private course: boolean; private leger = false;
   private tete: THREE.Mesh; private casques: [THREE.BufferGeometry, THREE.BufferGeometry];
   /** `joueur` : casque tout blanc, comme dans les autres véhicules ; sinon mêmes casques aux couleurs de la livrée. */
@@ -144,7 +146,7 @@ export class CorpsKart {
     this.casques = [joueur ? geoCasque() : geoCasque(l.casque, l.accent, l.fond), casqueLoin(joueur ? 0xf3f5f7 : l.casque)]; this.tete = maille(this.casques[0]); this.tete.material = matiereMoto(); this.tete.position.set(...TETE); this.tete.rotation.x = -0.06;
     for (const [z, avant] of [[AXE_AV, true], [AXE_AR, false]] as const) for (const c of [-1, 1]) { const pivot = new THREE.Group(); pivot.position.set(c * VOIE, R, z); this.groupe.add(pivot); this.roues.push({ pivot, avant, roue: maille(garde(avant ? "avant" : "arriere", () => roueKart(avant ? 0.12 : 0.19)), pivot) }); }
     this.volant.position.copy(VOLANT); this.volant.rotation.x = -INCLI; this.groupe.add(this.volant); maille(garde("volant", volant), this.volant);
-    this.feu = new THREE.Mesh(garde("feu", () => new THREE.BoxGeometry(0.16, 0.035, 0.02)), STOP_ETEINT); this.feu.position.set(0, 0.6, 0.578); this.groupe.add(this.feu);
+    this.feu = new THREE.Mesh(garde("feu", () => new THREE.BoxGeometry(0.16, 0.035, 0.02)), STOP_ETEINT); this.feu.position.set(0, 0.6, 0.578); this.eclat = new THREE.Mesh(garde("eclat", () => geoStop([new THREE.Vector3(0, 0.6, 0.6)])), STOP_HALO); this.eclat.visible = false; this.groupe.add(this.feu, this.eclat);
     for (const c of [-1, 1]) this.bras.push({ c, haut: maille(garde(`haut${k}`, () => os(BRAS, 0.062, 0.048, l.tenue))), bas: maille(geoAvantBras(l.tenue)), main: maille(geoGant(true)) });
     for (const b of this.bras) { b.main.material = b.bas.material = matiereMoto(); b.main.scale.x = b.c; }
     this.poser({ braquage: 0, tour: 0, freine: false, interieur: false });
@@ -157,7 +159,7 @@ export class CorpsKart {
     this.groupe.traverse((o) => { if (o !== this.feu) o.castShadow = !oui; });
   }
   poser(p: PoseKart) {
-    this.buste.visible = this.tete.visible = !p.interieur; this.feu.material = p.freine ? STOP : STOP_ETEINT;
+    this.buste.visible = this.tete.visible = !p.interieur; this.feu.material = p.freine ? STOP : STOP_ETEINT; this.eclat.visible = p.freine;
     for (const r of this.roues) { r.roue.rotation.x = -p.tour; if (r.avant) r.pivot.rotation.y = -p.braquage; }
     // Direction très directe : un peu plus d'un quart de tour de volant d'une butée à l'autre.
     const a = -p.braquage * 2.2; if (Math.abs(a - this.angle) < 0.004) return; this.angle = a;

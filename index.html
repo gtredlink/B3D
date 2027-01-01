@@ -117,6 +117,7 @@
           <div id="garage-jantes" class="palette"></div>
           <h3>Bandes &amp; accents</h3>
           <div id="garage-accent" class="palette"></div>
+          <div id="garage-echappement-bloc"></div>
           <div id="garage-aileron-bloc"></div>
           <div id="garage-autonome-bloc"></div>
           <button id="garage-reset" type="button" class="btn-discret">Remettre d'origine (pièces conservées)</button>
@@ -165,18 +166,17 @@
             <option value="ratio">Rapport poids/puissance</option>
             <option value="emport">Capacité d'emport</option>
           </select>
-          <button id="sr-ouvrir-filtres" type="button" aria-expanded="false" aria-controls="sr-plus">Filtres</button>
           <button id="fermer-showroom" type="button" class="principal-petit">Fermer</button>
         </div>
       </div>
       <div class="sr-rangee">
         <div id="sr-genres" class="choix"></div>
-        <div id="sr-filtres" class="choix" hidden></div>
+        <div id="sr-filtres" class="choix"></div>
       </div>
       <div id="sr-plus" hidden>
-        <select id="sr-marque" aria-label="Marque"></select>
-        <div id="sr-categories" class="choix sr-categories" role="group" aria-label="Catégorie"></div>
+        <div id="sr-categories" class="choix sr-categories" role="group" aria-label="Type"></div>
         <div id="sr-pays" class="choix" role="group" aria-label="Pays d'origine"></div>
+        <div id="sr-marque" class="choix" role="group" aria-label="Marque"></div>
       </div>
       <div class="sr-corps">
         <div id="sr-liste" class="sr-liste"></div>
@@ -238,7 +238,7 @@
   </div>
   <section id="menu" aria-label="Menu">
     <div class="panneau">
-      <header><h1><img class="logo" src="./logo.svg" alt="B3D" width="594" height="338" /> <small id="version" style="font-size:.45em;font-weight:500;opacity:.65"></small> <a id="soutien" class="lien-titre" href="https://ko-fi.com/damienc91" target="_blank" rel="noopener">☕ Soutenir</a> <a id="depot" class="lien-titre" href="https://github.com/gtredlink/B3D" target="_blank" rel="noopener">GitHub</a></h1><p id="moto"></p></header>
+      <header><h1><img class="logo" src="./logo.svg" alt="B3D" width="594" height="338" /> <small id="version" style="font-size:.45em;font-weight:500;opacity:.65"></small> <button id="maj-bureau" type="button" hidden></button> <a id="soutien" class="lien-titre" href="https://ko-fi.com/damienc91" target="_blank" rel="noopener">☕ Soutenir</a> <a id="depot" class="lien-titre" href="https://github.com/gtredlink/B3D" target="_blank" rel="noopener">GitHub</a></h1><p id="moto"></p></header>
       <div class="actions-menu">
         <button id="menu-retour" type="button" hidden>‹ Menu principal</button>
         <button id="rouler" class="principal">Rouler</button>
@@ -254,6 +254,7 @@
         <div id="vehicules" class="choix"></div>
         <dl id="bilan-court" class="bilan-partie" aria-label="Partie en cours" hidden></dl>
       </div>
+      <div id="menu-exploration" hidden><p id="explo-multi" class="info-discret" hidden>Choisissez un lieu : une fois sur place, la fenêtre de partie s'ouvre pour inviter les autres.</p><div id="bloc-exploration"></div></div>
       <nav id="onglets" class="onglets" role="tablist" aria-label="Rubriques du menu"></nav>
       <div class="colonnes" id="onglet-jouer" role="tabpanel">
         <div>
@@ -268,11 +269,10 @@
       </div>
       <div class="colonnes" id="onglet-monde" role="tabpanel" hidden>
         <div>
-          <h2>Carte</h2><div id="cartes" class="choix"></div>
+          <h2>Carte</h2><div id="cartes" class="cartes-mondes"></div>
           <details class="plus"><summary>Partir d'un autre endroit</summary>
           <h2>Partir de</h2><div id="departs" class="choix departs-liste"></div>
           <p id="carte-info" class="info-discret"></p></details>
-          <details class="plus"><summary>Explorer un lieu réel (bêta)</summary><div id="bloc-exploration" hidden></div></details>
         </div>
         <div>
           <div id="bloc-karts" hidden><h2>Autres karts</h2><div id="karts-nombre" class="choix"></div>
@@ -369,18 +369,20 @@
       </details></div>
       <div class="colonnes" id="onglet-commandes" role="tabpanel" hidden>
         <div>
-          <h2>Téléphone et tablette</h2>
+          <div id="bloc-mobile"><h2>Téléphone et tablette</h2>
           <div id="mobile-modes" class="choix"></div>
           <div id="mobile-pedales" class="choix"></div><div id="mobile-orientations" class="choix orientation-choix"></div>
           <div id="mobile-jauge-tilt" class="tilt-preview" hidden><span class="tilt-centre"></span><span id="tilt-curseur" class="tilt-curseur"></span></div>
-          <div id="mobile-options"></div>
+          <div id="mobile-options"></div></div>
           <h2>Manette</h2><p id="manette"></p>
           <details class="plus"><summary>Réponse de la manette</summary>
           <label class="curseur"><span>Sensibilité du stick</span><input id="rep-stick" type="range" min="0.5" max="1.6" step="0.1" /><output id="rep-stick-val"></output></label>
           <label class="curseur"><span>Douceur des gaz</span><input id="rep-gaz" type="range" min="0" max="2" step="0.1" /><output id="rep-gaz-val"></output></label>
           <label class="curseur"><span>Douceur du frein</span><input id="rep-frein" type="range" min="0" max="2" step="0.1" /><output id="rep-frein-val"></output></label>
-          <label class="curseur"><span>Bascule adoucie de la moto</span><input id="rep-douceur" type="range" min="0" max="1" step="0.1" title="À 0 %, la moto penche au plus vite quand vous poussez le stick ; plus haut, elle bascule plus doucement" /><output id="rep-douceur-val"></output></label>
-          <label class="curseur"><span>Redressement de la moto</span><input id="rep-retour" type="range" min="0" max="2" step="0.1" title="Au milieu : réglage conseillé. À droite, la moto se redresse plus vite quand vous lâchez la direction ; tout à gauche, elle garde son angle" /><output id="rep-retour-val"></output></label>
+          <label class="curseur"><span>Bascule de la moto</span><input id="rep-douceur" type="range" min="0" max="2" step="0.1" title="Au milieu : réglage conseillé. À droite, la moto penche au plus vite quand vous poussez le stick ; à gauche, elle bascule de plus en plus doucement" /><output id="rep-douceur-val"></output></label>
+          <label class="curseur"><span>Redressement de la moto</span><input id="rep-retour" type="range" min="0" max="2" step="0.1" title="Au milieu : réglage conseillé. Tout à droite, la moto se redresse d'un coup quand vous lâchez la direction ; tout à gauche, elle garde son angle" /><output id="rep-retour-val"></output></label>
+          <label class="curseur"><span>Braquage adouci de la voiture</span><input id="rep-braque" type="range" min="0" max="1" step="0.1" title="À 0 %, le volant tourne aussi vite que le stick ; plus haut, il tourne plus doucement" /><output id="rep-braque-val"></output></label>
+          <label class="curseur"><span>Retour du volant</span><input id="rep-rend" type="range" min="0" max="2" step="0.1" title="Au milieu : retour naturel quand vous lâchez la direction. Tout à droite, il revient d'un coup ; tout à gauche, il reste braqué" /><output id="rep-rend-val"></output></label>
           <svg id="rep-courbes" viewBox="0 0 200 104" role="img" aria-label="Courbes de réponse"></svg>
           <button id="rep-origine" type="button">Réponse conseillée</button>
           </details>

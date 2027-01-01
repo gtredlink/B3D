@@ -8,16 +8,16 @@
  */
 import type { Carte } from "../types.ts";
 import { CacheTuiles, magasinNavigateur, tailleConseillee } from "./cacheTuiles.ts";
-import { origineDe } from "./carteGlissante.ts";
+import { origineDe, type Origine } from "./carteGlissante.ts";
 import { carteSimple } from "./carteSimple.ts";
 import { versDegres, versLambert } from "./projection.ts";
-import { CLE_REGISTRE, RegistreLieux } from "./registreLieux.ts";
+import { CLE_REGISTRE, RegistreLieux, type PlaceRegion } from "./registreLieux.ts";
 import { admis, chercherLieu, lecteur } from "./sourcesReelles.ts";
 import { ZoneGlissante } from "./zoneGlissante.ts";
 
 export const MENTION = "© contributeurs OpenStreetMap (ODbL) · IGN";
 export const MENTION_RELIEF = "Relief approximatif : Terrain Tiles (Mapzen) · SRTM et 3DEP (U.S. Geological Survey) · données Copernicus financées par l'Union européenne (EU-DEM) · ETOPO1 (NOAA)";
-export interface Vehicule { x: number; z: number; cap: number; vitesse: number; vx: number; vz: number; id: string }
+export interface Vehicule { x: number; y: number; z: number; cap: number; vitesse: number; vx: number; vz: number; id: string }
 export interface Hote {
   dire(texte: string, duree?: number): void;
   mouille(): boolean; bac(): boolean; vehicule(): Vehicule; carte(): Carte;
@@ -25,6 +25,8 @@ export interface Hote {
   preparer(sauver: boolean): void;
   installer(zone: ZoneGlissante, x: number, z: number, cap: number | null, nom: string): void;
   demiTour(): void;
+  /** Chargement annulé ou impossible. */
+  abandon?(): void;
 }
 export type Exploration = ReturnType<typeof creerExploration>;
 
@@ -43,19 +45,34 @@ export function creerExploration(hote: Hote) {
   // ----- Panneau de chargement et mention, par-dessus le jeu -----
   const panneau = el("div", "explo-charge"), titre = el("p"), jauge = el("progress"), mention = el("p", "explo-mention");
   jauge.max = 1; panneau.hidden = mention.hidden = true; panneau.setAttribute("role", "status");
-  panneau.append(titre, jauge, bouton("Annuler", () => { annuler(); hote.dire("Chargement annulé", 2); }));
+  panneau.append(titre, jauge, bouton("Annuler", () => { annuler(); hote.dire("Chargement annulé", 2); hote.abandon?.(); }));
   document.body.append(panneau, mention);
 
-  function annuler() { if (!attendue) return; attendue.z.arreter(); attendue.z.decor.dispose(); attendue = null; panneau.hidden = true; }
+  function annuler() { essai++; if (!attendue) return; attendue.z.arreter(); attendue.z.decor.dispose(); attendue = null; panneau.hidden = true; }
   function quitter() { annuler(); zone?.arreter(); zone = null; attente = 0; mention.hidden = true; }
 
-  async function explorer(lat: number, lon: number, nom: string, cap: number | null = null, sauver = true) {
-    if (!admis(lat, lon)) return hote.dire("Ce lieu est hors de la zone couverte (Europe de l'Ouest)", 3);
+  async function explorer(lat: number, lon: number, nom: string, cap: number | null = null, sauver = true, origine?: Origine) {
+    if (!admis(lat, lon)) { hote.abandon?.(); return hote.dire("Ce lieu est hors de la zone couverte (Europe de l'Ouest)", 3); }
     hote.preparer(sauver); annuler();
     await estimer(); void navigator.storage?.persist?.().catch(() => {});
-    const [e, n] = versLambert(lon, lat), o = origineDe(e, n), z = new ZoneGlissante(nom, o, e - o.e, o.n - n, registre, () => hote.mouille(), undefined, tailleMax); z.bac = hote.bac();
+    const [e, n] = versLambert(lon, lat), o = origine ?? origineDe(e, n), z = new ZoneGlissante(nom, o, e - o.e, o.n - n, registre, () => hote.mouille(), undefined, tailleMax); z.bac = hote.bac();
     attendue = { z, x: e - o.e, y: o.n - n, cap, nom, debut: performance.now() }; panneau.hidden = false; titre.textContent = `Lecture de la carte : ${nom}`; jauge.value = 0;
   }
+
+  /** Le circuit de l'Eifel et les routes autour : même zone glissante, tuiles livrées avec le jeu d'abord. */
+  let essai = 0;
+  /** `place` : où commencer, `null` pour le parking ; absent : là où l'on s'était arrêté. */
+  async function explorerRegion(place?: PlaceRegion | null, sauver = true) {
+    hote.preparer(sauver); annuler(); const n = ++essai; await estimer(); hote.dire("Lecture de la région…", 3);
+    try {
+      const { ouvrirRegion } = await import("../region/decorRegion.ts"), r = await ouvrirRegion("./cartes/eifel-region", "./cartes/eifel", registre, () => hote.mouille(), tailleMax, place); if (n !== essai) { r.zone.arreter(); r.zone.decor.dispose(); return; }
+      r.zone.bac = hote.bac(); attendue = { z: r.zone, x: r.x, y: r.z, cap: r.cap, nom: r.zone.carte.nom, debut: performance.now() }; panneau.hidden = false; titre.textContent = r.zone.carte.nom; jauge.value = 0;
+    } catch (e) { console.warn("Région indisponible :", e); hote.abandon?.(); hote.dire("Région indisponible : vérifiez la connexion", 4); }
+  }
+  /** La carte est-elle chargée à cet endroit du repère ? */
+  const charge = (x: number, z: number) => zone !== null && !zone.carte.enAttente(x, z);
+  /** Ouvre la carte ailleurs dans le même repère : à plusieurs, les coordonnées de tous restent communes, même loin du départ. */
+  async function allerEn(x: number, z: number, cap: number, nom: string) { if (!zone) return; if (zone.greffe) return explorerRegion({ x, z, y: 1e4, cap }, false); const o = zone.carte.origine, [lon, lat] = versDegres(o.e + x, o.n - z); await explorer(lat, lon, nom, cap, false, o); }
 
   /** Durée moyenne d'une image, s : au-dessous de 20 ms l'appareil a de la marge. Un forfait économe ne télécharge rien d'avance. */
   let moyenne = 0.03; const economie = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
@@ -66,13 +83,13 @@ export function creerExploration(hote: Hote) {
     if (attendue) {
       const a = attendue; a.z.travailler(part(14, 0.6));
       if (a.z.prete) { attendue = null; panneau.hidden = true; const ancienne = zone; zone = null; hote.installer(a.z, a.x, a.y, a.cap, a.nom); ancienne?.arreter(); zone = a.z; }
-      else if (a.z.panne && performance.now() - a.debut > 20_000 && a.z.avancement === 0) { annuler(); hote.dire("Lecture impossible : hors ligne ou serveurs occupés. Les lieux déjà vus restent jouables.", 6); }
+      else if (a.z.panne && performance.now() - a.debut > 20_000 && a.z.avancement === 0) { annuler(); hote.abandon?.(); hote.dire("Lecture impossible : hors ligne ou serveurs occupés. Les lieux déjà vus restent jouables.", 6); }
       else { jauge.value = a.z.avancement; titre.textContent = `${a.nom} : ${a.z.panne ? "en attente du serveur" : a.z.etape || "lecture de la carte"} (${Math.round(a.z.avancement * 100)} %)`; }
     }
     if (!zone) return false;
     const v = hote.vehicule(); moyenne += (Math.min(duree, 0.1) - moyenne) * Math.min(1, dt); if (moyenne < 0.02) zone.calme = !economie; else if (moyenne > 0.026) zone.calme = false;
-    zone.suivre(v.x, v.z, v.vx, v.vz); const d = zone.devant(); zone.travailler(d === "bord" ? part(14, 0.6) : d === "annonce" ? part(8, 0.35) : zone.calme ? part(4, 0.2) : part(2, 0.09));
-    mention.hidden = false; const texte = zone.approx ? `${MENTION} · relief approximatif (USGS, Copernicus)` : MENTION; if (mention.textContent !== texte) mention.textContent = texte;
+    zone.econome = economie; zone.suivre(v.x, v.z, v.vx, v.vz); const d = zone.devant(); zone.travailler(d === "bord" ? part(14, 0.6) : d === "annonce" ? part(8, 0.35) : zone.calme ? part(4, 0.2) : part(2, 0.09));
+    mention.hidden = false; const livree = zone.greffe?.dedans(v.x, v.z), texte = livree ? zone.carte.mention : zone.approx ? `${MENTION} · relief approximatif (USGS, Copernicus)` : MENTION; if (mention.textContent !== texte) mention.textContent = texte; mention.classList.toggle("longue", livree === true);
     if (d === "ok") { attente = 0; return false; }
     if (d === "annonce") { if (zone.panne) hote.dire("Pas de connexion : la carte s'arrête un peu plus loin", 1); return false; }
     attente += dt; hote.dire(zone.panne ? "Pas de connexion : la suite de la carte manque" : "La suite de la carte arrive…", 1);
@@ -84,7 +101,7 @@ export function creerExploration(hote: Hote) {
   /** Position à reprendre, et visites des lieux de jeu. */
   function noter() {
     if (!zone) return; const v = hote.vehicule(), carte = hote.carte(), [lon, lat] = geo(v.x, v.z);
-    registre.noterPlace({ lat, lon, cap: v.cap, nom: carte.zoneEn(v.x, v.z).split(" – ")[0], vehicule: v.id });
+    if (zone.greffe) registre.noterRegion({ x: v.x, z: v.z, y: v.y, cap: v.cap }); else registre.noterPlace({ lat, lon, cap: v.cap, nom: carte.zoneEn(v.x, v.z).split(" – ")[0], vehicule: v.id });
     if (v.vitesse < 1) for (const l of [...carte.stations, ...carte.garages, ...carte.relais]) if (Math.hypot(l.x - v.x, l.z - v.z) < 9 && visite !== l.id) { visite = l.id; const [lo, la] = geo(l.x, l.z); registre.visiter(lo, la); }
   }
 
@@ -109,5 +126,5 @@ export function creerExploration(hote: Hote) {
     const p = registre.dernierePlace; reprise.replaceChildren(...(p ? [bouton(zone ? `Vous roulez à ${p.nom}` : `Reprendre à ${p.nom}`, () => { if (!zone) void explorer(p.lat, p.lon, p.nom, p.cap); })] : []));
     void estimer().then(majCache);
   }
-  return { explorer, annuler, quitter, suivre, noter, menu, registre, get zone() { return zone; }, get attend() { return Boolean(attendue); } };
+  return { explorer, explorerRegion, allerEn, charge, annuler, quitter, suivre, noter, menu, registre, get zone() { return zone; }, get attend() { return Boolean(attendue); } };
 }

@@ -10,7 +10,7 @@ export interface Rubrique { titre: string; actions: readonly Action[]; texte: re
 export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Missions", boost: "OV", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
-    "Quatre entrées au menu principal : Carrière, Multijoueur, Bac à sable, Réglages. Choisissez la vôtre, prenez un véhicule en photo juste dessous, puis Rouler.",
+    "Au menu principal : Solo, Multijoueur, Réglages. Solo et Multijoueur mènent à la carrière, au bac à sable et à l'exploration d'un lieu réel. Les véhicules sont juste dessous.",
     "En mode carrière, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
     "Trop difficile ? Dans les Réglages, l'onglet Conduite règle les aides. La difficulté de la carrière est dans son onglet Partie.",
   ] },
@@ -204,7 +204,7 @@ export const AIDE: readonly Rubrique[] = [
     "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
   ] },
   { titre: "Multijoueur (bêta)", actions: [], texte: [
-    "Multijoueur, à l'accueil du menu. Créez une partie, donnez son code ou le lien d'invitation. Dix joueurs au plus, et une circulation commune au choix de l'hôte.",
+    "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
     "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.",

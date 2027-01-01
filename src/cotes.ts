@@ -86,6 +86,7 @@ export const COTES: Record<"voiture" | "moto", Readonly<Record<string, Cote>>> =
     "tarn32": { debut: 2002, fin: 2004, neuf: null, bas: 16500, moyen: 24000, haut: 34000, kmBas: 210000, kmHaut: 95000, origine: 35640, collection: true },
     "grenadine16": { debut: 1993, fin: 1995, neuf: null, bas: 22000, moyen: 31000, haut: 42000, kmBas: 190000, kmHaut: 80000, collection: true },
     "isar23": { debut: 1986, fin: 1991, neuf: null, bas: 65000, moyen: 95000, haut: 140000, kmBas: 195000, kmHaut: 75000, collection: true },
+    "isar321": { debut: 1995, fin: 1999, neuf: null, bas: 27000, moyen: 34000, haut: 58000, kmBas: 220000, kmHaut: 80000, origine: 53342, collection: true },
     "isar343": { debut: 2000, fin: 2006, neuf: null, bas: 24000, moyen: 35000, haut: 55000, kmBas: 210000, kmHaut: 75000, origine: 56711, collection: true },
     "kaminari": { debut: 1993, fin: 1996, neuf: null, bas: 45000, moyen: 75000, haut: 120000, kmBas: 180000, kmHaut: 60000, collection: true },
     "godai34": { debut: 1999, fin: 2002, neuf: null, bas: 130000, moyen: 185000, haut: 280000, kmBas: 130000, kmHaut: 35000, collection: true },

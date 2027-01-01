@@ -34,6 +34,7 @@ export function saine(t: TuileReelle): boolean {
   for (let i = 0; i + 6 < t.bat.length; i += 7) if (t.bat[i + 3] > 5000 || t.bat[i + 4] > 5000) return false;
   if (!t.noeuds.every((n) => dans([n[1], n[2], n[3], n[4]], -1e7, 1e7))) return false;
   if (!t.eaux.every((e) => dans(e, -1e6, 1e6))) return false;
+  if (t.peages !== undefined && !(Array.isArray(t.peages) && t.peages.length <= 60 && t.peages.every((p) => dans(p, -1e6, 1e6) && p.length >= 6 && p.length <= 80))) return false;
   return t.routes.every((r) => { const p = r?.[14]; return dans(p, -1e7, 1e7) && p.length <= 60_000 && pointsDe(r).every(([x, z]) => Math.abs(x) < 6000 && Math.abs(z) < 6000); });
 }
 const fini = (l: readonly unknown[]) => l.every((v) => typeof v === "number" && Number.isFinite(v));
@@ -56,7 +57,8 @@ export function controler(brute: TuileReelle): Bilan {
     let routes: { r: Route; p: [number, number, number][]; change: boolean }[] = [];
     for (const r of brute.routes) {
       const A = noeuds.get(r[1]), B = noeuds.get(r[2]), p = fini(r[14]) ? pointsDe(r) : []; if (!A || !B || p.length < 2 || !(r[5] > 0)) { noter("extremite"); continue; }
-      const ecart = (n: typeof A, q: number[]) => Math.hypot(n[1] / 100 - q[0], n[2] / 100 - q[1]); if (ecart(A, p[0]) > 1 || ecart(B, p[p.length - 1]) > 1) { noter("extremite"); if (!couture(r[1]) && !couture(r[2])) continue; }
+      const ecart = (n: typeof A, q: number[]) => Math.hypot(n[1] / 100 - q[0], n[2] / 100 - q[1]); // Chaussée d'autoroute seule, bretelle : elle aboutit dans sa moitié de la voie rapide, à côté du nœud.
+      const large = A[4] && B[4] ? 1 : 15; if (ecart(A, p[0]) > large || ecart(B, p[p.length - 1]) > large) { noter("extremite"); if (!couture(r[1]) && !couture(r[2])) continue; }
       let saut = false; for (let i = 1; i < p.length; i++) if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 30) saut = true; if (saut) { noter("saut"); if (!couture(r[1]) && !couture(r[2])) continue; }
       // Pente : les bouts restent, l'intérieur se tend jusqu'à respecter la limite (ou la pente moyenne si elle est déjà plus forte).
       const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const tot = L[L.length - 1], trop = () => p.some((q, i) => i > 0 && Math.abs(q[2] - p[i - 1][2]) > PENTE_MAX * (L[i] - L[i - 1]) + 0.03); let change = false;

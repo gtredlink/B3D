@@ -64,7 +64,7 @@ export interface Plan {
   /** Dôme de capot : relief selon la station et l'écart à l'axe. */
   dome?: (s: number, x: number) => number;
   /** Ailes avant en torpille : hauteur et écart à l'axe de la crête, largeur du raccord au capot, retombée jusqu'à la rive, part (0 à 1) selon la station. */
-  torpilles?: { y: (s: number) => number; x: (s: number) => number; pied: number; retombee: number; part: (s: number) => number };
+  torpilles?: { y: (s: number) => number; x: (s: number) => number; pied: number; retombee: number; part: (s: number) => number; /** Bandes du capot, d'une crête à l'axe (14 d'office) : moins quand il est déjà très découpé. */ bandes?: number };
   /** Creux et bosses du flanc : centre (z, y), demi-étendues, profondeur (négative = bosse), en mètres. */
   creux?: readonly (readonly [number, number, number, number, number])[];
   /** Finesse du maillage (1 = joueur). */
@@ -370,7 +370,7 @@ export class Carene {
   /** Maille la demi-coque (x ≥ 0) dans une soupe. Paramètres par sommet : flanc (s, y − bas, ceinture − y), vitre (s, y − ceinture, rive − y), dessus (s, s cintré, rive − x). */
   mailler(couleur: number): Soupe {
     const p = this.p, S = this.stations(), ns = S.length, PAS = 9;
-    const nU = 2, nF1 = Math.max(4, Math.round(6 * p.q)), nF2 = Math.max(2, Math.round(3 * p.q)), nG = Math.max(2, Math.round(4 * p.q)), nT = Math.max(4, Math.round(8 * p.q)), nC = p.torpilles ? Math.max(8, Math.round(14 * p.q)) : nT;
+    const nU = 2, nF1 = Math.max(4, Math.round(6 * p.q)), nF2 = Math.max(2, Math.round(3 * p.q)), nG = Math.max(2, Math.round(4 * p.q)), nT = Math.max(4, Math.round(8 * p.q)), nC = p.torpilles ? Math.max(8, Math.round((p.torpilles.bandes ?? 14) * p.q)) : nT;
     // Bandes : dessous, flanc bas, flanc haut, vitre, dessus ; les rangs de jonction sont doublés pour garder une arête.
     const bandes = [{ n: nU, nappe: N.DESSOUS }, { n: nF1, nappe: N.FLANC }, { n: nF2, nappe: N.FLANC }, { n: nG, nappe: N.VITRE }, { n: nC, nappe: N.DESSUS }];
     const so = new Soupe();

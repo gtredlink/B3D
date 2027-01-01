@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
+import { ALLURE_BARRIERE, partPlateforme } from "./carte/explo/peages.ts";
 import { filesSeules, estRueUrbaine, voieLente, voiesParSens } from "./carte/largeurs.ts";
 import { type Obstacle, testerObstacle } from "./chocs.ts";
 import { limiteEn, limiteLegale } from "./carte/limites.ts";
@@ -60,7 +61,7 @@ export const TYPES: Gabarit[] = [
   auto("boxer8_c", 0.1, 28, 2.6), auto("boxer8_s", 0.1, 28, 2.6), auto("boxer8_gts", 0.06, 28, 2.6), auto("boxer8_club", 0.03, 28, 2.6), auto("boxer8_ts", 0.04, 28, 2.6),
   auto("yamaneko", 7), auto("massif", 6), auto("nordmark", 2, 25, 2.0), auto("eclair_y", 4, 26, 2.2), auto("foudre_x", 0.3, 27, 2.4), auto("fjord", 5), auto("abisko", 0.5, 27, 2.4), auto("tribu", 5, 24, 1.5), auto("avant_rs", 0.35, 28, 2.6),
   auto("facteur", 6, 23, 1.4), auto("atelier", 5, 22, 1.3), auto("baroudeur", 1, 25, 2), auto("mulet", 2, 23, 1.4), auto("4x4", 2, 23, 1.6),
-  auto("berlinette250", 0.4, 28, 2.7), auto("clairiere", 2, 25, 1.9), auto("grelot", 2, 23, 1.6), auto("genette", 4, 24, 1.6), auto("lucane", 3, 25, 1.9), auto("mugur", 3, 23, 1.5), auto("tison", 4, 25, 1.9), auto("braise", 0.8, 26, 2.3), auto("embrun", 1.6, 25, 1.8), auto("dorade", 0.9, 23, 1.7), auto("otarie", 0.6, 26, 2.2), auto("comete", 1.6, 25, 2.0), auto("iris", 0.8, 25, 2.0), auto("esker", 0.9, 24, 1.8), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 0.8, 26, 2.2), auto("brise_rf", 0.5, 26, 2.2), auto("sorano2000", 0.08, 28, 2.5), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
+  auto("berlinette250", 0.4, 28, 2.7), auto("clairiere", 2, 25, 1.9), auto("grelot", 2, 23, 1.6), auto("genette", 4, 24, 1.6), auto("lucane", 3, 25, 1.9), auto("mugur", 3, 23, 1.5), auto("tison", 4, 25, 1.9), auto("braise", 0.8, 26, 2.3), auto("embrun", 1.6, 25, 1.8), auto("dorade", 0.9, 23, 1.7), auto("otarie", 0.6, 26, 2.2), auto("comete", 1.6, 25, 2.0), auto("iris", 0.8, 25, 2.0), auto("esker", 0.9, 24, 1.8), auto("solvik", 0.35, 24, 1.7), auto("fleuret430", 0.08, 29, 3.0), auto("sylphe", 0.2, 26, 2.3), auto("alcyon", 0.12, 28, 2.8), auto("bramwell_s", 0.08, 29, 2.9), auto("belgrave", 0.1, 28, 2.8), auto("tirreno_s", 0.08, 28, 2.7), auto("sirio_v6", 0.04, 30, 3.0), auto("mx", 2, 26, 2.2), auto("brise", 0.8, 26, 2.2), auto("brise_rf", 0.5, 26, 2.2), auto("sorano2000", 0.08, 28, 2.5), auto("coupe", 2, 27, 2.4), auto("isar343", 0.6, 28, 2.7), auto("isar321", 0.5, 28, 2.6), auto("kitsune_240", 0.15, 26, 2.2), auto("gt3rs", 0.2, 29, 3), auto("heritage", 0.15, 28, 2.8), auto("belcanto", 0.08, 29, 3), auto("cantata", 0.02, 28, 2.7),
   // Hybrides : courantes en ville, et la plupart des taxis.
   auto("kotori", 6, 24, 1.8), auto("hayama", 5), auto("minato", 3), auto("shizuku2", 2, 24, 1.7), auto("shizuku3", 3, 25, 1.8), auto("kazoku", 2, 24, 1.7),
   auto("minato", 2, 25, 1.8, true), auto("shizuku2", 0.8, 24, 1.7, true), auto("shizuku3", 1.4, 25, 1.8, true), auto("shizuku", 0.3, 25, 1.8, true), auto("kazoku", 1, 24, 1.7, true), auto("taxi_diesel", 0.8, 25, 1.9, true), auto("taxi_elec", 0.8, 25, 1.9, true),
@@ -192,19 +193,24 @@ export const ballant = (o: Usager) => (o.ecart ? o.ecart.a * Math.sin(7 * o.ecar
 export const rattraper = (usagers: readonly Usager[], dt: number) => { for (const o of usagers) if (o.ecart && (o.ecart.t += dt) > 3) o.ecart = undefined; };
 
 /** Chocs entre usagers : franc, il les envoie en glissade ; au pas, il les arrête. */
-export function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean, froler?: (i: number, k: number) => void) {
+export function heurterUsagers(usagers: Usager[], liberer: (o: Usager) => void, onChoc?: CallbackChocUsagers, tolere?: (i: number, k: number) => boolean, froler?: (i: number, k: number) => void, doux = 1.2) {
   for (let i = 0; i < usagers.length; i++) for (let k = i + 1; k < usagers.length; k++) {
     const a = usagers[i], b = usagers[k];
     if (Math.hypot(a.x - b.x, a.z - b.z) > a.dL + b.dL + a.dl + b.dl + 0.5 || (!a.pont !== !b.pont && Math.abs((a.y ?? 0) - (b.y ?? 0)) > ETAGE) || tolere?.(i, k)) continue;
     const c = contactBoites(a, b);
     if (!c) continue;
+    if (froler) { // circuit : chacun juge ce que lui a subi, une touchette sans gravité n'arrête personne
+      const ux = a.vx, uz = a.vz, wx = b.vx, wz = b.vz, vn = heurter(a, b, c), grave = (o: Usager, dv: number) => (TYPES[o.type].deux ? vn > 1.2 && !tientDebout(o, vn) : dv > doux);
+      if (!a.libre && grave(a, Math.hypot(a.vx - ux, a.vz - uz))) liberer(a); if (!b.libre && grave(b, Math.hypot(b.vx - wx, b.vz - wz))) liberer(b);
+      if (!a.libre || !b.libre) froler(i, k); if (vn > 0.8) onChoc?.(a, b, c, vn); continue;
+    }
     const vn = heurter(a, b, c);
-    const seuil = froler ? 1.2 : 0.4; // `froler` : deux pilotes qui se touchent à peine continuent
-    if (vn > seuil || a.libre > 0 || b.libre > 0) {
-      if ((vn > seuil || !a.libre) && !tientDebout(a, vn)) liberer(a);
-      if ((vn > seuil || !b.libre) && !tientDebout(b, vn)) liberer(b);
+    if (vn > 0.4 || a.libre > 0 || b.libre > 0) {
+      // Une épave déjà immobile qu'on effleure garde son heure : relibérée à chaque contact, la dépanneuse ne finissait jamais.
+      if ((vn > 0.4 || !a.libre) && !tientDebout(a, vn)) liberer(a);
+      if ((vn > 0.4 || !b.libre) && !tientDebout(b, vn)) liberer(b);
       if (vn > 0.8) onChoc?.(a, b, c, vn);
-    } else if (froler) froler(i, k);
+    }
     else {
       a.vit = Math.min(a.vit, 0.4);
       b.vit = Math.min(b.vit, 0.4);
@@ -422,6 +428,7 @@ export interface Passage {
   /** Angle du virage : positif à droite. Il commande le clignotant. */
   angle: number;
   giratoire: boolean;
+  /** Pleine voie : file prise à l'arrivée, et place tenue en y entrant (m, à droite de l'axe). Il rejoint le milieu de sa file en roulant. `de` : file d'où part la trajectoire. */ voie?: number; d?: number; de?: number;
 }
 
 /** Part des conducteurs qui grillent le feu rouge qu'ils abordent. */
@@ -436,6 +443,8 @@ export type Faute = "distrait" | "priorite" | "ecart" | "vite";
 interface Geste { nom: "rabat" | "sursaut" | "derive" | "serre" | "accelere" | "tape" | "evite" | "laisse"; t: number; d: number; v: number; frein: number; tetu?: boolean }
 
 interface EtatReseau {
+  /** Couloir de péage choisi : gare, et rang depuis la droite. */
+  couloir?: { gare: string; rang: number };
   /** Marche arrière en cours pour se donner de quoi braquer, mètres restants. */
   recul?: number;
   /** Geste en cours ; côté où roule le joueur (0 : pas à côté) ; secondes depuis qu'il l'était ; secondes passées collé derrière. */
@@ -478,7 +487,7 @@ interface EtatReseau {
   evite: number;         // décalage latéral choisi pour contourner un obstacle
   attente: number;       // secondes à l'arrêt devant une ligne ou un véhicule
   /** Secondes passées en tête, à la ligne, sans que personne ne laisse passer. */ guet?: number;
-  /** Écart à sa trajectoire dans un carrefour pour contourner ce qui la barre (m, à droite) : visé, tenu, et abscisse où il se rabat. */ flanc?: { vise: number; d: number; fin: number };
+  /** Écart à sa trajectoire dans un carrefour pour contourner ce qui la barre (m, à droite) : visé, tenu, et abscisse où il se rabat. */ flanc?: { vise: number; d: number; fin: number; /** Simple place tenue dans sa file en pleine voie : rien à contourner. */ file?: true };
   ignore: number; ignoreT: number;
   /** Faute de conduite en cours : inattention, refus de priorité, écart de trajectoire, virage pris trop vite. */
   faute: Faute | null; fauteT: number;
@@ -536,12 +545,12 @@ const ESSIEU = 0.6;
  * Déplacement latéral obtenu en roulant, jamais en glissant : le nez tourne d'abord, d'autant plus lentement qu'on roule au pas (rayon de braquage), et c'est lui qui emmène la caisse de côté.
  * À l'arrêt, ni l'un ni l'autre ne bouge. Rend les mètres gagnés de côté pendant `dt`.
  */
-export function virerVers(o: Pick<Usager, "vit" | "biais" | "dL">, ecart: number, vLat: number, vif: boolean, dt: number, serre = false): number {
+export function virerVers(o: Pick<Usager, "vit" | "biais" | "dL">, ecart: number, vLat: number, vif: boolean, dt: number, serre = false, vivacite = Infinity): number {
   if (o.vit < 0.02) return 0;
   // Angle voulu : celui qui donne l'allure latérale demandée, plus petit en approchant de la place visée pour s'y poser sans la dépasser.
   const loin = Math.max(o.dL * (o.vit < 3 ? 0.7 : 1.1), o.vit * (vif ? 0.7 : 1.1)), but = borne(Math.atan(ecart / loin), -1, 1) , maxi = Math.asin(Math.min(o.vit < 3 ? 0.82 : 0.6, vLat / o.vit)), voulu = borne(but, -maxi, maxi);
   // Au ras d'un accident, au pas, il braque à fond.
-  const braque = (o.vit * dt * (serre ? 0.95 : 0.62)) / (o.dL * 1.2);
+  const braque = Math.min((o.vit * dt * (serre ? 0.95 : 0.62)) / (o.dL * 1.2), (vivacite * dt) / o.vit); // `vivacite` : accélération en travers à ne pas dépasser, m/s²
   const vire = borne((voulu - o.biais) * Math.min(1, (vif ? 6 : 4) * dt), -braque, braque); o.biais += vire;
   // L'essieu arrière suit le cap ; le milieu de la caisse, en avant de lui, est emmené par la rotation.
   return o.vit * Math.sin(o.biais) * dt + o.dL * ESSIEU * vire;
@@ -573,6 +582,7 @@ export class TraficReseau {
   private adjacence = new Map<number, SortieNoeud[]>();
   private noeuds = new Map<number, NoeudTrafic>();
   private passages = new Map<string, Passage>();
+  private impasses = new Map<string, boolean>();
   private reserves = new Map<number, Set<number>>();
   /** Tempérament général : 0 = conducteurs prudents et parfaits, 1 = réalistes (une faute par minute autour du joueur, la plupart sans suite), 3 = imprudents, 5 = très imprudents. */
   erreurs = 0;
@@ -592,13 +602,70 @@ export class TraficReseau {
 
   constructor(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[] = []) { this.poser(routes, noeuds); }
 
+  // --- À plusieurs (`multi/convoi.ts`) : circulation posée par l'hôte, et joueurs qui comptent tous autant pour placer les usagers
+  miroir = false; partage = false;
+  /** Autres joueurs, donnés à chaque pas. */
+  joueurs: readonly Usager[] = [];
+  /** Distance au joueur le plus proche, quel qu'il soit. */
+  private loinDesJoueurs(x: number, z: number, xJ: number, zJ: number): number { let d = Math.hypot(x - xJ, z - zJ); if (this.partage) for (const a of this.joueurs) d = Math.min(d, Math.hypot(x - a.x, z - a.z)); return d; }
+  /** Joueur autour duquel il y a le moins de monde, parmi ceux dont les routes sont chargées ici. */
+  private foyer(xJ: number, zJ: number): { x: number; z: number } {
+    let r = { x: xJ, z: zJ }; if (!this.partage || !this.joueurs.length) return r;
+    const autour = (x: number, z: number) => { let n = 0; for (const o of this.usagers) if (Math.hypot(o.x - x, o.z - z) < 500) n++; return n; }; let m = autour(xJ, zJ);
+    for (const a of this.joueurs) { if (Math.hypot(a.x - xJ, a.z - zJ) < 200) continue; const n = autour(a.x, a.z); if (n < m && this.semis.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 300)) { m = n; r = a; } }
+    return r;
+  }
+  private creer(type: number, teinte: number) {
+    const g = TYPES[type];
+    this.usagers.push({
+      type, teinte, sens: 1, s: 0, d: 2, vit: 0,
+      freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
+      x: Infinity, z: Infinity, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2, coin: g.deux ? COIN_MOTO : g.fiche ? COIN_AUTO : COIN_CARRE,
+    });
+    this.etats.push({
+      route: 0, s: 0, passage: null, engage: false, sortie: null, autorise: false, quitte: -1, voie: 0, acc: 0, tic: this.alea() * DECISION, attente: 0, sommeil: 0, evite: 0, ignore: -2, ignoreT: 0, faute: null, fauteT: 0,
+      // Du conducteur prudent au pressé ; les camions sont réguliers.
+      allure: g.lourd ? 0.9 + this.alea() * 0.08 : 0.84 + this.alea() * 0.28, intervalle: 1 + this.alea() * 1.1, douceur: 0.8 + this.alea() * 0.45,
+    });
+  }
+  admet(type: number) { return TYPES[type] !== undefined; }
+  refleter(l: readonly { type: number; teinte: number }[]): boolean {
+    if (l.length === this.usagers.length && l.every((q, k) => q.type === this.usagers[k].type && q.teinte === this.usagers[k].teinte)) return false;
+    this.usagers = []; this.etats = []; this.reserves.clear(); for (const q of l) this.creer(q.type, q.teinte); this.usagers.forEach((o, i) => this.endormir(o, this.etats[i])); return true;
+  }
+  /** Chacun reprend le volant là où il est : sa route est celle dont la voie passe sous ses roues, dans son sens. */
+  reprendre() {
+    this.miroir = false; this.reserves.clear();
+    this.usagers.forEach((o, i) => {
+      const st = this.etats[i], v = Math.hypot(o.vx, o.vz); this.remettreNeuf(o, st); this.tirerConducteur(i);
+      if (Math.abs(o.x) > LIMBES / 2) { this.endormir(o, st); return; }
+      if (o.libre > 0) { this.liberer(o); return; }
+      let mieux = 9, pris: { route: number; sens: 1 | -1; s: number; d: number } | null = null;
+      this.routes.forEach((ro, route) => { const pts = ro.r.points; for (let k = 0; k < pts.length - 1; k++) {
+        const a = pts[k], dx = o.x - a.x, dz = o.z - a.z; if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
+        const L = pts[k + 1].s - a.s, al = dx * a.tx + dz * a.tz; if (al < -2 || al > L + 2 || (o.y !== undefined && Math.abs(a.y - o.y) > ETAGE)) continue;
+        const droit = Math.sin(o.cap) * a.tx - Math.cos(o.cap) * a.tz, sens: 1 | -1 = ro.r.sensUnique || droit > 0 ? 1 : -1; if (droit * sens < 0.6) continue;
+        const d = (-dx * a.tz + dz * a.tx) * sens, s = a.s - pts[0].s + al, e = Math.min(...Array.from({ length: this.files(route) }, (_, q) => Math.abs(d - this.decalage(route, q)))) + (1 - droit * sens) * 8;
+        if (e < mieux) { mieux = e; pris = { route, sens, s: sens > 0 ? s : ro.L - s, d }; }
+      } });
+      const q = pris as { route: number; sens: 1 | -1; s: number; d: number } | null; if (!q) { this.endormir(o, st); return; }
+      o.sens = q.sens; st.route = q.route; o.d = q.d; st.s = borne(q.s, this.routes[q.route].retrait[q.sens > 0 ? 0 : 1], Math.max(0, this.ligne(q.route, q.sens) - 0.5)); o.vit = v;
+      st.voie = 0; for (let f = 1; f < this.files(q.route); f++) if (Math.abs(q.d - this.decalage(q.route, f)) < Math.abs(q.d - this.decalage(q.route, st.voie))) st.voie = f;
+      this.choisirSortie(o, st); this.situer(o, st);
+    });
+  }
+  private remettreNeuf(o: Usager, st: EtatReseau) {
+    Object.assign(o, { suivi: undefined, porte: undefined, range: undefined, bloque: 0, deport: false, klaxon: 0, biais: 0 });
+    Object.assign(st, { cede: undefined, frontal: null, interfile: false, ebloui: 0, presse: false, geste: null, double: 0, reste: null, cote: 0, depuis: 99, colle: 0, passage: null, engage: false, autorise: false, quitte: -1, acc: 0, attente: 0, sommeil: 0, guet: 0, flanc: undefined, evite: 0, ignore: -2, faute: null, fauteT: 0, course: null });
+  }
+
   /**
    * Zone glissante : le réseau change autour du joueur, les usagers restent. Leurs routes se retrouvent par identifiant ;
    * seuls ceux dont la route n'existe plus sont replacés.
    */
   remplacer(routes: readonly TronconRoute[], noeuds: readonly NoeudTrafic[], xJ: number, zJ: number) {
     const avant = this.routes.map((q) => q.r.id);
-    this.adjacence.clear(); this.noeuds.clear(); this.passages.clear(); this.semis = [];
+    this.adjacence.clear(); this.noeuds.clear(); this.passages.clear(); this.impasses.clear(); this.semis = [];
     this.poser(routes, noeuds);
     const rang = new Map(this.routes.map((q, i) => [q.r.id, i]));
     this.etats.forEach((st, i) => {
@@ -638,6 +705,26 @@ export class TraficReseau {
       let suivant = 25;
       if (!r.aire || !r.bretelle) for (const p of r.points) if (p.s - r.points[0].s >= suivant) { this.semis.push({ ri: route, s: p.s - r.points[0].s, x: p.x, z: p.z }); suivant = p.s - r.points[0].s + 40; }
     });
+    this.enchainer();
+  }
+
+  /**
+   * Allure d'un tronçon au suivant là où rien ne les sépare : on ralentit avant le nœud pour la courbe ou l'impasse qui vient après, même si elle est sur un tronçon court.
+   */
+  private enchainer() {
+    const fins: { ro: Route; k: 0 | 1; suite: { ro: Route; k: 0 | 1 } | null }[] = [];
+    this.routes.forEach((ro, i) => { for (const k of [0, 1] as const) {
+      if (k && ro.r.sensUnique) continue; const n = k ? ro.r.noeudDepart : ro.r.noeudArrivee, nd = n === undefined ? undefined : this.noeuds.get(n); if (!nd?.voie) continue;
+      const autres = this.adjacence.get(n!)?.filter((q) => q.route !== i) ?? [];
+      if (autres.length === 1) fins.push({ ro, k, suite: { ro: this.routes[autres[0].route], k: autres[0].sens > 0 ? 0 : 1 } }); else if (!autres.length && nd.rayon && nd.bras === 1) fins.push({ ro, k, suite: null });
+    } });
+    /** Allure à l'entrée d'un tronçon pour aborder au pas de sa courbe le carrefour qui le termine. */
+    const carrefour = (ro: Route, k: 0 | 1) => { const nd = this.noeuds.get((k ? ro.r.noeudDepart : ro.r.noeudArrivee) ?? -1); if (!nd || nd.voie) return Infinity; const fin = nd.giratoire ? Math.sqrt((LATERAL * (nd.giratoire.rIlot + nd.giratoire.rExt)) / 2) : 8; return Math.sqrt(fin ** 2 + 2 * 1.5 * Math.max(0, ro.L - ro.retrait[k ? 0 : 1])); };
+    for (let t = 0; t < 4; t++) { let change = false; for (const { ro, k, suite } of fins) {
+      const P = ro.r.points, n = P.length, v = ro.allures[k], fin = k ? 0 : n - 1, pas = k ? 1 : -1, but = suite ? Math.min(suite.ro.allures[suite.k][suite.k ? suite.ro.r.points.length - 1 : 0], carrefour(suite.ro, suite.k)) : 3.6; if (v[fin] <= but + 0.2) continue;
+      const w = Float32Array.from(v); w[fin] = but; for (let i = fin + pas; i >= 0 && i < n; i += pas) { const m = Math.sqrt(w[i - pas] ** 2 + 2 * 1.5 * Math.abs(P[i].s - P[i - pas].s)); if (w[i] <= m) break; w[i] = m; }
+      ro.allures = k ? [ro.allures[0], w] : [w, ro.allures[1]]; change = true;
+    } if (!change) break; }
   }
 
   /** Recule chaque ligne jusqu'au point où les chaussées voisines, en angle aigu, ne se chevauchent plus. */
@@ -663,6 +750,7 @@ export class TraficReseau {
     const n = r.points.length, partiel = Boolean(r.hameaux || r.approches);
     const passe = (pas: 1 | -1) => {
       const v = Float32Array.from(r.points, (p) => Math.min((partiel ? Math.min(r.vitesseMax, limiteEn(r, p.s, false, pas) ?? 999) : r.vitesseMax) / 3.6, Math.sqrt(LATERAL / Math.max(1e-4, Math.abs(p.courbure)))));
+      if (r.peage) { const q = r.peage, e = Math.max(8, r.points[1].s - r.points[0].s); r.points.forEach((p, i) => { if (Math.abs(p.s - q.s) < e) v[i] = Math.min(v[i], ALLURE_BARRIERE); }); }
       for (let k = 1; k < n; k++) {
         const i = pas > 0 ? n - 1 - k : k, j = i + pas;
         v[i] = Math.min(v[i], Math.sqrt(v[j] ** 2 + 2 * 1.5 * Math.abs(r.points[j].s - r.points[i].s)));
@@ -716,12 +804,20 @@ export class TraficReseau {
 
   /** Trajectoire d'une file d'entrée vers une file de sortie, calculée une fois. */
   private passageVers(route: number, sens: 1 | -1, voie: number, noeud: number, so: SortieNoeud): Passage {
-    const vS = this.files(route) > 1 ? Math.min(voie, this.files(so.route) - 1) : 0;
     const cle = `${route},${sens},${voie},${so.route},${so.sens}`;
     const connu = this.passages.get(cle);
     if (connu) return connu;
     const E = this.surRoute(route, sens, this.ligne(route, sens), this.decalage(route, voie));
-    const X = this.surRoute(so.route, so.sens, this.routes[so.route].retrait[so.sens > 0 ? 0 : 1], this.decalage(so.route, vS));
+    let vS = this.files(route) > 1 ? Math.min(voie, this.files(so.route) - 1) : 0, dS = this.decalage(so.route, vS), tenu = false;
+    const sS = this.routes[so.route].retrait[so.sens > 0 ? 0 : 1], rS = this.routes[so.route].r;
+    // Pleine voie : la largeur ou le nombre de files change, pas la trajectoire. Il file droit, prend la file la plus proche, et ne se décale qu'en roulant.
+    if (this.noeuds.get(noeud)?.voie !== undefined && ((!this.routes[route].r.bretelle && !rS.bretelle) || this.adjacence.get(noeud)!.length < 2 || new Set(this.adjacence.get(noeud)!.map((q) => q.route)).size + (this.adjacence.get(noeud)!.some((q) => q.route === route) ? 0 : 1) === 2)) {
+      const a = this.surRoute(so.route, so.sens, sS, 0), long = Math.sin(E.cap) * (a.x - E.x) - Math.cos(E.cap) * (a.z - E.z), droit = (E.x + Math.sin(E.cap) * long - a.x) * Math.cos(a.cap) + (E.z - Math.cos(E.cap) * long - a.z) * Math.sin(a.cap);
+      for (let k = 0; k < this.files(so.route); k++) if (Math.abs(this.decalage(so.route, k) - droit) < Math.abs(this.decalage(so.route, vS) - droit) - 0.05) vS = k;
+      dS = this.decalage(so.route, vS); const libre = Math.max(0, long) * 0.05, d = borne(dS, droit - libre, droit + libre);
+      if (Math.abs(d - dS) > 0.05) dS = d; tenu = true;
+    }
+    const X = this.surRoute(so.route, so.sens, sS, dS);
     const x: number[] = [], z: number[] = [];
     const courbe = (a: typeof E, b: typeof E, n: number, serre = 0.42) => {
       const k = Math.max(Math.hypot(b.x - a.x, b.z - a.z) * serre, Math.abs(tourner(b.cap - a.cap)) > 2.6 ? 7 : 0);
@@ -747,6 +843,10 @@ export class TraficReseau {
         for (let i = 1; i <= n; i++) { const q = anneau(p0 - (tour * i) / n); x.push(q.x); z.push(q.z); }
         courbe(anneau(p0 - tour), X, 6);
       }
+    } else if (nd?.voie && nd.rayon && so.route === route) {
+      // Bout d'impasse : le demi-tour fait le tour de la raquette, au lieu de pivoter sur place.
+      const r = Math.max(2.2, Math.min(nd.rayon - 1.8, 5)), a0 = Math.atan2(E.z - nd.z, E.x - nd.x), rond = (p: number) => ({ x: nd.x + Math.cos(p) * r, z: nd.z + Math.sin(p) * r, cap: Math.atan2(Math.sin(p), Math.cos(p)) });
+      courbe(E, rond(a0 - 1.1), 5); for (let i = 1; i <= 20; i++) { const q = rond(a0 - 1.1 - (4.08 * i) / 20); x.push(q.x); z.push(q.z); } courbe(rond(a0 - 5.18), X, 5); vmax = Math.sqrt(LATERAL * r); tourne = true;
     } else courbe(E, X, 14);
     const s = [0], cap: number[] = [];
     for (let i = 1; i < x.length; i++) s.push(s[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]));
@@ -755,9 +855,13 @@ export class TraficReseau {
       cap.push(Math.atan2(x[b] - x[a], -(z[b] - z[a])));
     }
     cap[0] = E.cap; cap[cap.length - 1] = X.cap;
+    // Nœud sans épaisseur : deux points confondus n'ont pas de direction, on tourne d'un cap à l'autre.
+    if (tenu && s[s.length - 1] < 6) for (let i = 1; i < cap.length - 1; i++) cap[i] = E.cap + tourner(X.cap - E.cap) * (i / (cap.length - 1));
     const angle = tourner(X.cap - E.cap), longueur = s[s.length - 1];
     if (!tourne && Math.abs(angle) > 0.3) vmax = Math.max(3.5, Math.sqrt(LATERAL * 0.8 * (longueur / Math.abs(angle))));
-    const p: Passage = { x, z, cap, s, longueur, vmax, angle, giratoire: !!g };
+    // Petit angle pris trop court : la trajectoire serre plus que son angle ne le dit.
+    for (let i = 0, j = 0; i < s.length; i++) { while (j < s.length - 1 && s[j] - s[i] < 3) j++; const c = Math.abs(tourner(cap[j] - cap[i])) / Math.max(3, s[j] - s[i]); if (c * vmax * vmax > 6) vmax = Math.max(3.5, Math.sqrt(6 / c)); }
+    const p: Passage = { x, z, cap, s, longueur, vmax, angle, giratoire: !!g, ...(tenu && { voie: vS, d: dS, de: voie }) };
     this.passages.set(cle, p);
     return p;
   }
@@ -776,20 +880,11 @@ export class TraficReseau {
   /** Réseau secondaire, hors agglomération : c'est là que roulent les voitures-radars. */
   private surveillable(route: number) { const { r } = this.routes[route]; return !r.autoroute && !r.bretelle && !r.acces && !r.agglo && !r.zone30 && !r.piste && r.surface === "bitume"; }
   regler(nombre: number, xJ: number, zJ: number) {
-    this.usagers = []; this.etats = []; this.reserves.clear();
+    this.miroir = false; this.usagers = []; this.etats = []; this.reserves.clear();
     if (!this.routes.length) return;
     for (let i = 0; i < nombre; i++) {
-      const tire = tirerType(this.alea()), type = i % 9 === 4 && i < 9 * this.cyclistes ? VELO : i === 2 && this.voituresRadar > 0 ? RADARS_ROULANTS[Math.floor(this.alea() * RADARS_ROULANTS.length)] : tire, g = TYPES[type];
-      this.usagers.push({
-        type, teinte: Math.floor(this.alea() * NB_TEINTES), sens: 1, s: 0, d: 2, vit: 0,
-        freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0,
-        x: Infinity, z: Infinity, cap: 0, vx: 0, vz: 0, w: 0, m: g.m, I: (g.m * (g.L ** 2 + g.l ** 2)) / 12, dl: g.l / 2, dL: g.L / 2, coin: g.deux ? COIN_MOTO : g.fiche ? COIN_AUTO : COIN_CARRE,
-      });
-      this.etats.push({
-        route: 0, s: 0, passage: null, engage: false, sortie: null, autorise: false, quitte: -1, voie: 0, acc: 0, tic: this.alea() * DECISION, attente: 0, sommeil: 0, evite: 0, ignore: -2, ignoreT: 0, faute: null, fauteT: 0,
-        // Du conducteur prudent au pressé ; les camions sont réguliers.
-        allure: g.lourd ? 0.9 + this.alea() * 0.08 : 0.84 + this.alea() * 0.28, intervalle: 1 + this.alea() * 1.1, douceur: 0.8 + this.alea() * 0.45,
-      });
+      const tire = tirerType(this.alea()), type = i % 9 === 4 && i < 9 * this.cyclistes ? VELO : i === 2 && this.voituresRadar > 0 ? RADARS_ROULANTS[Math.floor(this.alea() * RADARS_ROULANTS.length)] : tire;
+      this.creer(type, Math.floor(this.alea() * NB_TEINTES));
     }
     this.usagers.forEach((o, i) => { const k = chargeUsager(o.type, this.etats[i].douceur); o.m *= k; o.I *= k; });
     for (let i = 0; i < nombre; i++) this.repositionner(i, xJ, zJ);
@@ -799,13 +894,14 @@ export class TraficReseau {
   private enVue(x: number, z: number, xJ: number, zJ: number): boolean {
     const dx = x - xJ, dz = z - zJ, d = Math.hypot(dx, dz);
     if (d < 110) return true;
+    if (this.partage) for (const a of this.joueurs) { const ax = x - a.x, az = z - a.z, e = Math.hypot(ax, az); if (e < 110 || (e < 380 && ax * Math.sin(a.cap) - az * Math.cos(a.cap) > e * 0.5)) return true; }
     return this.capJ !== null && d < 380 && dx * Math.sin(this.capJ) - dz * Math.cos(this.capJ) > d * 0.5;
   }
 
   private deTrop(i: number) { return i >= Math.round(this.part * this.usagers.length); }
 
   private repositionner(i: number, xJ: number, zJ: number) {
-    const o = this.usagers[i], st = this.etats[i];
+    const o = this.usagers[i], st = this.etats[i], f = this.foyer(xJ, zJ);
     this.liberNoeuds(i);
     if (this.deTrop(i)) return this.endormir(o, st);
     const velo = this.velo(i);
@@ -816,8 +912,8 @@ export class TraficReseau {
     st.pause = false;
     const bandes: typeof this.semis[] = [[], []];
     for (const p of this.semis) {
-      const d = Math.hypot(p.x - xJ, p.z - zJ);
-      if (d < 110 || d > PORTEE_VIE - 40 || (velo && !this.cyclable(p.ri)) || (radar && !this.surveillable(p.ri))) continue;
+      const d = Math.hypot(p.x - f.x, p.z - f.z);
+      if (d < 110 || (this.partage && this.loinDesJoueurs(p.x, p.z, xJ, zJ) < 110) || d > PORTEE_VIE - 40 || (velo && !this.cyclable(p.ri)) || (radar && !this.surveillable(p.ri))) continue;
       bandes[ this.enVue(p.x, p.z, xJ, zJ) ? 1 : 0].push(p);
     }
     const pool = bandes.find((b) => b.length > 3) ?? bandes[0].concat(bandes[1]);
@@ -828,12 +924,12 @@ export class TraficReseau {
     let mieux = -1, choix = { route: 0, sens: 1 as 1 | -1, s: 0, voie: 0 };
     for (let essai = 0; essai < 14 && mieux < 90; essai++) {
       const c = pool[Math.floor(this.alea() * pool.length)], ro = this.routes[c.ri];
-      o.sens = ro.r.sensUnique || this.alea() < 0.5 ? 1 : -1;
+      o.sens = ro.r.sensUnique || this.alea() < 0.5 ? 1 : -1; if (!ro.r.sensUnique && this.sansIssue(c.ri, o.sens)) o.sens = o.sens > 0 ? -1 : 1;
       st.route = c.ri; st.voie = this.files(c.ri) > 1 && this.alea() < (TYPES[o.type].lourd ? 0 : st.genre ? CONDUCTEURS[st.genre].gauche : 0.25) ? (this.files(c.ri) > 2 && this.alea() < 0.3 ? 2 : 1) : 0;
       st.s = borne(o.sens > 0 ? c.s : ro.L - c.s, ro.retrait[o.sens > 0 ? 0 : 1], this.ligne(c.ri, o.sens) - 5);
-      o.d = this.decalage(c.ri, st.voie);
+      st.couloir = undefined; o.d = this.couloirPeage(st, o.sens as 1 | -1) ?? this.decalage(c.ri, st.voie);
       this.situer(o, st);
-      let libre = this.dansCoupure(i, 12) ? 0 : Infinity;
+      let libre = this.dansCoupure(i, 12) || this.sansIssue(c.ri, o.sens) ? 0 : Infinity;
       // Jamais sous les roues d'une voiture de police lancée.
       if (this.police) libre = Math.min(libre, Math.hypot(o.x - this.police.x, o.z - this.police.z) - 20 - 3 * this.police.vitesse);
       for (const a of this.barrages) libre = Math.min(libre, Math.hypot(o.x - a.x, o.z - a.z) - 30);
@@ -847,7 +943,7 @@ export class TraficReseau {
     }
     if (mieux < (this.chausseeSeparee(choix.route) ? 30 : 14)) { st.pause = radar; return this.endormir(o, st); }
     o.sens = choix.sens; st.route = choix.route; st.s = choix.s; st.voie = choix.voie;
-    o.d = this.decalage(st.route, st.voie);
+    o.d = this.couloirPeage(st, o.sens as 1 | -1) ?? this.decalage(st.route, st.voie);
     const allure = this.vitesseConseillee(i, o, st) * 0.92; this.situer(o, st);
     // Sur autoroute, il apparaît lancé comme les autres : posé au pas au milieu du flot, il ferait piler tout le monde. Ailleurs, la place libre décide.
     o.vit = this.files(st.route) > 1 && this.chausseeSeparee(st.route) ? Math.min(allure, this.allureDuFlot(i)) : Math.min(allure, Math.max(3, mieux * 0.35));
@@ -877,18 +973,35 @@ export class TraficReseau {
     st.sommeil = 0.8 + this.alea() * 0.6;
   }
 
+  /** Pleine voie à terre-plein : on n'en sort et on n'y entre que par la droite. L'autre sens est de l'autre côté du séparateur. */
+  private duBonCote(route: number, sens: number, so: SortieNoeud, n: number): boolean {
+    const de = this.routes[route].r, vers = this.routes[so.route].r, nd = this.noeuds.get(n); if (!nd?.voie) return true;
+    if (Boolean(de.terrePlein) === Boolean(vers.terrePlein)) return true;
+    if ((this.adjacence.get(n) ?? []).filter((q) => this.routes[q.route].r.terrePlein).length + (de.terrePlein && de.sensUnique ? 1 : 0) < 2) return true;
+    const axe = de.terrePlein ? this.surRoute(route, sens, this.routes[route].L, 0) : this.surRoute(so.route, so.sens, 0, 0), bras = de.terrePlein ? this.surRoute(so.route, so.sens, 40, 0) : this.surRoute(route, sens, this.routes[route].L - 40, 0);
+    return (bras.x - axe.x) * Math.cos(axe.cap) + (bras.z - axe.z) * Math.sin(axe.cap) > 0;
+  }
+  /** Suite qui repart d'où l'on vient. */
+  private rebrousse(route: number, sens: number, so: SortieNoeud) { return Math.abs(tourner(this.surRoute(so.route, so.sens, 0, 0).cap - this.surRoute(route, sens, this.routes[route].L, 0).cap)) > 2; }
+  /** Sens qui bute sur une voie rapide par le mauvais côté de son terre-plein : aucune suite permise, personne ne s'y engage. */
+  private sansIssue(route: number, sens: number): boolean {
+    const cle = `${route},${sens}`, su = this.impasses.get(cle); if (su !== undefined) return su; const n = this.noeudFin(route, sens), l = n === undefined ? [] : this.adjacence.get(n) ?? [];
+    const nd = this.noeuds.get(n!); this.impasses.set(cle, false);
+    // Une impasse dont on ne ressort pas ne vaut pas mieux.
+    const v = nd?.voie !== undefined && l.length === 1 && nd.bras === 1 && !this.routes[route].r.sensUnique ? this.sansIssue(route, -sens) : nd?.voie !== undefined && l.some((q) => this.routes[q.route].r.terrePlein) && l.some((q) => q.route !== route) && l.length >= (this.noeuds.get(n!)?.bras ?? 0) && !l.some((q) => q.route !== route && this.duBonCote(route, sens, q, n!) && !this.rebrousse(route, sens, q)); this.impasses.set(cle, v); return v;
+  }
   private choisirSortie(o: Usager, st: EtatReseau) {
     st.passage = null; st.autorise = false; st.sortie = null; st.oubli = this.oublie();
     const n = this.noeudFin(st.route, o.sens);
     if (n === undefined) return;
-    const toutes = this.adjacence.get(n) ?? [], autres = toutes.filter((s) => s.route !== st.route);
+    const toutes = (this.adjacence.get(n) ?? []).filter((s) => this.duBonCote(st.route, o.sens, s, n)), autres = toutes.filter((s) => s.route !== st.route);
     // Sans autre issue, on fait demi-tour. Sinon les grands axes attirent plus de monde.
     const cap = this.surRoute(st.route, o.sens, this.ligne(st.route, o.sens), 0).cap;
     // Chaussée à sens séparés : on ne passe jamais dans l'autre sens. Carrefour dont des bras manquent encore (bord de la zone chargée) : la route continue, on ne fait pas demi-tour non plus.
     const { r } = this.routes[st.route], coupe = r.terrePlein || r.sensUnique || toutes.length < (this.noeuds.get(n)?.bras ?? 0);
     const angle = (r.terrePlein || (r.sensUnique && r.importance === 1)) && !this.noeuds.get(n)?.giratoire ? 1.4 : 2.4, droites = autres.filter((s) => Math.abs(tourner(this.surRoute(s.route, s.sens, this.routes[s.route].retrait[s.sens > 0 ? 0 : 1], 0).cap - cap)) < angle);
     if (coupe && !droites.length) return;
-    const liste = [...(droites.length ? droites : autres.length ? autres : toutes)], imp = this.routes[st.route].r.importance;
+    const tous = droites.length ? droites : autres.length ? autres : toutes, menent = tous.filter((s) => !this.sansIssue(s.route, s.sens)), liste = [...(menent.length ? menent : tous)], imp = this.routes[st.route].r.importance;
     if (this.velo(this.usagers.indexOf(o))) { const l = liste.filter((s) => this.cyclable(s.route)); if (l.length) { liste.length = 0; liste.push(...l); } else { st.sortie = toutes.find((s) => s.route === st.route) ?? null; return; } }
     const poids = liste.map((s) => { const { importance: q, aire, bretelle } = this.routes[s.route].r; return aire && bretelle === "sortie" ? PART_AIRE : q === imp ? 3 : q < imp ? 2 : 1; });
     let t = this.alea() * poids.reduce((a, b) => a + b, 0), k = 0;
@@ -1032,7 +1145,7 @@ export class TraficReseau {
   placeDe(o: Usager): { route: number; sens: 1 | -1; s: number; engage: Passage | null; sortie: SortieNoeud | null } | null { const st = this.etats[this.usagers.indexOf(o)]; return st && st.sommeil <= 0 ? { route: st.route, sens: o.sens, s: st.s, engage: st.engage ? st.passage : null, sortie: st.sortie } : null; }
   pointPassage(p: Passage, s: number) { return this.surPassage(p, s); }
   /** Petit accrochage : il reprend la route d'où il s'est rangé, cabossé mais roulant. */
-  reprendre(o: Usager, route: number, sens: 1 | -1, s: number, d: number) {
+  relancer(o: Usager, route: number, sens: 1 | -1, s: number, d: number) {
     const i = this.usagers.indexOf(o), st = this.etats[i]; if (!st) return; this.liberNoeuds(i);
     Object.assign(o, { libre: 0, suivi: undefined, choc: undefined, epave: undefined, range: undefined, immobile: undefined, bloque: 0, deport: false, klaxon: 0, w: 0, clignotant: 0, detresse: false, vol: undefined, freine: false, vit: 1, cabosse: true });
     Object.assign(st, { frontal: null, interfile: false, presse: false, geste: null, double: 0, passage: null, engage: false, autorise: false, quitte: -1, acc: 0, attente: 0, guet: 0, flanc: undefined, evite: 0, ignore: -2, ignoreT: 0, faute: null, fauteT: 0, course: null, voie: 0, route, s });
@@ -1078,6 +1191,7 @@ export class TraficReseau {
     };
     if (!autreEtage(o, j)) noter(j.x, j.z, j.cap, gJ.demiLargeur, gJ.demiLongueur, j.u * sJ + j.v * cJ, -j.u * cJ + j.v * sJ, -1);
     const q = this.police; if (q && !autreEtage(o, q)) { const s = Math.sin(q.cap), c = Math.cos(q.cap); noter(q.x, q.z, q.cap, q.gabarit.demiLargeur, q.gabarit.demiLongueur, q.u * s + q.v * c, -q.u * c + q.v * s, -3); }
+    for (const a of this.joueurs) if (!autreEtage(o, a)) noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, -6);
     for (const a of this.barrages) if (!autreEtage(o, a)) {
       noter(a.x, a.z, a.cap, a.dl, a.dL, a.vx, a.vz, -4);
       // Une dépanneuse va prendre la voie d'en face pour passer l'accident : qui arrive en face s'arrête avant.
@@ -1125,7 +1239,7 @@ export class TraficReseau {
         return Math.abs(dx * s1 - dz * c1) < dL * ca + dl * sa + 2 && Math.abs(dx * c1 + dz * s1) < dl * ca + dL * sa + o.dl + marge;
       };
       for (const a of this.police ? [j, this.police] : [j]) if (!autreEtage(o, a) && gene(a.x, a.z, a.cap, a.gabarit.demiLargeur, a.gabarit.demiLongueur)) return false;
-      if (this.barrages.some((a) => !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
+      if ([...this.barrages, ...this.joueurs].some((a) => !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL))) return false;
       if (this.usagers.some((a, k) => k !== i && !autreEtage(o, a) && gene(a.x, a.z, a.cap, a.dl, a.dL, this.velo(k) ? cote : serre))) return false;
     }
     return true;
@@ -1169,7 +1283,7 @@ export class TraficReseau {
   /** Vrai si un véhicule accidenté, ou le joueur arrêté, barre la file à moins de 55 m. */
   private barrage(o: Usager, j: Vehicule): boolean {
     const s = Math.sin(o.cap), c = Math.cos(o.cap), devant = (x: number, z: number) => { const dx = x - o.x, dz = z - o.z, lo = dx * s - dz * c; return lo > 0 && lo < 55 && Math.abs(dx * c + dz * s) < 3.2; };
-    return (j.vitesse < 0.3 && devant(j.x, j.z)) || (this.police !== null && this.police.vitesse < 0.3 && devant(this.police.x, this.police.z)) || this.barrages.some((a) => devant(a.x, a.z)) || this.usagers.some((a) => a.libre > 0 && devant(a.x, a.z));
+    return (j.vitesse < 0.3 && devant(j.x, j.z)) || (this.police !== null && this.police.vitesse < 0.3 && devant(this.police.x, this.police.z)) || this.barrages.some((a) => devant(a.x, a.z)) || this.joueurs.some((a) => Math.hypot(a.vx, a.vz) < 0.3 && devant(a.x, a.z)) || this.usagers.some((a) => a.libre > 0 && devant(a.x, a.z));
   }
 
   /** Vrai si personne n'arrive en face assez tôt pour nous trouver dans sa voie. */
@@ -1203,7 +1317,7 @@ export class TraficReseau {
   }
   private voieLibre(i: number, d: number, av: number, j: Vehicule): boolean {
     const o = this.usagers[i], st = this.etats[i], L = this.ligne(st.route, o.sens);
-    const autres = [...this.usagers.filter((_, k) => k !== i), j, ...(this.police ? [this.police] : [])].filter((a) => Math.hypot(a.x - o.x, a.z - o.z) < av + 5 && Math.cos(a.cap - o.cap) < 0.3);
+    const autres = [...this.usagers.filter((_, k) => k !== i), j, ...this.joueurs, ...(this.police ? [this.police] : [])].filter((a) => Math.hypot(a.x - o.x, a.z - o.z) < av + 5 && Math.cos(a.cap - o.cap) < 0.3);
     if (autres.length) for (let q = 6; q <= av && st.s + q < L; q += 5) { const p = this.surRoute(st.route, o.sens, st.s + q, d); if (autres.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 4)) return false; }
     return true;
   }
@@ -1309,7 +1423,7 @@ export class TraficReseau {
   /** Vrai si l'on peut se glisser dans la file décalée de `d` sans gêner qui y roule, compte tenu des vitesses. */
   private fileOuverte(i: number, d: number, j: Vehicule, presse = false): boolean {
     const o = this.usagers[i], st = this.etats[i], L = this.routes[st.route].L;
-    const autres = [...this.usagers.filter((_, k) => k !== i).map((a) => ({ x: a.x, z: a.z, y: a.y, dL: a.dL, v: a.vit })), { x: j.x, z: j.z, y: j.y, dL: j.gabarit.demiLongueur, v: j.vitesse }, ...(this.police ? [{ x: this.police.x, z: this.police.z, y: this.police.y, dL: this.police.gabarit.demiLongueur, v: this.police.vitesse }] : [])]
+    const autres = [...this.usagers.filter((_, k) => k !== i).map((a) => ({ x: a.x, z: a.z, y: a.y, dL: a.dL, v: a.vit })), ...this.joueurs.map((a) => ({ x: a.x, z: a.z, y: a.y, dL: a.dL, v: Math.hypot(a.vx, a.vz) })), { x: j.x, z: j.z, y: j.y, dL: j.gabarit.demiLongueur, v: j.vitesse }, ...(this.police ? [{ x: this.police.x, z: this.police.z, y: this.police.y, dL: this.police.gabarit.demiLongueur, v: this.police.vitesse }] : [])]
       .filter((a) => Math.hypot(a.x - o.x, a.z - o.z) < 130 && !autreEtage(o, a));
     if (!autres.length) return true;
     for (let q = -120; q <= 120; q += 4) {
@@ -1746,6 +1860,8 @@ export class TraficReseau {
         v0 = Math.min(v0, Math.sqrt((p.vmax * Math.min(1, st.allure)) ** 2 + 2 * 1.7 * Math.max(0, D)));
         if (D < 50 && Math.abs(p.angle) > 0.45) o.clignotant = p.angle > 0 ? 1 : -1;
         const pleineVoie = this.noeuds.get(noeud)?.voie !== undefined, r0 = this.routes[st.route].r;
+        // Fourche en pleine voie : on ralentit avant de prendre la branche la plus lente (bretelle, voie de péage), pas une fois dedans.
+        if (pleineVoie) { const but = this.routes[st.sortie.route], k = st.sortie.sens > 0 ? 0 : 1, entree = but.allures[k][k ? but.r.points.length - 1 : 0] * Math.min(1, st.allure); v0 = Math.min(v0, Math.sqrt(entree ** 2 + 2 * 1.7 * Math.max(0, D))); }
         // Échangeur : l'autoroute file sans rien demander ; la bretelle d'entrée ajuste son allure pour trouver un créneau.
         if (pleineVoie) {
           if (r0.bretelle !== "entree" || r0.acces) st.autorise = true;
@@ -1809,7 +1925,7 @@ export class TraficReseau {
     // Encore du mauvais côté après un contournement : il regagne sa voie avant de reprendre de l'allure.
     // Engagé vers un giratoire mais pas encore sur l'anneau : si un autre y arrive finalement avant lui, il s'arrête au bord au lieu de forcer.
     if (st.engage && st.passage?.giratoire) { const q = this.bordAnneau(i); if (q !== null) arret = Math.min(arret, q); }
-    if (!st.engage && !st.double && !o.deport && o.d < 0 && this.cibleLaterale(o, st) > 0.8) v0 = Math.min(v0, 6);
+    if (!st.engage && !st.double && !o.deport && !this.routes[st.route].r.sensUnique && o.d < 0 && this.cibleLaterale(o, st) > 0.8) v0 = Math.min(v0, 6);
     // Deux roues dans l'herbe : au pas.
     if (o.deport && Math.abs(o.d) + o.dl > this.routes[st.route].r.largeur / 2 + 0.2) v0 = Math.min(v0, 5);
     if (st.double) v0 = Math.min(v0 * 1.25, VMAX_ROUTE[o.type] * 1.1);
@@ -1822,7 +1938,7 @@ export class TraficReseau {
     // En plein contournement, presque à sa place de côté : la caisse finit de pivoter en avançant.
     const reste = o.deport && !st.double && o.vit < 3 ? this.cibleLaterale(o, st) - o.d : 0;
     let chef = this.chercherDevant(i, o.d + (Math.abs(reste) < 0.75 ? reste : 0), portee, j);
-    if (st.engage) { this.contournerEngage(i, chef, j); if (st.flanc) { chef = this.chercherDevant(i, o.d, portee, j); if (Math.abs(st.flanc.vise - st.flanc.d) > 0.3) v0 = Math.min(v0, 2.2); else if (st.flanc.vise) v0 = Math.min(v0, 4); } }
+    if (st.engage && !st.flanc?.file) { this.contournerEngage(i, chef, j); if (st.flanc) { chef = this.chercherDevant(i, o.d, portee, j); if (Math.abs(st.flanc.vise - st.flanc.d) > 0.3) v0 = Math.min(v0, 2.2); else if (st.flanc.vise) v0 = Math.min(v0, 4); } }
     const cible = st.engage ? o.d : this.cibleLaterale(o, st), decale = Math.abs(cible - o.d) > (o.deport ? 0.08 : 0.4);
     // Obstacle immobile qu'on est en train de contourner : seule compte la file visée.
     const longe = decale && chef !== null && Math.abs(chef.v) < 0.6 && chef.ecart > 0.8 && chef.ecart < 11;
@@ -1908,6 +2024,7 @@ export class TraficReseau {
     // Une seule file : il serre à droite et lève un peu le pied pour laisser doubler.
     if (eblouit && this.bleus && this.files(st.route) < 2 && !o.deport) { if (o.vit > 1.5) st.geste = { nom: "serre", t: 2.5, d: 1.3, v: 0.35, frein: 0 }; }
     else if (eblouit && (i * 7919) % 8 < 4 && this.files(st.route) < 2 && !st.geste && !o.deport && o.vit > 6) st.geste = { nom: "serre", t: 5, d: 0.6, v: 0.85, frein: 0 };
+    if (this.surEsplanade(o, st)) return; // chacun est dans son couloir
     if (this.files(st.route) > 1 && (!st.autorise || D > 45)) {
       const lent = chef && chef.ecart < 25 + o.vit * 1.6 && chef.v < v0 * (st.genre ? CONDUCTEURS[st.genre].double : 0.88), place = D > 40 + o.vit * 3.5;
       const quitte = st.sortie && this.routes[st.sortie.route].r.bretelle === "sortie", sort = quitte || (st.passage && Math.abs(st.passage.angle) > 0.45);
@@ -1978,10 +2095,30 @@ export class TraficReseau {
     const n = (st.rear ?? 0.5) * 40 + o.dL * 7, fin = this.ligne(st.route, o.sens) - st.s, k = Math.min(1, Math.max(0, (Math.min(fin, st.s) - 25) / 40));
     return place * k * (0.5 * Math.sin(n * 2.4) + 0.5 * Math.sin(st.s / (55 + (n % 30)) + n));
   }
+  /** Couloirs d'une gare pour un sens de marche, du plus à droite au plus à gauche. */
+  private couloirsVers(route: number, sens: 1 | -1) { const { r } = this.routes[route]; return (r.peage?.couloirs ?? []).map((d) => d * sens).filter((d) => r.sensUnique || d > 0).sort((a, b) => b - a); }
+  /**
+   * Place à tenir sur l'esplanade d'un péage, ou null ailleurs. Chacun choisit une fois son couloir, du côté de sa file : les trajectoires s'ouvrent en éventail
+   * puis se referment sans se croiser. `avance` : mètres regardés devant soi.
+   */
+  private couloirPeage(st: EtatReseau, sens: 1 | -1, avance = 0): number | null {
+    const ro = this.routes[st.route], q = ro.r.peage; if (!q || st.engage) { if (!q) st.couloir = undefined; return null; }
+    const w = partPlateforme(q, (sens > 0 ? st.s : ro.L - st.s) + ro.r.points[0].s - q.s + avance * sens, sens); if (w <= 0) return null;
+    const l = this.couloirsVers(st.route, sens), n = this.files(st.route); if (!l.length) return null;
+    if (st.couloir?.gare !== q.gare) {
+      // Arrivé tard (carrefour juste avant la barrière) : le couloir le plus proche ; sinon n'importe lequel de son côté.
+      const ici = this.decalage(st.route, st.voie), reste = (q.s - ro.r.points[0].s - (sens > 0 ? st.s : ro.L - st.s)) * sens;
+      st.couloir = { gare: q.gare, rang: reste < (q.plat + (sens > 0 ? q.avant : (q.gauche ?? q).apres)) * 0.7 ? l.reduce((m, d, k) => (Math.abs(d - ici) < Math.abs(l[m] - ici) ? k : m), 0) : Math.min(l.length - 1, Math.floor(((Math.min(st.voie, n - 1) + Math.min(0.999, this.alea())) / n) * l.length)) };
+    }
+    const d = this.decalage(st.route, st.voie); return d + (l[Math.min(st.couloir.rang, l.length - 1)] - d) * w;
+  }
+  private surEsplanade(o: Usager, st: EtatReseau) { const ro = this.routes[st.route], q = ro.r.peage; return q !== undefined && partPlateforme(q, (o.sens > 0 ? st.s : ro.L - st.s) + ro.r.points[0].s - q.s, o.sens as 1 | -1) > 0.02; }
+  /** Place d'un conducteur invité (conduite autonome) : sa file, ou un couloir du milieu au péage. */
+  placeVoulue(route: number, sens: 1 | -1, s: number): number { const l = this.couloirsVers(route, sens), q = this.routes[route].r.peage; return this.couloirPeage({ route, s, voie: 0, engage: false, couloir: q && { gare: q.gare, rang: Math.floor(l.length / (2 * this.files(route))) } } as EtatReseau, sens) ?? this.decalage(route, 0); }
   private cibleLaterale(o: Usager, st: EtatReseau) {
     if (st.faute === "ecart" && !o.deport) return this.decalage(st.route, st.voie) - 2.1; // il mord sur la voie d'en face
     if (o.deport) return st.evite;
-    const d = this.decalage(st.route, st.voie);
+    const d = this.decalage(st.route, st.voie), peage = this.couloirPeage(st, o.sens as 1 | -1, o.vit * 1.1); if (peage !== null) return peage;
     if (TYPES[o.type].velo) return Math.max(d, this.routes[st.route].r.largeur / 2 - 0.75);
     if (!st.geste?.d) return d + this.flottement(o, st, d);
     // Pour éviter un face-à-face, il mord volontiers sur le bas-côté.
@@ -1989,6 +2126,18 @@ export class TraficReseau {
     return st.geste.d > 0 ? Math.max(d, Math.min(d + st.geste.d, this.routes[st.route].r.largeur / 2 - o.dl + (this.bleus ? 0.35 : -0.15))) : d + st.geste.d;
   }
 
+  /** Sortie du carrefour : on prend la route choisie. */
+  private sortirDuNoeud(o: Usager, st: EtatReseau) {
+    const so = st.sortie!, reste = st.s - st.passage!.longueur, noeud = this.noeudFin(st.route, o.sens)!;
+    st.voie = st.passage!.voie ?? (this.files(st.route) < 2 ? 0 : Math.min(st.voie, this.files(so.route) - 1));
+    st.route = so.route; o.sens = so.sens; st.engage = false; st.quitte = noeud; st.guet = 0; const flanc = st.flanc?.d ?? 0; st.flanc = undefined;
+    st.s = this.routes[so.route].retrait[so.sens > 0 ? 0 : 1] + reste;
+    o.d = (st.passage!.d ?? this.decalage(st.route, st.voie)) + flanc;
+    if (st.passage!.d !== undefined) for (let k = 0; k < this.files(st.route); k++) if (Math.abs(this.decalage(st.route, k) - o.d) < Math.abs(this.decalage(st.route, st.voie) - o.d) - 0.05) st.voie = k;
+    // La caisse n'a pas fini de tourner quand l'avant sort du carrefour : l'écart de cap se résorbe en roulant.
+    o.biais = 0; const cap = o.cap; o.biais = borne(tourner(cap - this.surRoute(st.route, o.sens, Math.max(0, st.s - reculCap(o)), o.d).cap), -0.5, 0.5);
+    this.choisirSortie(o, st);
+  }
   private avancer(i: number, dt: number, j: Vehicule) {
     const o = this.usagers[i], st = this.etats[i];
     if (st.recul) {
@@ -2001,15 +2150,7 @@ export class TraficReseau {
       if (st.engage && st.flanc) { const f = st.flanc, pas = borne(f.vise - f.d, -0.45 * o.vit * dt, 0.45 * o.vit * dt); f.d += pas; const vise = pas ? Math.atan2(pas, Math.max(0.01, o.vit * dt)) : 0; o.biais += (vise - o.biais) * Math.min(1, 4 * dt); }
       else o.biais *= Math.exp(-3 * dt);
       if (st.s < st.passage.longueur) return;
-      // Sortie du carrefour : on prend la route choisie.
-      const so = st.sortie!, reste = st.s - st.passage.longueur, noeud = this.noeudFin(st.route, o.sens)!;
-      st.voie = this.files(st.route) < 2 ? 0 : Math.min(st.voie, this.files(so.route) - 1);
-      st.route = so.route; o.sens = so.sens; st.engage = false; st.quitte = noeud; st.guet = 0; const flanc = st.flanc?.d ?? 0; st.flanc = undefined;
-      st.s = this.routes[so.route].retrait[so.sens > 0 ? 0 : 1] + reste;
-      o.d = this.decalage(st.route, st.voie) + flanc;
-      // La caisse n'a pas fini de tourner quand l'avant sort du carrefour : l'écart de cap se résorbe en roulant.
-      o.biais = 0; const cap = o.cap; o.biais = borne(tourner(cap - this.surRoute(st.route, o.sens, Math.max(0, st.s - reculCap(o)), o.d).cap), -0.5, 0.5);
-      this.choisirSortie(o, st);
+      this.sortirDuNoeud(o, st);
       return;
     }
     if (st.quitte >= 0 && st.s > this.routes[st.route].retrait[o.sens > 0 ? 0 : 1] + o.dL + 2) { this.reserves.get(st.quitte)?.delete(i); st.quitte = -1; }
@@ -2017,7 +2158,8 @@ export class TraficReseau {
     const ecart = this.cibleLaterale(o, st) - o.d, vif = st.geste?.nom === "sursaut" || st.geste?.nom === "evite" || st.geste?.nom === "derive";
     // Quatre à cinq secondes pour changer de file, comme sur une vraie route ; l'arrivée dans la file se fait en douceur.
     const vLat = Math.min(vif ? 1.8 : o.deport || st.presse || (o.d < 0.4 && ecart > 0.6 && o.vit < 12) ? 1.5 : 0.9, 0.25 + Math.abs(ecart) * 0.9);
-    o.d += virerVers(o, ecart, vLat, vif, dt, o.deport && !st.double && o.vit < 2);
+    const eventail = this.surEsplanade(o, st); // vers son couloir de péage, franchement mais sans coup de volant
+    o.d += virerVers(o, ecart, eventail ? Math.max(vLat, o.vit * 0.34) : vLat, vif, dt, o.deport && !st.double && o.vit < 2, eventail ? 3.5 : undefined);
     if (st.faute === "vite") {
       // Entré trop vite : l'arrière décroche, la voiture part tout droit hors du virage.
       const ro = this.routes[st.route], [k] = this.indice(ro, o.sens, st.s), courbe = ro.r.points[k].courbure * o.sens;
@@ -2026,7 +2168,13 @@ export class TraficReseau {
     const fin = this.ligne(st.route, o.sens);
     if (st.s < fin) return;
     const noeud = this.noeudFin(st.route, o.sens);
-    if (st.autorise && st.passage && noeud !== undefined && (o.vit > 3 || this.demanderPassage(i, noeud, st.passage, j, true))) { st.engage = true; st.s -= fin; }
+    if (st.autorise && st.passage && noeud !== undefined && (o.vit > 3 || this.demanderPassage(i, noeud, st.passage, j, true))) {
+      st.engage = true; st.s -= fin;
+      // En plein changement de file, ou au bord de la sienne : il traverse le nœud à la place qu'il tient.
+      const ecartFile = o.d - this.decalage(st.route, st.passage.de ?? st.voie); if (st.passage.d !== undefined && !st.flanc && Math.abs(ecartFile) > 0.02) st.flanc = { vise: ecartFile, d: ecartFile, fin: Infinity, file: true };
+      // Nœud plus court qu'un pas : il en est déjà sorti, sans marquer de temps d'arrêt.
+      if (st.passage.d !== undefined && st.s >= st.passage.longueur) this.sortirDuNoeud(o, st);
+    }
     else if (!st.sortie) this.repositionner(i, j.x, j.z);
     else { st.s = fin; o.vit = 0; if (st.autorise) { st.autorise = false; if (noeud !== undefined) this.reserves.get(noeud)?.delete(i); } }
   }
@@ -2085,10 +2233,11 @@ export class TraficReseau {
     this.appelT = this.appel ? MEMOIRE_APPEL : Math.max(0, this.appelT - dt);
     this.silence -= dt;
     this.capJ = j.cap; this.temps += dt;
+    if (this.miroir) return;
     for (let i = 0; i < this.usagers.length; i++) {
       const o = this.usagers[i], st = this.etats[i];
       if (st.sommeil > 0) { if ((st.sommeil -= dt) <= 0) this.repositionner(i, j.x, j.z); continue; }
-      const loin = Math.hypot(o.x - j.x, o.z - j.z);
+      const loin = this.loinDesJoueurs(o.x, o.z, j.x, j.z);
       if (o.porte) continue;
       if (o.libre > 0) {
         volerUsager(o, dt);
@@ -2105,9 +2254,9 @@ export class TraficReseau {
       if (loin > PORTEE_VIE || (loin > 330 && this.deTrop(i) && !this.enVue(o.x, o.z, j.x, j.z))) { this.repositionner(i, j.x, j.z); continue; }
       // Coincé depuis longtemps hors de la vue du joueur : on libère la place.
       if (st.attente > 30 && !this.enVue(o.x, o.z, j.x, j.z)) { this.repositionner(i, j.x, j.z); continue; }
-      if ((st.tic -= dt) <= 0) { st.tic = Math.max(0, st.tic + DECISION); this.decider(i, j); }
+      if ((st.tic -= dt) <= 0) { st.tic = Math.max(0, st.tic + DECISION); this.decider(i, j); if (st.sommeil > 0) continue; }
       this.avancer(i, dt, j);
-      this.situer(o, st);
+      if (!(st.sommeil > 0)) this.situer(o, st); // parti au bout de la route : il attend hors du monde, pas arrêté au milieu de la voie
     }
     if (this.erreurs > 0 && (this.prochainDuel -= dt * (0.5 + 0.5 * this.erreurs + 1.5 * this.folie)) <= 0) this.prochainDuel = this.lancerCourse(j) ? 70 + this.alea() * 80 : 4;
     if (this.erreurs > 0 && (this.prochaine -= dt * this.erreurs * (1 + 1.1 * this.folie)) <= 0) this.prochaine = this.commettreFaute(j) ? 30 + this.alea() * 50 : 2;

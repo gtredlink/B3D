@@ -186,18 +186,29 @@ export function teteTrafic(so: Soupe, x: number, y: number, z: number, graine: n
   if (longue) mettre(boule(0.084, 0.155, 0.046, 9, 6), M.TISSU, poil, 0, -0.065, 0.066);
   if (genre === 3) mettre(boule(0.042, 0.042, 0.040, 7, 5), M.TISSU, poil, 0, 0.065, 0.115);
 }
-/** Conducteur simplifié de la circulation, fondu dans la caisse : aucun appel de dessin de plus. `accompagne` : quelqu'un à côté, mains sur les genoux. */
-export function conducteurTrafic(so: Soupe, ca: Caisse, teinte: number, accompagne = false) {
+/** Casque intégral blanc à écran noir d'un autre joueur, en version légère. */
+function casqueTrafic(so: Soupe, x: number, y: number, z: number) {
+  const mettre = (g: THREE.BufferGeometry, m: number, c: number, dy = 0, dz = 0) => so.geo(g, m, c, new THREE.Matrix4().makeTranslation(x, y + dy, z + dz));
+  mettre(new THREE.SphereGeometry(1, 16, 12).scale(0.118, 0.138, 0.136), M.LAQUE, 0xf4f5f6, 0.01, 0.008);
+  mettre(new THREE.SphereGeometry(1, 14, 8).scale(0.104, 0.062, 0.110), M.LAQUE, 0xf4f5f6, -0.072, -0.022);
+  // Écran : une bande de la même sphère, à peine plus grande, tournée vers l'avant.
+  mettre(new THREE.SphereGeometry(1, 14, 4, Math.PI * 1.5 - 1.15, 2.3, 1.22, 0.56).scale(0.126, 0.146, 0.146), M.LAQUE, 0x08090c, 0.01, 0.008);
+  mettre(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10, 1, true), M.TISSU, 0xe6e8ea, -0.15, 0.016);
+}
+/** Conducteur simplifié de la circulation, fondu dans la caisse : aucun appel de dessin de plus. `accompagne` : quelqu'un à côté, mains sur les genoux. `casque` : un autre joueur, en combinaison et casque blancs. */
+export function conducteurTrafic(so: Soupe, ca: Caisse, teinte: number, accompagne = false, casque = false) {
   const { c, m, carene } = ca, x = -Math.min(0.4, m.l * 0.205), z = c.zHaut + 0.3;
-  const toit = carene.surDessus(Math.min(z + 0.07, c.zAr - 0.06), Math.abs(x) + 0.08, new THREE.Vector3()).y, t = centreTete([x, Math.min(m.h - 0.23, carene.haut(c.zHaut) + 0.36), z], toit);
+  // Découverte, la caisse s'arrête à la ceinture : rien au-dessus de la tête, sinon on l'enfouirait sous la tôle.
+  const decouvert = ca.t.corps === "cabriolet" || ca.t.corps === "barquette", toit = decouvert ? 99 : carene.surDessus(Math.min(z + 0.07, c.zAr - 0.06), Math.abs(x) + 0.08, new THREE.Vector3()).y;
+  const t = centreTete([x, Math.min(m.h - (decouvert ? 0.17 : 0.23), carene.haut(c.zHaut) + 0.36), z], toit);
   const pose = (px: number, py: number, pz: number, rx = 0) => new THREE.Matrix4().makeRotationX(rx).setPosition(px, py, pz);
   const tour = (pts: [number, number][], n: number) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
   const membre = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, coul: number) => so.geo(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 6, 1, true), M.TISSU, coul,
     new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
   const occupant = (cote: number, graine: number, conduit: boolean) => {
     // Chacun sa taille et sa carrure ; manches courtes pour deux sur trois.
-    const veste = VESTES[hasard(graine, 6) % VESTES.length], peau = peauDe(graine), nu = hasard(graine, 7) % 3 > 0, k = 0.92 + (hasard(graine, 8) % 9) / 100, X = cote * t[0], Y = t[1] - (conduit ? 0 : (hasard(graine, 9) % 5) * 0.012), Z = t[2] + (conduit ? 0 : 0.05);
-    teteTrafic(so, X, Y, Z - 0.01, graine);
+    const veste = casque ? 0xe6e8ea : VESTES[hasard(graine, 6) % VESTES.length], peau = casque ? 0xd3d6da : peauDe(graine), nu = !casque && hasard(graine, 7) % 3 > 0, k = 0.92 + (hasard(graine, 8) % 9) / 100, X = cote * t[0], Y = t[1] - (conduit ? 0 : (hasard(graine, 9) % 5) * 0.012), Z = t[2] + (conduit ? 0 : 0.05);
+    if (casque) casqueTrafic(so, X, Y, Z - 0.01); else teteTrafic(so, X, Y, Z - 0.01, graine);
     // Buste aux épaules rondes, jusqu'au cou.
     so.geo(tour([[0.14, -0.6], [0.158, -0.42], [0.172, -0.29], [0.15, -0.215], [0.07, -0.165], [0.055, -0.13]], 10).scale(1.16 * k, 1, 0.68), M.TISSU, veste, pose(X, Y, Z + 0.03, -0.14));
     for (const s of [-1, 1]) {

@@ -10,7 +10,7 @@ import * as THREE from "three";
 import type { Obstacle } from "../../chocs.ts";
 import { habillerGarages } from "../../enseignes.ts";
 import { CarteGlissante, coinTuile, etapesTuile, nomTuile, voisinesDe, type Origine } from "./carteGlissante.ts";
-import type { RegistreLieux } from "./registreLieux.ts";
+import type { PlaceRegion, RegistreLieux } from "./registreLieux.ts";
 import { DecorProcedural } from "../renduMonde.ts";
 import { IMAGE } from "../../cadence.ts";
 import { SolTuile } from "./solTuile.ts";
@@ -32,18 +32,21 @@ export function ouvrirService(recevoir: (m: Message) => void, max?: number): Ser
 }
 
 /** Décor vide qui prête ses matières aux tuiles et relaie les ordres du monde. */
+/** Circuit posé dans la zone (`carte/region/`) : carte réunie, tuiles retouchées, terrain abaissé sous la piste, décor fixe. */
+export interface Greffe { carte: CarteGlissante; /** Vrai là où les tuiles viennent du jeu et non du direct. */ dedans(x: number, z: number): boolean; retoucher(donnees: DonneesMonde): void; terrain(carte: Carte): Carte; decor: DecorProcedural; ouvrages: THREE.Object3D; /** Là où le joueur s'était arrêté ; absent : départ au parking. */ reprise?: PlaceRegion }
 interface DecorTuile { decor: DecorProcedural; sol: SolTuile }
 class DecorGlissant extends DecorProcedural {
   readonly liste = new Map<string, DecorTuile>();
-  get matiereSol() { return this.matTerrain; } private horizon: THREE.Mesh | null = null; private relief: GrandRelief | null = null; private glissante: CarteGlissante;
+  get matiereSol() { return this.matTerrain; } private horizon: THREE.Mesh | null = null; private relief: GrandRelief | null = null; private glissante: CarteGlissante; annexe: DecorProcedural | null = null;
   constructor(vide: DonneesMonde, carte: CarteGlissante) { super(vide, carte); this.glissante = carte; }
-  override suivre() { /* fait par ZoneGlissante, à son rythme */ }
-  override mettreFeux(t: number) { for (const d of this.liste.values()) d.decor.mettreFeux(t); }
-  override revetirGarages() { for (const d of this.liste.values()) d.decor.revetirGarages(); }
+  greffer(g: Greffe) { this.annexe = g.decor; this.groupe.add(g.decor.groupe, g.ouvrages); }
+  override suivre(pos: THREE.Vector3, temps: number) { this.annexe?.suivre(pos, temps); /* les tuiles : par ZoneGlissante, à son rythme */ }
+  override mettreFeux(t: number) { for (const d of this.liste.values()) d.decor.mettreFeux(t); this.annexe?.mettreFeux(t); }
+  override revetirGarages() { for (const d of this.liste.values()) d.decor.revetirGarages(); this.annexe?.revetirGarages(); }
   private chez(o: Obstacle) { const t = this.glissante.proprietaire(o); return t && this.liste.get(t.cle)?.decor; }
-  override abattre(o: Obstacle) { return this.chez(o)?.abattre(o) ?? null; }
-  override relever(o: Obstacle) { this.chez(o)?.relever(o); }
-  override dispose() { for (const k of [...this.liste.keys()]) this.oter(k); this.liste.clear(); super.dispose(); }
+  override abattre(o: Obstacle) { return (this.chez(o) ?? this.annexe)?.abattre(o) ?? null; }
+  override relever(o: Obstacle) { (this.chez(o) ?? this.annexe)?.relever(o); }
+  override dispose() { for (const k of [...this.liste.keys()]) this.oter(k); this.liste.clear(); this.annexe?.dispose(); super.dispose(); }
 
   oter(cle: string) { const d = this.liste.get(cle); if (!d) return; this.liste.delete(cle); this.groupe.remove(d.decor.groupe); d.decor.dispose(); }
 
@@ -74,17 +77,18 @@ export class ZoneGlissante {
   readonly mesures: Mesures = { conversions: [], cache: 0, tranche: 0, tuiles: [], glissements: [], octets: 0, requetes: 0 };
   /** Le réseau routier a changé (tuile ajoutée ou retirée). */
   surGlissement: () => void = () => {};
+  readonly greffe?: Greffe;
   panne = false; bac = false; etape = ""; approx = false;
   /** Le joueur roule dessus : les nouvelles tuiles s'affichent peu à peu. Avant, au plus vite. */
   enJeu = false; private parImage = 3;
   private lues = new Map<string, TuileReelle>(); private service: Service; private registre: RegistreLieux; private mouille: () => boolean;
-  private tache: { cle: string; g: Generator<unknown, void>; ms: number } | null = null; private finesse: { cle: string; g: Generator<unknown, void> } | null = null;
+  private tache: { cle: string; g: Generator<unknown, void>; ms: number } | null = null; private finesse: { cle: string; g: Generator<unknown, void> } | null = null; private ornement: { cle: string; g: Generator<unknown, void> } | null = null;
   private voulues: string[] = []; private demandees = ""; private x: number; private z: number; private vx = 0; private vz = 0; private horizonA = "";
 
-  constructor(nom: string, origine: Origine, x: number, z: number, registre: RegistreLieux, mouille: () => boolean, ouvrir = ouvrirService, tailleCache?: number) {
-    this.x = x; this.z = z; this.registre = registre; this.mouille = mouille; this.carte = new CarteGlissante(`exploration-${origine.e / 1000}-${origine.n / 1000}`, nom, origine); this.carte.centrer(x, z);
+  constructor(nom: string, origine: Origine, x: number, z: number, registre: RegistreLieux, mouille: () => boolean, ouvrir = ouvrirService, tailleCache?: number, greffe?: Greffe) {
+    this.x = x; this.z = z; this.registre = registre; this.mouille = mouille; this.greffe = greffe; this.carte = greffe?.carte ?? new CarteGlissante(`exploration-${origine.e / 1000}-${origine.n / 1000}`, nom, origine); this.carte.centrer(x, z);
     const neutre = { sources: [], centre: { x, z, nom }, eaux: [], niveauEau: () => null, zoneEn: () => nom, couleurSol: (): [number, number, number] => [0.20, 0.33, 0.09], dansBatiment: () => false };
-    this.decor = new DecorGlissant({ id: this.carte.id, nom, graine: 0, rayon: 1000, altitudeBase: 0, routes: [], batiments: [], arbres: [], stations: [], garages: [], relais: [], departs: [], noeuds: [], longueurTotale: 0, hauteurNaturelle: () => 0, lireBiome: () => "plaine", explo: neutre, lieux: [] }, this.carte);
+    this.decor = new DecorGlissant({ id: this.carte.id, nom, graine: 0, rayon: 1000, altitudeBase: 0, routes: [], batiments: [], arbres: [], stations: [], garages: [], relais: [], departs: [], noeuds: [], longueurTotale: 0, hauteurNaturelle: () => 0, lireBiome: () => "plaine", explo: neutre, lieux: [] }, this.carte); if (greffe) this.decor.greffer(greffe);
     this.service = ouvrir((m) => this.recevoir(m), tailleCache); this.suivre(x, z, 0, 0);
   }
 
@@ -104,22 +108,25 @@ export class ZoneGlissante {
     const utiles: string[] = [...new Set([...this.voulues.flatMap((k) => [k, ...voisinesDe(k)])])], garder = new Set([...utiles, ...[...this.carte.tuiles.keys()].flatMap(voisinesDe)]), oubliees: string[] = [];
     if (this.tache) for (const k of voisinesDe(this.tache.cle)) garder.add(k);
     for (const k of this.lues.keys()) if (!garder.has(k)) { this.lues.delete(k); oubliees.push(k); }
-    const horizon = `${Math.round((o.e + x) / 5000)},${Math.round((o.n - z) / 5000)}`, avance = this.calme ? this.suite(x, z, vx, vz, new Set(utiles)) : [], cles = utiles.join() + "|" + avance.join(); if (cles === this.demandees && !oubliees.length && horizon === this.horizonA) return;
+    const horizon = `${Math.round((o.e + x) / 5000)},${Math.round((o.n - z) / 5000)}`, avance = this.econome ? [] : this.suite(x, z, vx, vz, new Set(utiles)), cles = utiles.join() + "|" + avance.join(); if (cles === this.demandees && !oubliees.length && horizon === this.horizonA) return;
     this.demandees = cles; this.horizonA = horizon; this.service.demander(utiles, oubliees, [o.e + x, o.n - z], avance);
   }
-  /** L'appareil suit sans peine : la suite du trajet se prépare dans le cache. */
+  /** L'appareil suit sans peine : la suite du trajet se prépare de loin. Sinon seulement ce qui vient, en roulant ; la lecture se fait dans un second fil et cède toujours aux tuiles attendues. */
   calme = false;
+  /** Forfait économe : rien n'est téléchargé d'avance. */
+  econome = false;
   /** Tuiles à prendre d'avance : la route droit devant sur une minute et demie, ou les alentours à l'arrêt. La plus proche d'abord. */
   private suite(x: number, z: number, vx: number, vz: number, sauf: Set<string>): string[] {
     const o = this.carte.origine, l = new Set<string>(), roule = Math.hypot(vx, vz) > 6;
     if (!roule) { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) l.add(nomTuile(o, x + i * TAILLE_TUILE, z + j * TAILLE_TUILE)); }
-    else for (let t = AVANCE; t <= 90; t += 10) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.add(nomTuile(o, x + vx * t + i * TAILLE_TUILE, z + vz * t + j * TAILLE_TUILE));
-    return [...l].filter((k) => !sauf.has(k)).slice(0, 40);
+    else for (let t = AVANCE; t <= (this.calme ? 90 : 45); t += 10) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.add(nomTuile(o, x + vx * t + i * TAILLE_TUILE, z + vz * t + j * TAILLE_TUILE));
+    const m = [...l].filter((k) => !sauf.has(k)); if (!roule) m.sort((a, b) => this.distance(a) - this.distance(b));
+    return m.slice(0, this.calme ? 40 : 12);
   }
 
   private *construire(cle: string): Generator<unknown, void> {
-    const { donnees, carte } = yield* etapesTuile(cle, this.carte.origine, this.lues, this.mouille); habillerGarages(donnees.garages, this.bac);
-    const decor = new DecorProcedural(donnees, carte as Carte, this.decor), sol = new SolTuile(donnees, carte, this.decor.matiereSol, decor.groupe); let livre = false;
+    const { donnees, carte } = yield* etapesTuile(cle, this.carte.origine, this.lues, this.mouille, this.greffe && ((d) => this.greffe!.retoucher(d))); habillerGarages(donnees.garages, this.bac);
+    const decor = new DecorProcedural(donnees, carte as Carte, this.decor), sol = new SolTuile(donnees, this.greffe?.terrain(carte) ?? carte, this.decor.matiereSol, decor.groupe); let livre = false;
     try {
       yield* decor.etapesExplo(); for (let k = 0; k < 16; k++) yield* sol.carre(k, false);
       // Mise en scène progressive : quelques maillages par image, sinon la carte graphique reçoit tout d'un coup.
@@ -137,18 +144,23 @@ export class ZoneGlissante {
   /** Avance le travail en attente, au plus `budget` ms. À appeler une fois par image. */
   travailler(budget: number) {
     const t0 = performance.now(); let change = false; this.parImage = Math.max(3, Math.round(budget / 2));
-    for (const k of this.decor.liste.keys()) if (this.distance(k) > LOIN && !this.voulues.includes(k)) { if (this.finesse?.cle === k) this.finesse = null; this.decor.oter(k); this.carte.retirer(k); change = true; break; }
+    for (const k of this.decor.liste.keys()) if (this.distance(k) > LOIN && !this.voulues.includes(k)) { if (this.finesse?.cle === k) this.finesse = null; if (this.ornement?.cle === k) this.ornement = null; this.decor.oter(k); this.carte.retirer(k); change = true; break; }
     if (change) { this.decor.poserHorizon(null); this.surGlissement(); }
     this.carte.centrer(this.x, this.z);
     let proche: [string, DecorTuile, number] | null = null, dm = Infinity;
     for (const [k, d] of this.decor.liste) { d.decor.cadrer(this.x, this.z); const c = d.sol.regler(this.x, this.z), e = this.distance(k); if (c >= 0 && e < dm) { dm = e; proche = [k, d, c]; } }
     if (!this.finesse && proche) this.finesse = { cle: proche[0], g: proche[1].sol.carre(proche[2], true) };
     if (!this.tache) { const k = this.voulues.find((q) => !this.decor.liste.has(q) && !this.perdues.has(q) && voisinesDe(q).every((v) => this.lues.has(v))); if (k) this.tache = { cle: k, g: this.construire(k), ms: 0 }; }
+    // Les façades proches passent avant les tuiles lointaines, jamais avant celles que le joueur attend.
+    const libre = !this.tache || this.distance(this.tache.cle) > 180;
+    if (!this.ornement && libre && !this.finesse) {
+      let n = Infinity; for (const [k, d] of this.decor.liste) { const o = d.decor.aOrner(this.x, this.z, this.vx, this.vz); if (o && o.note < n) { n = o.note; this.ornement = { cle: k, g: o.etapes() }; } }
+    }
     while (performance.now() - t0 < budget) {
-      const t = this.finesse ?? this.tache; if (!t) break; const t1 = performance.now(); let r: IteratorResult<unknown>;
-      try { r = t.g.next(); } catch (e) { console.warn(`Tuile ${t.cle} :`, e); if (t === this.finesse) this.finesse = null; else { this.tache = null; this.secourir(t.cle); } break; }
+      const t = this.finesse ?? (libre ? (this.ornement ?? this.tache) : this.tache); if (!t) break; const t1 = performance.now(); let r: IteratorResult<unknown>;
+      try { r = t.g.next(); } catch (e) { console.warn(`Tuile ${t.cle} :`, e); if (t === this.finesse) this.finesse = null; else if (t === this.ornement) this.ornement = null; else { this.tache = null; this.secourir(t.cle); } break; }
       const dt = performance.now() - t1; if (dt > this.mesures.tranche) this.mesures.tranche = dt; if (t === this.tache) this.tache.ms += dt;
-      if (r.done) { if (t === this.finesse) { this.finesse = null; break; } this.mesures.tuiles.push(this.tache!.ms); this.tache = null; break; } if (r.value === IMAGE) break;
+      if (r.done) { if (t === this.ornement) { this.ornement = null; break; } if (t === this.finesse) { this.finesse = null; break; } this.mesures.tuiles.push(this.tache!.ms); this.tache = null; break; } if (r.value === IMAGE) break;
     }
   }
   /** Assez de carte pour poser le joueur : sa tuile, celles à moins de 300 m, et le sol fin sous ses roues. */
@@ -162,5 +174,5 @@ export class ZoneGlissante {
     const v = Math.hypot(this.vx, this.vz); if (v < 0.5) return "ok"; const vide = (d: number) => this.carte.enAttente(this.x + (this.vx / v) * d, this.z + (this.vz / v) * d);
     return vide(12 + v * 0.35) ? "bord" : vide(120 + v * 3) ? "annonce" : "ok";
   }
-  arreter() { this.service.arreter(); this.tache?.g.return(undefined); this.tache = null; this.finesse = null; }
+  arreter() { this.service.arreter(); this.tache?.g.return(undefined); this.tache = null; this.finesse = null; this.ornement = null; }
 }

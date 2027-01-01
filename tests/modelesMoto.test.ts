@@ -575,7 +575,7 @@ test("modèles moto : la lueur du phare est d'aplomb, posée devant l'optique, j
     const m = new ModeleMoto(f), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let n = 0;
     m.racine.updateMatrixWorld(true);
     m.racine.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !o.userData.halo) return;
+      if (!(o instanceof THREE.Mesh) || !o.userData.halo || o.userData.stop) return;
       const p = o.geometry.getAttribute("position"); n++;
       [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld));
       const pente = Math.abs(b.sub(a).cross(c.sub(a)).normalize().y); assert.ok(pente < 0.09, `${f.id} : lueur inclinée de ${((Math.asin(pente) * 180) / Math.PI).toFixed(0)}°`);

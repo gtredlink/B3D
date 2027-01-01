@@ -376,7 +376,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   const en = (dx: number, dy = 0) => new THREE.Vector3(xC + dx, yCad + dy, zCad);
   const fondCombine = (d: number, haut = 0.125) => so.geo(new THREE.BoxGeometry(d * 2, haut, 0.01), M.PLASTIQUE, 0x050506, place(xC, yCad, zCad - 0.02, -0.12));
   const deuxCadrans = (r: number, e: number, plat = false) => { cadran(en(-e), r, true, plat); cadran(en(e), r, false, plat); };
-  if (isar) auvent(plancheIsar(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, yCad, zCad, nx: o.fin >= 1 ? 12 : 8 }, (dx, r, tours) => cadran(en(dx), r, tours), (dx, dy, r, a) => petit(xC + dx, yCad + dy, zCad - 0.003, r, a)), M.PLASTIQUE, 0x16171a);
+  if (isar) auvent(plancheIsar(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, yCad, zCad, nx: o.fin >= 1 ? 12 : 8 }, (dx, r, tours) => cadran(en(dx), r, tours), (dx, dy, r, a) => petit(xC + dx, yCad + dy, zCad - 0.003, r, a), it.decor === "noir"), M.PLASTIQUE, 0x16171a);
   if (tarn) auvent(plancheTarn(outils, { zAv, zB, yB, yPl, zOeil, demiPlanche, xC, yCad, zCad, nx: o.fin >= 1 ? 12 : 8 }, tarn, (dx, r, tours) => cadran(en(dx), r, tours)), M.PLASTIQUE, 0x15161a);
   if (!dedie) switch (it.combine) {
     case "deux":
@@ -875,7 +875,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
     }
     if (piste) { portePiste(outils, s, xP, yPl, hP, z0, z1, zOeil); continue; }
     if (tarn) { porteTarn(outils, s, xP, yPl, hP, z0, z1, zOeil, tarn, P.PORTE); continue; }
-    if (isar) { porteIsar(outils, s, xP, yPl, hP, z0, z1, zOeil); continue; }
+    if (isar) { porteIsar(outils, s, xP, yPl, hP, z0, z1, zOeil, it.decor === "noir"); continue; }
     if (couture) porteCouture(outils, s, xP, yPl, hP, z0, z1, zOeil, GARNI);
     so.geo(couture ? new THREE.BoxGeometry(0.076, 0.04, (z1 - z0) * 0.52) : galet(0.08, 0.045, (z1 - z0) * 0.52, 0.02, 1), M.TISSU, CUIR, place(s * (xP - 0.035), yPl + hP * 0.56, Math.min(z1 - 0.2, zOeil + 0.05)));
     if (!couture) so.geo(new THREE.BoxGeometry(0.012, 0.02, 0.085), M.ALU, ALU, place(s * (xP - 0.028), yPl + hP * 0.72, Math.max(z0 + 0.15, zOeil - 0.18)));
@@ -987,7 +987,7 @@ export function habitacle(ca: Caisse, o: OptionsHabitacle): Habitacle {
   // Volant : jante, moyeu, branches, dans le style du modèle. Aligné sur la visée œil → cadrans.
   const vo = new Soupe(), voDedie = dedie || it.dessinVolant !== undefined, R = it.rayonVolant, inclVolant = 0.36, bois = it.volant === "bois", TEINTE = 0x1b1c20;
   if (piste) volantPiste(outils, vo, R);
-  else if (isar) volantIsar(outils, vo, R);
+  else if (isar) volantIsar(outils, vo, R, it.decor === "noir");
   else if (tarn) volantTarn(outils, vo, R, tarn);
   else if (it.dessinVolant === "ecusson") volantEcusson(outils, vo, R, it.piqure);
   else if (it.volant === "demi") {

@@ -7,6 +7,7 @@
  * de droite, et obéit aux mêmes règles que la circulation (`TraficReseau` : tracés des carrefours, feux, priorités, giratoires, insertions).
  * Elle ne fait que tenir les commandes (volant, accélérateur, frein) : la physique reste la même que pour le joueur, qui doit la surveiller.
  */
+import { ALLURE_BARRIERE } from "../carte/explo/peages.ts";
 import { limiteEn } from "../carte/limites.ts";
 import { Guide, type Etape } from "../itineraire.ts";
 import type { Invite, Passage, TraficReseau, Usager } from "../trafic.ts";
@@ -261,7 +262,7 @@ export class ConduiteAuto {
   private limiteDe(route: number, sens: 1 | -1, s: number, pluie: boolean): number {
     const r = this.trafic!.troncon(route), P = r.points, L = P[P.length - 1].s - P[0].s;
     const l = limiteEn(r, P[0].s + (sens > 0 ? s : L - s), pluie, sens) ?? r.vitesseMax;
-    return (l + Math.min(this.mode.ecart, l * (this.mode.part ?? 0.1))) / 3.6;
+    const v = (l + Math.min(this.mode.ecart, l * (this.mode.part ?? 0.1))) / 3.6, q = r.peage; return q && Math.abs(P[0].s + (sens > 0 ? s : L - s) - q.s) < 10 ? Math.min(v, ALLURE_BARRIERE) : v;
   }
 
   /** La route en cours, de `de` jusqu'à la ligne d'arrêt, ou jusqu'à la destination si elle y est. */
@@ -277,7 +278,7 @@ export class ConduiteAuto {
     }
     const fin = arrivee ? Math.min(L, jusque + 40) : jusque, base = this.points.length ? this.points[this.points.length - 1].s : 0;
     for (let s = de; ; s = Math.min(fin, s + PAS_TRACE)) {
-      const p = t.placeEn(this.route, this.sens, s, d);
+      const p = t.placeEn(this.route, this.sens, s, t.placeVoulue(this.route, this.sens, s));
       this.ajouter(p.x, p.z, this.limiteDe(this.route, this.sens, s, ctx.pluie), false);
       if (arrivee && !this.fin && s >= jusque - 0.01) this.fin = { s: this.points[this.points.length - 1].s, texte: "Destination atteinte : reprenez la main" };
       if (s >= fin) break;

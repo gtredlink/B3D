@@ -70,7 +70,7 @@ export function lieuReseau(t: TraficReseau, bases: readonly { x: number; z: numb
       const suite = { route: b.route, sens: b.sens }, passage = t.trajet(a.route, a.sens, suite);
       const ok = attente > 25 || t.accorder({ route: a.route, sens: a.sens, attente, suite, passage, x: k.x, z: k.z, y: k.y, cap: k.cap, vit: k.vit, dl: k.dl, dL: k.dL }, noeud, true, true); if (ok) t.passagesSecours.push({ noeud, passage, corps: k, s: n.s }); return ok;
     },
-    reprendre(o, c, s, e) { const p = c.pts.reduce((m, q) => (Math.abs(q.s - s) < Math.abs(m.s - s) ? q : m)), ou = p.ou; if (!ou || ou.fin < 22 || ou.s < 8) return false; t.reprendre(o, ou.route, ou.sens, ou.s + (s - p.s), t.voieDroite(ou.route) + e); return true; },
+    reprendre(o, c, s, e) { const p = c.pts.reduce((m, q) => (Math.abs(q.s - s) < Math.abs(m.s - s) ? q : m)), ou = p.ou; if (!ou || ou.fin < 22 || ou.s < 8) return false; t.relancer(o, ou.route, ou.sens, ou.s + (s - p.s), t.voieDroite(ou.route) + e); return true; },
   };
 }
 
@@ -78,15 +78,18 @@ export function lieuReseau(t: TraficReseau, bases: readonly { x: number; z: numb
 
 /** Au-delà de cette distance entre deux bases, on ajoute des postes de secours le long de la boucle, m. */
 export const ECART_POSTES = 2700;
-/** Abscisses d'où partent les dépanneuses : les stands, et sur une longue boucle des postes régulièrement espacés, ramenés aux voies d'accès quand la carte en a. */
+/** Une dépanneuse entre en piste hors de la vue de tous, au plus à cette distance en amont de l'accident, m. */
+export const ENTREE = 1000;
+/** Par où les dépanneuses quittent la piste : les stands et toutes les voies d'accès ; sans voie d'accès, une longue boucle a des postes régulièrement espacés. */
 export function postes(longueur: number, stands: number, acces: readonly number[] = []): number[] {
-  const n = longueur <= ECART_POSTES * 1.3 ? 1 : Math.ceil(longueur / ECART_POSTES), ec = (a: number, b: number) => { const d = (((b - a) % longueur) + longueur) % longueur; return Math.min(d, longueur - d); };
-  return Array.from({ length: n }, (_, k) => { const s = (stands + (k * longueur) / n) % longueur; return k && acces.length ? acces.reduce((m, q) => (ec(q, s) < ec(m, s) ? q : m)) : s; });
+  if (acces.length && longueur > ECART_POSTES * 1.3) return [stands, ...acces];
+  const n = longueur <= ECART_POSTES * 1.3 ? 1 : Math.ceil(longueur / ECART_POSTES);
+  return Array.from({ length: n }, (_, k) => (stands + (k * longueur) / n) % longueur);
 }
 export function cheminCircuit(c: PointsCircuit, x: number, z: number, stands: number, acces: readonly number[] = []): Chemin {
   const n = c.points.length, L = n * c.pas, s = projeterCircuit(c, x, z).s, l = postes(L, stands, acces), ec = (a: number, b: number) => (((b - a) % L) + L) % L;
-  // Départ : la base la plus proche en amont, avec de quoi être lancée ; sortie : la suivante.
-  const amont = Math.min(...l.map((p) => { const d = ec(p, s); return d < 90 ? d + L : d; })), aval = Math.min(...l.map((p) => { const d = ec(s, p); return d < 90 ? d + L : d; })), total = Math.min(amont, L) + Math.min(aval, L), s0 = s - Math.min(amont, L), pts: PointChemin[] = [];
+  // Départ : un kilomètre en amont, hors de vue ; sortie : la voie d'accès suivante.
+  const amont = Math.min(L * 0.6, ENTREE), aval = Math.min(...l.map((p) => { const d = ec(s, p); return d < 90 ? d + L : d; })), total = amont + Math.min(aval, L), s0 = s - amont, pts: PointChemin[] = [];
   const k0 = Math.round(s0 / c.pas), saut = Math.max(1, Math.round(PAS / c.pas)); let ici = 0, sA = 0;
   for (let k = 0; k * c.pas <= total; k += saut) {
     const i = (((k0 + k) % n) + n) % n, p = c.points[i], d = c.demi[i] - CAMION.l / 2 - 0.25, a = { x: p.x - p.tz * d, z: p.z + p.tx * d }, q = pts.at(-1); if (q) ici += Math.hypot(a.x - q.x, a.z - q.z); if (k * c.pas <= s - s0) sA = ici;

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
+import { geoStop, troisiemeFeu } from "./feuxStop.ts";
 import { fichePolice } from "./voituresPolice.ts";
 import * as THREE from "three";
 import { geometrieVolume, OmbrePleine, relever, type RoueOmbre, tracerVolume } from "./volumeOmbre.ts";
@@ -12,7 +13,7 @@ import { conducteurTrafic } from "./autoConducteur.ts";
 import { geoEscamotables } from "./autoDetails.ts";
 import { M, Soupe } from "./autoCoque.ts";
 import { Froisseur, profondeurChoc, profondeurExtreme, type Genre } from "./autoFroissage.ts";
-import { centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, VERRE, vestirFeux } from "./autoMatieres.ts";
+import { APPEL_HALO, centres, CircuitFeux, CLIGNO_ALLUME, CLIGNO_ETEINT, eclairerTout, nuitActuelle, ENVERS, FEU, FEU_MORT, geoHalos, HALO, OPAQUE, PHARE, PHARE_MORT, STOP, STOP_HALO, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoRoue, rangerRoue } from "./autoRoues.ts";
 import { construireBus } from "./modeleBus.ts";
 import { construireUtilitaire } from "./modeleUtilitaire.ts";
@@ -56,7 +57,7 @@ interface ModeleBase {
   geo: Geometries;
   /** Triangles du conducteur dans la caisse : premier, nombre. */
   occupant?: readonly [number, number];
-  halo: THREE.BufferGeometry;
+  halo: THREE.BufferGeometry; /** Éclat du freinage. */ stop: THREE.BufferGeometry;
   /** Volume d'ombre, roues comprises ; `ombreVide` : sans le conducteur. */
   ombre: THREE.BufferGeometry; ombreVide: THREE.BufferGeometry;
   escamotables?: { opaque: THREE.BufferGeometry; phare: THREE.BufferGeometry | null; halo: THREE.BufferGeometry };
@@ -90,9 +91,9 @@ function construireLourd(modele: string, L: number, l: number, h: number, coul: 
     if (g) g.userData.partage = true;
   }
   const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), -D);
-  halo.userData.partage = true;
+  const stop = geoStop(centres(geo.feu, 0.04)); halo.userData.partage = stop.userData.partage = true;
   return {
-    geo, halo, av, ar, rayon: r, voie: (modele === "campingcar" ? l - 0.2 : l) - pneu * 1.2, pneu,
+    geo, halo, stop, av, ar, rayon: r, voie: (modele === "campingcar" ? l - 0.2 : l) - pneu * 1.2, pneu,
     jante: "tole",
     couleurJante: petit ? 0xb4bac2 : 0x7b828e,
   };
@@ -126,7 +127,8 @@ export function creerUsager(type: number, teinte: number): UsagerVisible {
 }
 
 /** Construit (et met en cache) une voiture ou un utilitaire du trafic avec la vraie architecture auto*. */
-function baseUsager(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
+function baseUsager(type: number, teinte: number, expo?: FicheVoiture, pilote = false): ModeleBase {
+  if (pilote) return batirBase(type, teinte, expo, true);
   if (expo) { const b = expos.get(expo.id); if (b) { expos.delete(expo.id); return b; } return batirBase(type, teinte, expo); }
   const cle = cleBase(type, teinte), deja = bases.get(cle); if (deja) return deja;
   const b = batirBase(type, teinte); bases.set(cle, b); return b;
@@ -145,7 +147,7 @@ function quatreRoues(b: ModeleBase, roue: THREE.BufferGeometry) {
 }
 export const autoPrete = (type: number, teinte: number, expo?: string) => (expo ? expos.has(expo) : bases.has(cleBase(type, teinte)));
 export function deposerAuto(o: unknown, type: number, teinte: number, expo?: string) { const b = o as ModeleBase; if (b.roue) rangerRoue(b.roue, b.rayon, b.pneu, b.jante, b.couleurJante, 0.5); if (expo) expos.set(expo, b); else bases.set(cleBase(type, teinte), b); }
-function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBase {
+function batirBase(type: number, teinte: number, expo?: FicheVoiture, pilote = false): ModeleBase {
   const g = expo ? gabaritExpo(expo) : TYPES[type], m = g.modele, taxi = expo ? estTaxi(expo.id) : Boolean(TYPES[type].taxi);
   const coul = expo ? expo.visuel.couleur : teinteDe(type, teinte);
   let b: SansOmbre;
@@ -161,13 +163,13 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
       coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi } : { taxi },
     );
     if (!expo && TYPES[type].radar) boitiersRadar(ca);
-    const vides = ca.so.nt; if (!expo) conducteurTrafic(ca.so, ca, teinte + type, !taxi && !ca.secours && !TYPES[type].radar && (teinte * 7 + type * 3) % 5 < 2); // deux voitures sur cinq roulent à deux
-    const geo = geometries(ca.so), occupant = expo ? undefined : placeOccupant(ca.so, vides, geo);
+    const vides = ca.so.nt; if (pilote) conducteurTrafic(ca.so, ca, 4, false, true); else if (!expo) conducteurTrafic(ca.so, ca, teinte + type, !taxi && !ca.secours && !TYPES[type].radar && (teinte * 7 + type * 3) % 5 < 2); // deux voitures sur cinq roulent à deux
+    const geo = geometries(ca.so), occupant = expo && !pilote ? undefined : placeOccupant(ca.so, vides, geo);
     for (const gg of [geo.opaque, geo.verre, geo.feu, geo.phare, geo.clignos[0], geo.clignos[1]]) {
       if (gg) gg.userData.partage = true;
     }
     const halo = geoHalos(centres(geo.phare, -0.04), centres(geo.feu, 0.04), ca.c.zAv);
-    halo.userData.partage = true;
+    const stop = geoStop(centres(geo.feu, 0.04), troisiemeFeu(ca)); halo.userData.partage = stop.userData.partage = true;
     const yTaxi = taxi ? ca.carene.surDessus(ca.c.zSommet, 0, new THREE.Vector3()).y + 0.055 : undefined;
     // Phares escamotables : une pièce à part, sortie la nuit seulement.
     const esc = geoEscamotables(ca);
@@ -178,7 +180,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture): ModeleBas
       escamotables = { opaque: ge.opaque, phare: ge.phare, halo: h };
     }
     b = {
-      escamotables, geo, occupant, halo, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
+      escamotables, geo, occupant, halo, stop, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "galbee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" || ca.t.jante === "helice" || ca.t.jante === "lucarnes" ? "cinq" : ca.t.jante === "crampons" ? "six" : ca.t.jante === "sept" || ca.t.jante === "ramure" || ca.t.jante === "octave" || ca.t.jante === "rayons" ? "multi" : ca.t.jante === "eclats" || ca.t.jante === "bicolore" || ca.t.jante === "vrille" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : ca.t.jante === "eclats" ? 0x6d737b : 0xbcc2cc,
@@ -245,6 +247,8 @@ export class ModeleUsager {
   private largeur: number; private longueur: number;
   private geo: Geometries; private retirees = new Set<string>();
   private corpsMesh: THREE.Mesh;
+  /** Triangles du conducteur et de son passager dans la caisse : premier, nombre. */
+  readonly occupant: readonly [number, number] | undefined;
   private enversMesh: THREE.Mesh;
   /** De loin, l'intérieur de la caisse derrière les vitres ne se voit pas : la moitié des triangles en moins. */
   approcher(d: number) { this.enversMesh.visible = d < 45; }
@@ -253,7 +257,7 @@ export class ModeleUsager {
   private optiques: THREE.Mesh | null = null;
   private clignos: (THREE.Mesh | null)[] = [null, null];
   private essieux: THREE.Group[] = []; private rayon: number;
-  private halo: THREE.Mesh; private circuit = new CircuitFeux();
+  private halo: THREE.Mesh; private stop: THREE.Mesh; private circuit = new CircuitFeux();
   private sortis: THREE.Group | null = null; private phareSorti: THREE.Mesh | null = null; private haloSorti: THREE.Mesh | null = null;
   private tole: Froisseur | null = null; private ombre: OmbrePleine;
   private demi: number;
@@ -261,10 +265,11 @@ export class ModeleUsager {
   private donneesVitres: DonneesVitresGeo | null = null;
   private masqueVitres: Uint8Array | null = null;
 
-  constructor(type: number, teinte: number, expo?: FicheVoiture) {
+  /** `pilote` : un autre joueur au volant, casque et combinaison blancs. */
+  constructor(type: number, teinte: number, expo?: FicheVoiture, pilote = false) {
     const g = expo ? gabaritExpo(expo) : TYPES[type];
     this.couleur = expo ? expo.visuel.couleur : teinteDe(type, teinte); this.largeur = g.l; this.longueur = g.L;
-    const b = baseUsager(type, teinte, expo);
+    const b = baseUsager(type, teinte, expo, pilote);
     this.geo = b.geo; this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
 
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true) => {
@@ -273,14 +278,14 @@ export class ModeleUsager {
       this.racine.add(o);
       return o;
     };
-    this.corpsMesh = maille(b.geo.opaque, OPAQUE); this.corpsMesh.castShadow = false;
+    this.occupant = b.occupant; this.corpsMesh = maille(b.geo.opaque, OPAQUE); this.corpsMesh.castShadow = false;
     this.ombre = new OmbrePleine(b.ombre, () => [this.corpsMesh, this.verreMesh].filter((m) => m !== null), () => this.essieux.filter((e) => e.visible).flatMap((e) => [-1, 1].map((s) => ({ x: e.position.x + s * this.demi, y: e.position.y, z: e.position.z, r: b.rayon, l: b.pneu })))); this.racine.add(this.ombre.maille);
     this.enversMesh = maille(b.geo.opaque, ENVERS, false);
     if (b.geo.verre) { this.verreMesh = maille(b.geo.verre, VERRE, false); this.verreMesh.renderOrder = 2; }
     if (b.geo.feu) this.feux = maille(b.geo.feu, FEU, false);
     if (b.geo.phare) this.optiques = maille(b.geo.phare, PHARE, false);
     this.clignos = b.geo.clignos.map((cg) => (cg ? maille(cg, CLIGNO_ETEINT, false) : null));
-    this.halo = new THREE.Mesh(b.halo, HALO); this.racine.add(this.halo);
+    this.halo = new THREE.Mesh(b.halo, HALO); this.stop = new THREE.Mesh(b.stop, STOP_HALO); this.stop.visible = false; this.racine.add(this.halo, this.stop);
     if (b.escamotables) {
       const e = b.escamotables, gr = new THREE.Group(), avant = this.racine; this.sortis = gr;
       gr.add(new THREE.Mesh(e.opaque, OPAQUE)); if (e.phare) gr.add(this.phareSorti = new THREE.Mesh(e.phare, PHARE));
@@ -448,8 +453,15 @@ export class ModeleUsager {
     const a = this.circuit.vivants();
     if (this.feux) vestirFeux(this.feux, a, v ? STOP : FEU, FEU_MORT);
     if (this.optiques) vestirFeux(this.optiques, a, PHARE, PHARE_MORT);
-    vestirFeux(this.halo, a, HALO);
+    vestirFeux(this.halo, a, HALO); this.stop.visible = v; if (v) vestirFeux(this.stop, a, STOP_HALO);
     if (this.sortis) { this.sortis.visible = nuitActuelle() > 0.15; if (this.phareSorti) vestirFeux(this.phareSorti, a, PHARE, PHARE_MORT, 0); if (this.haloSorti) vestirFeux(this.haloSorti, a, HALO, undefined, 0); }
+  }
+  private appel: THREE.Mesh | null = null;
+  /** Appel de phares ou pleins phares d'un autre joueur ; les phares escamotables sortent. À dire après `freiner`. */
+  appeler(v: boolean) {
+    if (v && this.sortis) this.sortis.visible = true;
+    if (v && !this.appel) { const g = this.haloSorti ? null : centres(this.geo.phare, -0.06); this.appel = new THREE.Mesh(g?.length ? geoHalos(g, [], null, 0.34) : this.haloSorti?.geometry ?? geoHalos([], [], null), APPEL_HALO); this.appel.castShadow = false; (this.haloSorti?.parent ?? this.racine).add(this.appel); }
+    if (this.appel) this.appel.visible = v && (this.circuit.vivants() & 3) !== 0;
   }
   /** Roulement sans glisser (`t` compté pour RAYON_ROUE) et roues avant braquées de `braq`, positif à droite. */
   tourner(t: number, braq = 0) {

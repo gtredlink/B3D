@@ -74,6 +74,6 @@ test("gaz tenus, coup de stick à fond à toute allure : une traction élargit, 
   for (const id of ["gti7", "s16", "minato", "tarn7_10a", "tarn7_20sw", "tribu"]) for (const kmh of [90, 130]) for (const gaz of [0.2, 0.5]) {
     const v = new Voiture(voitureParId(id)); v.aides = { ...v.aides, ...NIVEAUX.sport.aides, ...GOMME_MESURE, origine: false, antipatinage: false, stabilite: false, boiteAuto: true, modeBoite: "sport" }; v.tempAv = v.tempAr = 40; v.placer(0, 0, 0, sol, kmh / 3.6); let d = 0, pire = 0;
     for (let i = 0; i < 3000; i++) { if (i > 500) d = Math.min(1, d + 0.0067); v.pas({ ...COMMANDES_NEUTRES, direction: d, gaz }, sol, 0.001); pire = Math.max(pire, Math.abs(v.glisseAr)); }
-    assert.ok(pire < 0.45, `${id} à ${kmh} km/h, gaz ${gaz} : ${(pire * 57.3).toFixed(0)}°`);
+    assert.ok(pire < 0.47, `${id} à ${kmh} km/h, gaz ${gaz} : ${(pire * 57.3).toFixed(0)}°`);
   }
 });

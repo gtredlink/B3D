@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { Bouche } from "./flammes.ts";
 import { ACIER, Forge, NOIRMAT, ORANGE, PLASTIQUE, MIROIR, REFLECTEUR, matiere, type Matiere, type P3, type Section } from "./motoFormes.ts";
 import type { OptionsPeau, OutilsMoto, P2, Surface, Volume } from "./motoPortraits.ts";
+import { silencieuxLigne } from "./motoSilencieux.ts";
 import { glace } from "./motoPieces.ts";
 
 const E = 0.25; // échelle de la plaque mince : évite les écarts de grandeur dans le système
@@ -144,6 +145,7 @@ export function outils(F: Forge, V: Forge, G: OutilsMoto["G"], prets: Prets): Ou
     corps: (m, v) => corps(F, m, v),
     sym: (f) => { V.sym(() => F.sym(f)); },
     silencieux: (a, b, r0, r1, coul, o = {}) => {
+      if (G.f.echappement) return silencieuxLigne(F, G.f.echappement, a, b, r0, r1);
       const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), l = D.length(), pt = (t: number): P3 => [a[0] + D.x * t, a[1] + D.y * t, a[2] + D.z * t], ex = o.ex;
       F.bouches.push(new Bouche(...b, r1 * 0.6, D));
       F.de(coul).tube([pt(0), pt(0.12), pt(0.5), pt(0.95)], [r0, r1 * 0.94, r1, r1], { n: 18, sub: 3, ex });

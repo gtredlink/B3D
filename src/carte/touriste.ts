@@ -82,11 +82,15 @@ export class AireTouriste {
   readonly voies: readonly (readonly { x: number; z: number }[])[];
   private centre: { x: number; z: number }; private fermetures: Obstacle[];
 
-  constructor(c: PointsCircuit) {
+  /** Portail sur la route ouvert (la région est là) : ni barrière ni clôture en travers. */
+  readonly ouvert: boolean; readonly clotures: readonly (readonly SD[])[];
+
+  constructor(c: PointsCircuit, ouvert = false) {
+    this.ouvert = ouvert; const k0 = CLOTURES[0].findIndex(([s, d]) => s < PORTAIL.s0 && d === PORTAIL.d); this.clotures = ouvert ? [CLOTURES[0].slice(0, k0 + 1), CLOTURES[0].slice(k0 + 1), ...CLOTURES.slice(1)] : CLOTURES;
     this.c = c; const m = this.en(19310, 40); this.centre = { x: m[0], z: m[1] }; this.voies = VOIES.map((l) => l.map(([s, d]) => { const [x, z] = this.en(s, d); return { x, z }; }));
     const seg = (l: readonly SD[], r: number, nom: string) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20)); for (let k = 0; k < n; k++) { const p = (t: number) => this.en(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), [x1, z1] = p(k / n), [x2, z2] = p((k + 1) / n); this.obstacles.push({ forme: "segment", x1, z1, x2, z2, r, nom }); } } };
     const boite = (s: number, d: number, long: number, larg: number, nom: string) => { const [x, z] = this.en(s, d); this.obstacles.push({ forme: "boite", x, z, cap: this.cap(s), dl: larg / 2, dL: long / 2, nom }); }, mat = ([s, d]: SD, r: number, nom: string) => { const [x, z] = this.en(s, d); this.obstacles.push({ x, z, r, nom }); };
-    for (const l of GLISSIERES) seg(l, 0.22, "le rail de sécurité"); for (const l of CLOTURES) seg(l, 0.12, "la clôture"); seg(MURET, 0.22, "le muret");
+    for (const l of GLISSIERES) seg(l, 0.22, "le rail de sécurité"); for (const l of this.clotures) seg(l, 0.12, "la clôture"); seg(MURET, 0.22, "le muret");
     boite(RESTAURANT.s, RESTAURANT.d, RESTAURANT.long, RESTAURANT.larg, "le restaurant"); boite(GUICHET.s, GUICHET.d, GUICHET.long, GUICHET.larg, "le guichet"); boite(KIOSQUE.s, KIOSQUE.d, KIOSQUE.long, KIOSQUE.larg, "le kiosque"); mat([PAVILLON.s, PAVILLON.d], PAVILLON.r, "le pavillon");
     { const t = TERRASSE; seg([[t.s1, t.d0], [t.s0, t.d0], [t.s0, t.d1]], 0.3, "une jardinière"); }
     for (const q of DRAPEAUX) mat(q, 0.09, "un mât"); mat(TOTEM, 0.4, "le totem"); mat([MURET[0][0] - 0.5, MURET[0][1]], 0.35, "l'amortisseur");

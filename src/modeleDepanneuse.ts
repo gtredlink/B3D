@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Dépanneuse à plateau et triangle de signalisation des secours réels : livrée générique, plateau qui glisse et s'incline. */
+import { geoStop } from "./feuxStop.ts";
 import * as THREE from "three";
 import { geometries } from "./autoCaisse.ts";
 import { M, Soupe } from "./autoCoque.ts";
-import { CLIGNO_ALLUME, CLIGNO_ETEINT, FEU, OPAQUE, PHARE, STOP, VERRE } from "./autoMatieres.ts";
+import { CLIGNO_ALLUME, CLIGNO_ETEINT, FEU, OPAQUE, centres, PHARE, STOP, STOP_HALO, VERRE } from "./autoMatieres.ts";
 import { geoRoue } from "./autoRoues.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { cabinePorteur, outils } from "./modeleUtilitaire.ts";
@@ -56,12 +57,12 @@ let fait: ReturnType<typeof chassis> | null = null, pont: THREE.BufferGeometry |
 export class ModeleDepanneuse {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group(); readonly av: number; readonly ar: number;
-  private plateau = new THREE.Group(); private gyros: Gyrophares; private essieux: THREE.Group[]; private feux: THREE.Mesh[] = []; private clignos: (THREE.Mesh | null)[][] = []; private arriere = new THREE.Group();
+  private plateau = new THREE.Group(); private gyros: Gyrophares; private essieux: THREE.Group[]; private feux: THREE.Mesh[] = []; private eclats: THREE.Mesh[] = []; private clignos: (THREE.Mesh | null)[][] = []; private arriere = new THREE.Group();
   private cable: THREE.Mesh;
   constructor() {
     const b = (fait ??= chassis()), g = b.geo, mettre = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true, sur: THREE.Group = this.racine) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = ombre; sur.add(o); return o; };
     this.av = b.av; this.ar = b.ar; this.racine.add(this.arriere); if (g.verre) mettre(g.verre, VERRE, false).renderOrder = 2; if (g.phare) mettre(g.phare, PHARE, false);
-    for (const [q, sur] of [[g, this.racine], [b.arriere, this.arriere]] as const) { mettre(q.opaque, OPAQUE, true, sur); if (q.feu) this.feux.push(mettre(q.feu, FEU, false, sur)); this.clignos.push(q.clignos.map((c) => (c ? mettre(c, CLIGNO_ETEINT, false, sur) : null))); }
+    for (const [q, sur] of [[g, this.racine], [b.arriere, this.arriere]] as const) { mettre(q.opaque, OPAQUE, true, sur); if (q.feu) { this.feux.push(mettre(q.feu, FEU, false, sur)); const e = mettre(geoStop(centres(q.feu, 0.04)), STOP_HALO, false, sur); e.visible = false; this.eclats.push(e); } this.clignos.push(q.clignos.map((c) => (c ? mettre(c, CLIGNO_ETEINT, false, sur) : null))); }
     mettre((pont ??= plateau()), OPAQUE, true, this.plateau); this.racine.add(this.plateau);
     this.cable = mettre(new THREE.CylinderGeometry(0.012, 0.012, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.5, metalness: 0.6 }), false, this.plateau); this.cable.position.set(0, 0.16, -LONG + 0.3); this.cable.visible = false;
     const roue = geoRoue(b.r, 0.26, "tole", 0xc9ced3, 0.5);
@@ -74,7 +75,7 @@ export class ModeleDepanneuse {
   poserPlateau(p: number, cable = 0) { const b = berceau(p); this.plateau.position.set(0, b.y, b.z); this.plateau.rotation.x = b.pente; this.arriere.position.set(0, -0.22 * p, -0.35 * p); this.cable.visible = cable > 0.2; this.cable.scale.z = Math.max(0.01, cable); }
   rouler(tour: number, braquage: number) { this.essieux.forEach((e, i) => { e.rotation.y = i ? 0 : -braquage; for (const r of e.children) r.rotation.x = -tour; }); }
   image(t: number, nuit: number, freine: boolean, cligno: number) {
-    this.gyros.suivre(true, t, nuit); for (const f of this.feux) f.material = freine ? STOP : FEU;
+    this.gyros.suivre(true, t, nuit); for (const f of this.feux) f.material = freine ? STOP : FEU; for (const e of this.eclats) e.visible = freine;
     const on = t % 0.7 < 0.38; for (const q of this.clignos) q.forEach((c, i) => { if (c) c.material = on && (cligno === 2 || cligno === (i ? 1 : -1)) ? CLIGNO_ALLUME : CLIGNO_ETEINT; });
   }
 }

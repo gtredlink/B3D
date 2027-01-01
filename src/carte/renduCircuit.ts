@@ -50,7 +50,7 @@ export class DecorCircuit {
 
   constructor(donnees: DonneesMonde, carte: Carte) {
     const aire = donnees.reel!.touriste; if (aire) { this.touriste = new DecorTouriste(aire, carte); this.groupe.add(this.touriste.groupe); }
-    const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : trace.abords ? VIBREURS_PETIT_CIRCUIT : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
+    const coupe = donnees.reel!.greffe?.coupe; const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : trace.abords ? VIBREURS_PETIT_CIRCUIT : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
     const enrobe = this.matiere({ map: textureEnrobe(false), roughness: 0.8 }, -1), beton = this.matiere({ map: textureEnrobe(true), roughness: 0.85 }, -2), bords = this.matiere({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), surface = this.matiere({ vertexColors: true, roughness: 0.8 }, -1), feuillage = this.matiere({ vertexColors: true, roughness: 0.95, flatShading: true });
     // Ce que chaque tronçon sait de lui-même, ramené au tour complet
     const route = new Array<number>(n); donnees.routes.forEach((r, k) => { for (let i = 0; i < r.points.length - 1; i++) route[r.piste!.i0 + i] = k; });
@@ -83,6 +83,7 @@ export class DecorCircuit {
           for (let q = 1; q < ps.length; q++) {
             const dA = wA + ps[q] * cote, dB = wC + ps[q] * cote, bas = q === ps.length - 1 ? -0.7 : 0.005, a2 = auSol(i, dA, bas), e2 = auSol(j2, dB, bas);
             // Coupé seulement devant une autre chaussée : à l'intérieur d'une épingle, l'herbe va jusqu'au bout, sinon le terrain abaissé se voit.
+            if (coupe && (coupe(a2[0], a2[2]) || coupe(e2[0], e2[2]) || coupe((a2[0] + e2[0]) / 2, (a2[2] + e2[2]) / 2))) break;
             if (carte.bordRoute!(a2[0], a2[2]) < 0.3 || carte.bordRoute!(e2[0], e2[2]) < 0.3) break;
             // Sous un bac à gravier ou un enrobé annexe, l'herbe passe dessous.
             if (annexes) for (const s of [a, e, a2, e2]) if (!sousAnnexe.has(s) && annexes.annexeEn(s[0], s[2])) { sousAnnexe.add(s); (s as unknown as number[])[1] -= 0.07; }
@@ -91,6 +92,7 @@ export class DecorCircuit {
         }
       }
       for (const s of rails.get(b) ?? []) {
+        if (coupe && (coupe(s.x1, s.z1) || coupe(s.x2, s.z2))) continue; // le garde-corps du pont prend le relais
         const h0 = s.deb ? 0.05 : 1, h1 = s.fin ? 0.05 : 1, p = (q: 1 | 2, y: number, d: number): P => (q === 1 ? [s.x1 + s.n1[0] * d, s.y1 + y * h0, s.z1 + s.n1[1] * d] : [s.x2 + s.n2[0] * d, s.y2 + y * h1, s.z2 + s.n2[1] * d]);
         for (const [y0, y1, d0, d1, k] of [[0.28, 0.42, 0, 0.06, 0x9ba2a9], [0.42, 0.56, 0.06, 0, 0xc4cad0], [0.62, 0.76, 0, 0.06, 0x9ba2a9], [0.76, 0.90, 0.06, 0, 0xc4cad0]]) f.quad(p(1, y0, d0), p(1, y1, d1), p(2, y0, d0), p(2, y1, d1), k);
         if (!s.deb) f.boite(s.x1 - s.n1[0] * 0.1, s.y1 - 0.5, s.z1 - s.n1[1] * 0.1, s.tx, s.tz, 0.09, 0.09, 1.36, 0x7b838d);
@@ -170,13 +172,13 @@ export class DecorCircuit {
 
   /** Le cœur des bois : une voûte continue à mailles de 20 m, bordée d'un mur de feuillage. Des milliers d'arbres pour quelques faces. */
   private massifs(donnees: DonneesMonde, c: PointsCircuit, m: THREE.Material) {
-    const reel = donnees.reel!, P = 20, D = donnees.rayon, N = (D * 2) / P, pris = new Uint8Array(N * N), pres = new Uint8Array(N * N);
-    const marquer = (t: Uint8Array, R: number, pas: number) => { const k = Math.ceil(R / P); for (let i = 0; i < c.points.length; i += pas) { const p = c.points[i], a = Math.floor((p.x + D) / P), b = Math.floor((p.z + D) / P); for (let u = -k; u <= k; u++) for (let v = -k; v <= k; v++) { const x = a + u, z = b + v; if (x >= 0 && z >= 0 && x < N && z < N && Math.hypot((x + 0.5) * P - D - p.x, (z + 0.5) * P - D - p.z) < R) t[z * N + x] = 1; } } };
+    const reel = donnees.reel!, P = 20, D = donnees.rayon, N = (D * 2) / P, X0 = D - (reel.greffe?.x ?? 0), Z0 = D - (reel.greffe?.z ?? 0), pris = new Uint8Array(N * N), pres = new Uint8Array(N * N);
+    const marquer = (t: Uint8Array, R: number, pas: number) => { const k = Math.ceil(R / P); for (let i = 0; i < c.points.length; i += pas) { const p = c.points[i], a = Math.floor((p.x + X0) / P), b = Math.floor((p.z + Z0) / P); for (let u = -k; u <= k; u++) for (let v = -k; v <= k; v++) { const x = a + u, z = b + v; if (x >= 0 && z >= 0 && x < N && z < N && Math.hypot((x + 0.5) * P - X0 - p.x, (z + 0.5) * P - Z0 - p.z) < R) t[z * N + x] = 1; } } };
     marquer(pris, 44, 2); marquer(pres, 900, 20);
-    const bois = (i: number, j: number) => { if (i < 0 || j < 0 || i >= N || j >= N || pris[j * N + i] || !pres[j * N + i]) return false; const x = i * P - D, z = j * P - D; for (const a of [5, 15]) for (const b of [5, 15]) if (reel.codeSol(x + a, z + b) !== codes.bois) return false; return !reel.dansBatiment(x + 10, z + 10, 12); };
-    const h = (i: number, j: number, k: number) => { const s = Math.sin(i * 12.9898 + j * 78.233 + k * 37.7) * 43758.5453; return s - Math.floor(s); }, cache = new Map<number, number>(), haut = (i: number, j: number) => { const k = j * (N + 1) + i; let y = cache.get(k); if (y === undefined) cache.set(k, (y = donnees.hauteurNaturelle(i * P - D, j * P - D) + 10.5 + h(i, j, 1) * 5)); return y; };
+    const bois = (i: number, j: number) => { if (i < 0 || j < 0 || i >= N || j >= N || pris[j * N + i] || !pres[j * N + i]) return false; const x = i * P - X0, z = j * P - Z0; for (const a of [5, 15]) for (const b of [5, 15]) if (reel.codeSol(x + a, z + b) !== codes.bois) return false; return !reel.dansBatiment(x + 10, z + 10, 12); };
+    const h = (i: number, j: number, k: number) => { const s = Math.sin(i * 12.9898 + j * 78.233 + k * 37.7) * 43758.5453; return s - Math.floor(s); }, cache = new Map<number, number>(), haut = (i: number, j: number) => { const k = j * (N + 1) + i; let y = cache.get(k); if (y === undefined) cache.set(k, (y = donnees.hauteurNaturelle(i * P - X0, j * P - Z0) + 10.5 + h(i, j, 1) * 5)); return y; };
     const T = MASSIF / P; for (let tj = 0; tj < N / T; tj++) for (let ti = 0; ti < N / T; ti++) {
-      const f = new Faces(), s = (i: number, j: number): P => [i * P - D + (h(i, j, 2) - 0.5) * 7, haut(i, j), j * P - D + (h(i, j, 3) - 0.5) * 7], pied = (i: number, j: number): P => { const q = s(i, j); return [q[0], donnees.hauteurNaturelle(q[0], q[2]) - 0.5, q[2]]; };
+      const f = new Faces(), s = (i: number, j: number): P => [i * P - X0 + (h(i, j, 2) - 0.5) * 7, haut(i, j), j * P - Z0 + (h(i, j, 3) - 0.5) * 7], pied = (i: number, j: number): P => { const q = s(i, j); return [q[0], donnees.hauteurNaturelle(q[0], q[2]) - 0.5, q[2]]; };
       // Lisière : deux houppiers bombés par maille, clairs en tête et sombres au pied, plutôt qu'un pan de mur.
       const lisiere = (A: readonly [number, number], B: readonly [number, number], di: number, dj: number, clair: readonly number[], sombre: readonly number[], pin: boolean) => {
         const a = pied(...A), b = pied(...B), a1 = s(...A), b1 = s(...B), g = A[0] * 3 + B[0] * 5 + di, r = A[1] * 3 + B[1] * 5 + dj, n = 2;
@@ -194,7 +196,7 @@ export class DecorCircuit {
         if (!bois(i, j)) continue; const v = h(i, j, 4) * 0.05, pin = h(i >> 2, j >> 2, 5) > 0.5, k = pin ? [0.13 + v, 0.24 + v, 0.13 + v * 0.6] : [0.19 + v, 0.31 + v, 0.12 + v * 0.6], o = [k[0] * 0.55, k[1] * 0.55, k[2] * 0.55]; f.quad(s(i, j + 1), s(i + 1, j + 1), s(i, j), s(i + 1, j), k);
         for (const [di, dj, a, b, c, d] of [[0, -1, 1, 0, 0, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 1, 1, 0]] as const) if (!bois(i + di, j + dj)) lisiere([i + a, j + b], [i + c, j + d], di, dj, k, o, pin);
       }
-      this.ajouter(f.maillage(m), (ti + 0.5) * MASSIF - D, (tj + 0.5) * MASSIF - D, PORTEE_MASSIF);
+      this.ajouter(f.maillage(m), (ti + 0.5) * MASSIF - X0, (tj + 0.5) * MASSIF - Z0, PORTEE_MASSIF);
     }
   }
 

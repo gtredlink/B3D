@@ -257,6 +257,17 @@ test("trafic : tous les types d'usagers, voitures et motos du catalogue comprise
   });
 });
 
+test("circulation : dans une découverte, la tête du conducteur dépasse la ceinture, à hauteur du pare-brise", async () => {
+  const { creerUsager } = await import("../src/modeleVoiture.ts"); let n = 0;
+  TYPES.forEach((g, type) => {
+    const f = VOITURES.find((v) => v.id === g.fiche); if (!f || f.visuel.carrosserie !== "cabriolet") return; n++;
+    const u = creerUsager(type, 1) as unknown as { occupant: readonly [number, number]; caisse: THREE.Mesh }, P = u.caisse.geometry.getAttribute("position"); let haut = 0;
+    for (let k = u.occupant[0] * 3; k < (u.occupant[0] + u.occupant[1]) * 3; k++) haut = Math.max(haut, P.getY(k));
+    assert.ok(haut > g.h - 0.16 && haut < g.h + 0.06, `${f.id} : tête à ${haut.toFixed(2)} m pour ${g.h} m de haut`);
+  });
+  assert.ok(n > 0);
+});
+
 test("chocs & pièces : pièces détachables, déformation sans NaN, réparation et taxi", async () => {
   const { ModeleVoiture } = await import("../src/modeleVoiture.ts");
   const gti = VOITURES.find((v) => v.id === "gti7")!;
@@ -346,7 +357,7 @@ test("habitacle & feux : zéro traversée de coque et optiques visibles sur tout
     const ph = projZ(g.phare, -1), fe = projZ(g.feu, 1);
     const minPh = ca.t.optique === "escamotable" && ca.t.corps !== "barquette" ? 0.010 : 0.025;
     assert.ok(ph.areaZ >= minPh, `${f.id} : phares avant trop petits (${ph.areaZ.toFixed(4)} m²)`);
-    assert.ok(fe.areaZ >= 0.032, `${f.id} : feux arrière trop petits (${fe.areaZ.toFixed(4)} m²)`);
+    assert.ok(fe.areaZ >= 0.026, `${f.id} : feux arrière trop petits (${fe.areaZ.toFixed(4)} m²)`); // sans le troisième feu, dessiné à part
     assert.ok(projZ(g.clignos[0], 0).tris > 0 && projZ(g.clignos[1], 0).tris > 0, `${f.id} : clignotant manquant`);
 
     // Garde-fou design : optiques à fleur (dans la boîte de la carrosserie, collés à la coque),
@@ -535,7 +546,7 @@ test("conducteur : jambes entières, du siège au plancher, genoux dans l'habita
 });
 
 test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
-  const attendu: Record<string, number> = { cantata: 4, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2, sorano2000: 2 };
+  const attendu: Record<string, number> = { cantata: 4, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, isar321: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2, sorano2000: 2 };
   for (const [id, n] of Object.entries(attendu)) {
     const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);

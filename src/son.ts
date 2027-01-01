@@ -15,7 +15,7 @@ import { BattementAbs, bruitFrein } from "./audio/freinage.ts";
 import { type RoleSirene, Sirene } from "./audio/sirene.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
-import { siffleTurbo, souffleTurbo, voixTurbo } from "./audio/voix.ts";
+import { siffleTurbo, errance, souffleTurbo, voixTurbo } from "./audio/voix.ts";
 import { VoixVoisins, type Oreille, type Voisin } from "./audio/voisins.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
@@ -527,7 +527,7 @@ export class Son {
     this.deuxTons?.suivre(t, this.sirene, this.sireneForce);
 
     // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
-    const cle = `${m.genre}:${m.fiche.id}`;
+    const cle = `${m.genre}:${m.fiche.id}:${(m.fiche as unknown as FicheSonore).echappement ?? ""}`;
     if (cle !== this.vehiculeActif) {
       this.vehiculeActif = cle; this.rouleDepuis = 0;
       const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre, m.fiche as unknown as FicheSonore);
@@ -611,12 +611,14 @@ export class Son {
     v(this.veGain.gain, ve?.gain ?? 0, 0.18); v(this.veGain2.gain, ve?.gain2 ?? 0, 0.18);
 
     // Sifflement de turbine turbo + compresseur mécanique proportionnel au régime
-    v(this.turboOsc.frequency, (m.fiche.typeSon === "diesel" ? 1100 : voixT > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixT > 1 ? 1500 : 1900), 0.12);
-    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * siffleTurbo(voixT) * cabine : 0, 0.12);
-    v(this.turboAirF.frequency, 700 + m.pressionTurbo * 1500, 0.12);
+    // Le sifflement suit aussi le débit de gaz, donc le régime, et il erre : tenu au hertz près et 26 dB plus fort à fond qu'à mi-gaz, il rendait la Quaranta robotique en accélérant.
+    const flux = m.fiche.turbo && p.vie ? (0.9 + 0.13 * fracRpm) * (1 + 0.035 * p.vie * errance(this.ctx!.currentTime)) : 1, elan = m.fiche.turbo && p.vie ? (voixT > 2 ? 0.7 : 1) * (1 + 0.5 * p.vie * errance(this.ctx!.currentTime * 0.8 + 7)) : 1;
+    v(this.turboOsc.frequency, flux * ((m.fiche.typeSon === "diesel" ? 1100 : voixT > 1 ? 1000 : 1500) + m.pressionTurbo * (m.fiche.typeSon === "diesel" ? 1200 : voixT > 1 ? 1500 : 1900)), 0.12);
+    v(this.turboGain.gain, m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * (m.fiche.typeSon === "diesel" ? 0.006 : 0.003) * siffleTurbo(voixT) * cabine * elan : 0, 0.12);
+    v(this.turboAirF.frequency, flux * (700 + m.pressionTurbo * 1500), 0.12);
     v(this.turboAir.gain, voixT > 1 && m.fiche.turbo && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 1.5 * souffleTurbo(voixT) : 0, 0.12);
-    v(this.turboAigu.frequency, 2000 + m.pressionTurbo * 2300, 0.12);
-    v(this.turboAiguGain.gain, m.fiche.turbo?.aigu && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * m.fiche.turbo.aigu : 0, 0.15);
+    v(this.turboAigu.frequency, flux * (2000 + m.pressionTurbo * 2300), 0.12);
+    v(this.turboAiguGain.gain, m.fiche.turbo?.aigu && !pause && !this.muet && !m.panneSeche ? m.pressionTurbo ** 2 * m.fiche.turbo.aigu * elan : 0, 0.15);
     const aCompresseur = /compresseur/i.test(m.fiche.architecture);
     v(this.compOsc.frequency, 900 + fracRpm * 3400, 0.04);
     v(this.compGain.gain, aCompresseur && !pause && !this.muet && !m.panneSeche ? charge * fracRpm * 0.011 : 0, 0.05);

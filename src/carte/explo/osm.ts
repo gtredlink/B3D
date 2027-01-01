@@ -6,7 +6,8 @@
  * OpenStreetMap -> objets de la forme BD TOPO que lit `convertir.ts` : hors de France, où l'IGN ne fournit rien, et partout pour
  * les voies `highway=raceway`, traitées en chaussées ordinaires. Données reçues non fiables : tout est borné et contrôlé ici.
  */
-import { versLambert } from "./projection.ts";
+import { hauteurTypique } from "./architecture.ts";
+import { versDegres, versLambert } from "./projection.ts";
 
 export type Point = [number, number, number];
 export type Altitude = (e: number, n: number) => number;
@@ -44,6 +45,19 @@ export function routesOsm(elements: readonly any[], altitude: Altitude): any[] {
   return out;
 }
 
+/**
+ * Hauteur des murs (gouttière), comme celle de l'IGN. `height` d'OpenStreetMap va jusqu'au faîte : le toit annoncé (`roof:height`),
+ * sinon estimé, en est retiré. Rien de noté sur une habitation : la hauteur courante de la région.
+ */
+function hauteurMur(t: any, geometry: { coordinates: [number, number][][][] }): number | undefined {
+  const faite = nombre(t.height, 2, 120, 0), toit = nombre(t["roof:height"], 0.3, 30, 0);
+  if (faite) return Math.max(2, faite - (toit || (t["roof:shape"] === "flat" || faite > 12 || /^(industrial|warehouse|retail|commercial|supermarket)$/.test(t.building) ? 0 : Math.min(2.5, faite * 0.3))));
+  const etages = nombre(t["building:levels"], 1, 40, 0);
+  if (etages) return etages * 3;
+  if (!/^(house|detached|semidetached_house|terrace|residential|apartments|farm)$/.test(t.building)) return undefined;
+  const [lon, lat] = versDegres(...geometry.coordinates[0][0][0]); return hauteurTypique(lat, lon);
+}
+
 /** Bâtiments, eaux, végétation et lieux habités. Seules les voies fermées sont lues (les grands ensembles en relations manquent). */
 export function decorOsm(elements: readonly any[]): { batiments: any[]; eaux: any[]; vegetation: any[]; habitations: any[] } {
   const batiments: any[] = [], eaux: any[] = [], vegetation: any[] = [], habitations: any[] = [];
@@ -52,7 +66,7 @@ export function decorOsm(elements: readonly any[]): { batiments: any[]; eaux: an
     if (o.type === "node") { if (t.place && Number.isFinite(o.lat) && Number.isFinite(o.lon)) { const [e, n] = versLambert(o.lon, o.lat), bourg = /^(city|town|village)$/.test(t.place); habitations.push({ geometry: { coordinates: [[[[e - 1, n - 1], [e + 1, n - 1], [e, n + 1], [e - 1, n - 1]]]] }, properties: { cleabs: `OSM${o.id}`, nature: bourg ? "Lieu-dit habité" : "Quartier", toponyme: t.name, importance: bourg ? "1" : "3" } }); } continue; }
     const r = trace(o); if (r.length < 4 || Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) > 1) continue;
     const id = `OSM${o.id}`, geometry = { coordinates: [[r]] };
-    if (t.building) batiments.push({ geometry, properties: { cleabs: id, etat_de_l_objet: "En service", hauteur: nombre(t.height, 2, 120, nombre(t["building:levels"], 1, 40, 0) * 3) || undefined, usage_1: /^(industrial|warehouse|retail|commercial|supermarket)$/.test(t.building) ? "Industriel" : "", nature: t.building === "church" || t.building === "chapel" ? "Église" : "" } });
+    if (t.building) batiments.push({ geometry, properties: { cleabs: id, etat_de_l_objet: "En service", hauteur: hauteurMur(t, geometry), usage_1: /^(industrial|warehouse|retail|commercial|supermarket)$/.test(t.building) ? "Industriel" : "", nature: t.building === "church" || t.building === "chapel" ? "Église" : "" } });
     else if (t.natural === "water") eaux.push({ geometry, properties: { cleabs: id, persistance: t.intermittent === "yes" ? "Intermittent" : "Permanent", position_par_rapport_au_sol: "0" } });
     else if (t.natural === "wood" || t.landuse === "forest" || t.natural === "scrub") vegetation.push({ geometry, properties: { cleabs: id, nature: t.natural === "scrub" ? "Lande" : "Bois" } });
   }

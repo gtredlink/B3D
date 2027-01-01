@@ -78,3 +78,7 @@ export function souffleTurbo(voix: number): number {
 }
 /** Sifflement et décharge : discrets sur une compacte, pleins à partir d'une grosse sportive. */
 export const siffleTurbo = (voix: number) => voix ** 1.9 * (0.5 + 0.5 * Math.max(0, Math.min(1, (voix - 1.1) / 0.75)));
+/**
+ * Errance lente entre -1 et 1, sans période audible : trois ondulations sans rapport simple. Un turbo tourne au gré du débit de gaz ; un sifflement parfaitement tenu pendant toute la montée s'entend comme un appareil.
+ */
+export const errance = (t: number) => 0.5 * Math.sin(t * 4.7) + 0.3 * Math.sin(t * 11.3 + 1) + 0.2 * Math.sin(t * 26.9 + 2);

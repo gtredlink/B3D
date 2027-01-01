@@ -15,13 +15,17 @@ import { VOITURES, voitureParId } from "../src/voitures.ts";
 
 const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.013 }), motoDe = (id: string) => new Moto(MOTOS.find((m) => m.id === id)!);
 
-test("niveaux : 100 % en simulation, 120 en Réaliste, 150 en Accessible, 170 en Arcade", () => {
-  assert.deepEqual(["simulation", "sport", "route", "arcade"].map((n) => Math.round((NIVEAUX[n].aides.adherence / GRIP) * 100)), [100, 120, 150, 170]);
+test("niveaux : 120 % en simulation et en Réaliste, 150 en Accessible, 170 en Arcade", () => {
+  assert.deepEqual(["simulation", "sport", "route", "arcade"].map((n) => Math.round((NIVEAUX[n].aides.adherence / GRIP) * 100)), [120, 120, 150, 170]);
 });
 test("réglages d'avant : chaque niveau suit le sien, un réglage personnel se place entre les deux, jamais plus de 200 %", () => {
   for (const [repere, un] of [[undefined, 1], [2, 1.6]] as const) for (const [avant, apres] of [[1, 1], [1.04, 1.2], [1.13, 1.5], [1.34, 1.7], [1.5, 2], [2.5, 2], [0.5, 0.8]]) {
-    const a: Aides = { ...NIVEAUX.simulation.aides, adherence: avant * un }; suivreAdherence(a, repere); assert.ok(Math.abs(a.adherence / GRIP - apres) < 1e-9, `${avant} devient ${a.adherence / GRIP}`);
+    const a: Aides = { ...NIVEAUX.simulation.aides, rattrapage: 0.2, adherence: avant * un }; suivreAdherence(a, repere); assert.ok(Math.abs(a.adherence / GRIP - apres) < 1e-9, `${avant} devient ${a.adherence / GRIP}`);
   }
+});
+test("Simulation pure restée d'origine : elle passe de 100 à 120 %, un réglage personnel reste", () => {
+  for (const repere of [undefined, 4]) { const a: Aides = { ...NIVEAUX.simulation.aides, adherence: repere ? GRIP : 1 }; suivreAdherence(a, repere); assert.equal(a.adherence, NIVEAUX.simulation.aides.adherence); }
+  for (const x of [{ adherence: 0.9 * GRIP }, { abs: true, adherence: GRIP }, { adherence: 1.5 * GRIP }]) { const a: Aides = { ...NIVEAUX.simulation.aides, ...x }; suivreAdherence(a, 4); assert.equal(a.adherence, x.adherence); }
 });
 /** g latéral tenu, volant à fond. */
 const lateral = (id: string, gomme: Partial<Aides>, kmh = 110) => {

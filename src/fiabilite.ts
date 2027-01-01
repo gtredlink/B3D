@@ -12,7 +12,7 @@ const FIABILITES: Record<"voiture" | "moto", Record<string, number>> = {
     citadine: 0.8, coupe: 0.9, berline_l6: 0.85, muscle_v8: 0.95, rallye: 1.35, gt3rs: 0.65, supercar: 0.85, "4x4": 1.25, electrique: 1.15, puce: 0.82,
     luciole: 1.28, libellule: 0.9, colibri: 1.05, mistral: 0.85, tarn7_15sw: 0.85, tarn7_15a: 0.85, zephyr_r: 0.82, altair: 0.95, chamois: 1.28, berlinette: 1.2, berlinette250: 1.05, berl2_252l: 1.05, berl2_252v: 1.05, berl2_292: 1.05, berl2_292v: 1.05, berl2_300v: 1.05, berl2_300: 1.05, berl2_300a: 1.05, berl2_300s: 1.05, berl2_300p: 1.05, berl2_300c: 1.05, berl2_300e: 1.05, berl2_345: 1.2, berl2_270k: 1.25, berl2_350k: 1.3, braise: 1, clairiere: 1, grelot: 0.95, genette: 1.05, lucane: 1.1, mugur: 0.95, tison: 1, embrun: 1, dorade: 0.95, otarie: 1, comete: 1.08, iris: 0.95, esker: 0.92,
     bronco68: 1.12, hachi: 0.92, groupeb: 1.3, brise: 0.72, brise_rf: 0.76, sorano2000: 0.84, riviera: 1.15, criquet: 1.1, onyx: 1.15, kitsune: 1.04, kitsune_370: 0.94, kitsune_240: 1.08,
-    griffe19: 1.15, tarn1800: 1.05, tarn16s: 1, tarn28: 1.15, tarn32: 1.18, grenadine16: 1.2, isar23: 1.22, isar343: 1.38, kaminari: 0.88, godai34: 1.08,
+    griffe19: 1.15, tarn1800: 1.05, tarn16s: 1, tarn28: 1.15, tarn32: 1.18, grenadine16: 1.2, isar23: 1.22, isar321: 1.28, isar343: 1.38, kaminari: 0.88, godai34: 1.08,
     saetta: 1.5, raiden: 0.88, farallon: 0.96, farallon_a: 1.02, farallon_hr: 1.1, farallon_x: 1.06, farallon_c: 1.16, shizuku: 0.68, shizuku_r: 0.74, shizuku2: 0.65, shizuku3: 0.82, yamaneko: 0.78, kotori: 0.7, minato: 0.65, hayama: 0.68,
     boxer1_t: 1.12, boxer1_s: 1.15, boxer1_rs: 1.15,
     boxer2_30: 0.95, boxer2_32: 0.92, boxer2_t: 1.1,

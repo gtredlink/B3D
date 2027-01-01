@@ -9,6 +9,7 @@
  * Cotes relevées sur une photo de côté (œil à 1,03 m, à 5,4 m de la caisse) : essieu avant à d = 0,75 m, arrière à 3,06 m,
  * pied de pare-brise à 1,55 m, haut à 2,08 m, crête d'aile arrière à 3,25 m.
  */
+import { TROISIEME } from "../autoMatieres.ts";
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
@@ -71,7 +72,7 @@ function visage(o: Outils) {
   for (const [r, m, k] of [[0.077, M.LAQUE, 0x15080a], [0.068, M.FEU, VIF], [0.050, M.FEU, 0x7a0d15], [0.036, M.FEU, ROUGE]] as const) zone(1, { face: rond(0.425, 0.709, r, r, 24), cote: fin }, m, k);
   zone(1, { face: rond(0.425, 0.709, 0.014, 0.014, 12), cote: fin }, M.CHROME, 0xf0c8c8);
   // Malle : arête relevée, troisième feu, joint, renfoncement de plaque en trapèze.
-  zone(1, { face: R(-0.1, 0.115, 0.792, 0.806) }, M.FEU, ROUGE);
+  zone(1, { face: R(-0.1, 0.115, 0.792, 0.806) }, M.PLASTIQUE, TROISIEME);
   jointFace(o, 1, [[0, 0.600], [0.30, 0.604], [0.372, 0.650]], 0.007, joint);
   jointFace(o, 1, [[0, 0.480], [0.60, 0.490], [0.80, 0.560]], 0.005, joint);
   zone(1, { face: [[-0.1, 0.262], [0.375, 0.262], [0.300, 0.350], [0.245, 0.442], [-0.1, 0.446]] }, M.PEINTURE, sombre(caisse, 0.42));

@@ -5,31 +5,27 @@
 /** Décor propre aux lieux réels : bâtiments en tuiles compactes, eaux, arbres et raquettes d'impasse. */
 import * as THREE from "three";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../../ombres.ts";
-import type { DonneesMonde } from "../types.ts";
+import type { BatimentMonde, DonneesMonde } from "../types.ts";
+import { Lot, dresser, voisinage, type Alentours, type Detail, type Enfoui } from "./bati.ts";
 import { hauteurPlateau } from "../carrefours.ts";
 
 export interface MatieresExplo { facade: THREE.Material; rdc: THREE.Material; decor: THREE.Material; vegetation: THREE.Material; bitume: THREE.Material; arbre: THREE.BufferGeometry }
 const EAU = new THREE.MeshStandardMaterial({ color: 0x3d6274, roughness: 0.12, metalness: 0.25 });
-const TUILE = 500, PORTEE_BATI = 800, PORTEE_ARBRES = 500, TRAVEE = 3.2, ETAGE = 3, RDC = 3.5;
+const TUILE = 500, PORTEE_BATI = 800, PORTEE_ARBRES = 500;
+/** Les ornements d'une case se construisent à moins de PRES m d'elle et se libèrent au-delà de LOIN. */
+const PRES = 120, LOIN = 260;
+/** Triangles d'une case ornée, rapportés à ses volumes nus ; en ville dense (plus de DENSE bâtiments), pas plus qu'eux. */
+export const AJOUT = 1.3, AJOUT_DENSE = 1, DENSE = 250;
 
-/** Maillage indexé à attributs courts : 28 octets par sommet. */
-class Lot {
-  pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; idx: number[] = []; private c = new THREE.Color();
-  face(p: number[][], n: readonly number[], couleur: number, uv?: number[]) {
-    const d = this.pos.length / 3; this.c.set(couleur); p.forEach((q, i) => { this.pos.push(q[0], q[1], q[2]); this.nor.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); this.uv.push(uv ? uv[i * 2] : 0, uv ? uv[i * 2 + 1] : 0); this.col.push(this.c.r * 255, this.c.g * 255, this.c.b * 255, 255); });
-    for (let i = 1; i < p.length - 1; i++) this.idx.push(d, d + i, d + i + 1);
-  }
-  maillage(m: THREE.Material): THREE.Mesh | null {
-    if (!this.idx.length) return null; const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.nor), 4, true)); g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(this.col), 4, true)); g.setIndex(this.idx);
-    const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o;
-  }
+interface Case {
+  x: number; z: number; batiments: BatimentMonde[]; bati: THREE.Object3D[]; fin: THREE.Object3D[] | null; arbres: THREE.Object3D[];
 }
 
 export class DecorExplo {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
-  private tuiles: { x: number; z: number; bati: THREE.Object3D[]; arbres: THREE.Object3D[] }[] = [];
+  private tuiles: Case[] = [];
+  private a!: Alentours; private enfoui!: Enfoui;
   private dx = Infinity; private dz = Infinity;
 
   private donnees: DonneesMonde; private m: MatieresExplo;
@@ -39,41 +35,24 @@ export class DecorExplo {
   /** Construction par petites étapes. */
   *etapes(): Generator<void> {
     const { donnees, m } = this; let nb0 = 0;
-    const par = new Map<string, { x: number; z: number; murs: Lot; rdc: Lot; toits: Lot; arbres: { x: number; z: number; e: number }[] }>();
-    const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, murs: new Lot(), rdc: new Lot(), toits: new Lot(), arbres: [] })); return t; };
-    for (const b of donnees.batiments) {
-      if (++nb0 % 10 === 0) yield;
-      const t = tuile(b.x, b.z), c = Math.cos(b.cap), s = Math.sin(b.cap), hl = b.largeur / 2, hp = b.profondeur / 2, k = Math.abs(Math.round(b.x * 7 + b.z * 13));
-      const P = (a: number, d: number, y: number) => [b.x + c * a - s * d, y, b.z + s * a + c * d], sols = [[-hl, -hp], [hl, -hp], [hl, hp], [-hl, hp]].map(([a, d]) => { const q = P(a, d, 0); return donnees.hauteurNaturelle(q[0], q[2]); });
-      const y0 = Math.min(...sols) - 0.4, sol = sols.reduce((v, q) => v + q, 0) / 4, plat = b.style === "immeuble" || b.style === "hangar", clocher = b.style === "clocher" && Math.max(hl, hp) < 5.5, boutique = b.style === "immeuble" && b.hauteur > 6.5 && donnees.explo!.couleurSol(b.x, b.z)[2] > 0.25, haut = sol + b.hauteur, yR = boutique ? sol + RDC : y0;
-      const etages = Math.max(1, Math.round((haut - yR) / ETAGE)), v0 = ((k >> 3) % 8) / 8, v1 = v0 + etages / 8, lisse = b.style === "hangar" || b.style === "clocher";
-      ([[0, -1, hl, -hp], [0, 1, hl, hp], [1, 0, hp, hl], [-1, 0, hp, -hl]] as const).forEach(([na, nd, demi, dec], f) => {
-        // Sommets dans le sens direct vu de l'extérieur.
-        const g = na === 0 ? (e: number, y: number) => P(e * demi * nd, dec, y) : (e: number, y: number) => P(dec, -e * demi * na, y), n = [c * na - s * nd, 0, s * na + c * nd];
-        const u0 = ((k + f * 3) % 8) / 8, u1 = u0 + Math.max(1, Math.round((demi * 2) / TRAVEE)) / 8;
-        (lisse ? t.toits : t.murs).face([g(-1, yR), g(1, yR), g(1, haut), g(-1, haut)], n, b.mur, [u0, v0, u1, v0, u1, v1, u0, v1]);
-        if (boutique) { const s0 = ((k + f) % 4) / 4, s1 = s0 + Math.max(1, Math.round((demi * 2) / 6.4)) / 4; t.rdc.face([g(-1, y0), g(1, y0), g(1, yR), g(-1, yR)], n, 0xffffff, [s0, 0, s1, 0, s1, 1, s0, 1]); }
-      });
-      if (clocher) { const y = haut + Math.max(4, hl * 2.6), S = [P(-hl, -hp, haut), P(-hl, hp, haut), P(hl, hp, haut), P(hl, -hp, haut)], n = [[-1, 0], [0, 1], [1, 0], [0, -1]]; S.forEach((q, i) => t.toits.face([q, S[(i + 1) % 4], P(0, 0, y)], [(c * n[i][0] - s * n[i][1]) * 0.9, 0.4, (s * n[i][0] + c * n[i][1]) * 0.9], b.toit)); }
-      else if (plat) t.toits.face([P(-hl, hp, haut), P(hl, hp, haut), P(hl, -hp, haut), P(-hl, -hp, haut)], [0, 1, 0], b.style === "hangar" ? b.toit : 0x7a7d80);
-      else {
-        // Toit à deux pans, faîtage parallèle à la rue ; débord de 25 cm.
-        const y = haut + Math.min(b.style === "clocher" ? 9 : 3.6, hp * (b.style === "clocher" ? 1.1 : 0.75)), o = 0.25, L = Math.hypot(hp, y - haut), ny = hp / L, nd = (y - haut) / L, bas = haut - (o * (y - haut)) / hp;
-        for (const e of [1, -1]) { const q = [P(-hl * e, (hp + o) * e, bas), P(hl * e, (hp + o) * e, bas), P(hl * e, 0, y), P(-hl * e, 0, y)]; t.toits.face(q, [-s * nd * e, ny, c * nd * e], b.toit); }
-        for (const e of [1, -1]) t.toits.face([P(hl * e, hp * e, haut), P(hl * e, -hp * e, haut), P(hl * e, 0, y)], [c * e, 0, s * e], b.mur);
-      }
-    }
+    const par = new Map<string, { x: number; z: number; batiments: BatimentMonde[]; arbres: { x: number; z: number; e: number }[] }>();
+    const tuile = (x: number, z: number) => { const i = Math.floor(x / TUILE), j = Math.floor(z / TUILE), k = `${i},${j}`; let t = par.get(k); if (!t) par.set(k, (t = { x: (i + 0.5) * TUILE, z: (j + 0.5) * TUILE, batiments: [], arbres: [] })); return t; };
+    for (const b of donnees.batiments) tuile(b.x, b.z).batiments.push(b);
     for (const a of donnees.arbres ?? []) tuile(a.x, a.z).arbres.push(a);
+    this.a = { sol: donnees.hauteurNaturelle, boutique: (b) => donnees.explo!.couleurSol(b.x, b.z)[2] > 0.25, rue: rues(donnees) };
+    yield; this.enfoui = voisinage(donnees.batiments, this.a); yield;
     const couronne = rayonCouronne(m.arbre), pose = new THREE.Object3D();
     for (const t of par.values()) {
       yield;
-      const bati: THREE.Object3D[] = [], arbres: THREE.Object3D[] = []; for (const [lot, mat] of [[t.murs, m.facade], [t.rdc, m.rdc], [t.toits, m.decor]] as const) { const o = lot.maillage(mat); if (o) bati.push(o); yield; }
+      const lots = { murs: new Lot(), rdc: new Lot(), toits: new Lot() };
+      for (const b of t.batiments) { if (++nb0 % 10 === 0) yield; dresser(b, lots, this.a, this.enfoui); }
+      const bati: THREE.Object3D[] = [], arbres: THREE.Object3D[] = []; for (const [lot, mat] of [[lots.murs, m.facade], [lots.rdc, m.rdc], [lots.toits, m.decor]] as const) { const o = lot.maillage(mat); if (o) bati.push(o); yield; }
       if (t.arbres.length) {
         const im = new THREE.InstancedMesh(m.arbre, m.vegetation, t.arbres.length), ys = t.arbres.map((a) => donnees.hauteurNaturelle(a.x, a.z));
         t.arbres.forEach((a, i) => { pose.position.set(a.x, ys[i] - 0.15, a.z); pose.rotation.set(0, (a.x * 7 + a.z * 3) % 6.28, 0); pose.scale.setScalar(a.e); pose.updateMatrix(); im.setMatrixAt(i, pose.matrix); }); im.castShadow = true; im.computeBoundingSphere();
         arbres.push(im, semerOmbresSol(t.arbres.map((a, i) => placerOmbreSol(a.x, ys[i], a.z, couronne * a.e * 1.2))));
       }
-      this.groupe.add(...bati, ...arbres); this.tuiles.push({ x: t.x, z: t.z, bati, arbres });
+      this.groupe.add(...bati, ...arbres); this.tuiles.push({ x: t.x, z: t.z, batiments: t.batiments, bati, fin: null, arbres });
     }
     // Eaux : nappes planes, un maillage par plan d'eau et par tuile.
     yield;
@@ -84,9 +63,57 @@ export class DecorExplo {
     const r = lot.maillage(m.bitume); if (r) { r.castShadow = false; this.groupe.add(r); }
   }
 
-  /** Cache ce qui est trop loin pour se voir derrière les façades. */
+  private ecart(t: Case, x: number, z: number) { return Math.hypot(Math.max(0, Math.abs(t.x - x) - TUILE / 2), Math.max(0, Math.abs(t.z - z) - TUILE / 2)); }
+
+  /** Cache ce qui est trop loin pour se voir derrière les façades, et rend les ornements des cases quittées. */
   suivre(x: number, z: number) {
     if (Math.hypot(x - this.dx, z - this.dz) < 40) return; this.dx = x; this.dz = z;
-    for (const t of this.tuiles) { const d = Math.max(0, Math.hypot(t.x - x, t.z - z) - TUILE * 0.7); for (const o of t.bati) o.visible = d < PORTEE_BATI; for (const o of t.arbres) o.visible = d < PORTEE_ARBRES; }
+    for (const t of this.tuiles) {
+      if (t.fin && this.ecart(t, x, z) > LOIN) { for (const o of t.fin) { this.groupe.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.fin = null; }
+      this.montrer(t, x, z);
+    }
   }
+  private montrer(t: Case, x: number, z: number) {
+    const d = Math.max(0, Math.hypot(t.x - x, t.z - z) - TUILE * 0.7);
+    for (const o of t.bati) o.visible = !t.fin && d < PORTEE_BATI; for (const o of t.fin ?? []) o.visible = d < PORTEE_BATI; for (const o of t.arbres) o.visible = d < PORTEE_ARBRES;
+  }
+
+  /** La case à orner la plus pressante (proche, puis devant), ou null. `note` : plus petite, plus urgente. */
+  aOrner(x: number, z: number, vx: number, vz: number): { note: number; etapes(): Generator<void> } | null {
+    const v = Math.hypot(vx, vz); let choix: Case | null = null, note = Infinity;
+    for (const t of this.tuiles) {
+      if (t.fin || !t.batiments.length) continue; const d = this.ecart(t, x, z); if (d > PRES) continue;
+      const n = d - (v > 1 ? (((t.x - x) * vx + (t.z - z) * vz) / (v * Math.hypot(t.x - x, t.z - z) || 1)) * 60 : 0); if (n < note) { note = n; choix = t; }
+    }
+    return choix && { note, etapes: () => this.orner(choix) };
+  }
+
+  /** Refait les bâtiments d'une case avec leurs ornements, puis les substitue aux volumes nus : pas un appel de dessin de plus. */
+  *orner(t: Case): Generator<void> {
+    const lots = { murs: new Lot(), rdc: new Lot(), toits: new Lot() }, details: Detail[] = []; let nb = 0;
+    for (const b of t.batiments) { dresser(b, lots, this.a, this.enfoui, details); if (++nb % 10 === 0) yield; }
+    let reste = budget(t.batiments, this.a.boutique, lots.murs.triangles + lots.rdc.triangles + lots.toits.triangles);
+    details.sort((p, q) => p.rang - q.rang); yield;
+    for (const d of details) if (d.tris <= reste) { reste -= d.tris; d.poser(); if (++nb % 25 === 0) yield; }
+    const fin: THREE.Object3D[] = []; for (const [lot, mat] of [[lots.murs, this.m.facade], [lots.rdc, this.m.rdc], [lots.toits, this.m.decor]] as const) { const o = lot.maillage(mat); if (o) { o.visible = false; fin.push(o); } yield; }
+    this.groupe.add(...fin); t.fin = fin; for (const o of t.bati) (o as THREE.Mesh).geometry.dispose(); // hors de la carte graphique tant qu'ils sont cachés this.montrer(t, this.dx, this.dz);
+  }
+}
+
+/** Triangles d'ornements admis dans une case qui en compte déjà `nus`. */
+export function budget(batiments: readonly BatimentMonde[], boutique: Alentours["boutique"], nus: number): number {
+  // Volumes sans rien retirer : quatre murs (huit triangles de plus avec une devanture) et un toit simple.
+  let base = 0; for (const b of batiments) base += b.style === "immeuble" ? (b.hauteur > 6.5 && boutique(b) ? 18 : 10) : b.style === "hangar" ? 10 : b.style === "clocher" ? 12 : 14;
+  return Math.max(0, Math.floor(base * (batiments.length > DENSE ? AJOUT_DENSE : AJOUT)) - nus);
+}
+
+/** Écart d'un point à la rue la plus proche (à moins de 45 m), d'après les points des routes. */
+export function rues(donnees: Pick<DonneesMonde, "routes">): Alentours["rue"] {
+  const CASE = 45, grille = new Map<number, number[]>(), cle = (i: number, j: number) => (i + 2000) * 5000 + j + 2000;
+  for (const r of donnees.routes) if (!r.niveau) for (const p of r.points) { const k = cle(Math.floor(p.x / CASE), Math.floor(p.z / CASE)), l = grille.get(k); if (l) l.push(p.x, p.z); else grille.set(k, [p.x, p.z]); }
+  return (x, z) => {
+    let m: [number, number] | null = null, d = CASE * CASE; const i = Math.floor(x / CASE), j = Math.floor(z / CASE);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const l = grille.get(cle(a, b)); if (l) for (let n = 0; n < l.length; n += 2) { const dx = l[n] - x, dz = l[n + 1] - z, e = dx * dx + dz * dz; if (e < d) { d = e; m = [dx, dz]; } } }
+    return m;
+  };
 }

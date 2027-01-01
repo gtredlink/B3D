@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify:
@@ -21,19 +22,29 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Already tested on develop?
+        id: suite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash outils/dejaVert.sh
       - name: Setup Node.js
+        if: steps.suite.outputs.vert != 'oui'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: "npm"
       - name: Install dependencies
+        if: steps.suite.outputs.vert != 'oui'
         run: npm ci
       - name: Build & Typecheck
+        if: steps.suite.outputs.vert != 'oui'
         run: npm run build
       - name: Unit & physics tests
+        if: steps.suite.outputs.vert != 'oui'
         # Les échecs ressortent en annotations : lisibles sans ouvrir le journal.
         run: |
           set -o pipefail
           npm test 2>&1 | tee tests.log || { grep -E -A9 "^ *not ok|^✖" tests.log | grep -E "not ok|✖|location:|error:|Error" | cut -c1-300 | head -10 | sed 's/^/::error::/'; exit 1; }
       - name: Clumsy rider smoke test
+        if: steps.suite.outputs.vert != 'oui'
         run: node outils/joueur-maladroit.ts sec route

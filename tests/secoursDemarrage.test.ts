@@ -24,3 +24,9 @@ test("carte graphique perdue : message seulement si elle ne revient pas", async 
   };
   assert.deepEqual(await essai(true), [0, 1]); assert.deepEqual(await essai(false), [1, 0]);
 });
+
+test("jeu installé : fermé par Steam, il garde sa qualité ; une panne constatée allège toujours l'image", () => {
+  const o: Record<string, string> = {}, s = { getItem: (k: string) => o[k] ?? null, setItem: (k: string, v: string) => { o[k] = v; }, removeItem: (k: string) => { delete o[k]; } };
+  new Temoin(s, true); assert.equal(new Temoin(s, true).brutal, false); assert.equal(new Temoin(s).brutal, true, "sur le site, rien ne change");
+  const t = new Temoin(s, true); t.panne = true; t.poser(); assert.equal(new Temoin(s, true).brutal, true); assert.equal(new Temoin(s, true).brutal, false); assert.equal(new Temoin(s, true, true).brutal, true);
+});

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ShaderChunk } from "three";
 import { brumeRonde, fondBrume } from "../src/brume.ts";
-import { accorder, circulationTenue, composer, CURSEURS_IMAGE, qualiteDepart, lireGraphismes, MOYENS, apresArret, QualiteAuto, lireResolution, ratioRendu, resolutionMax } from "../src/qualite.ts";
+import { accorder, circulationTenue, composer, CURSEURS_IMAGE, qualiteDepart, lireGraphismes, MOYENS, apresArret, reprendreQualite, QualiteAuto, lireResolution, ratioRendu, resolutionMax } from "../src/qualite.ts";
 test("qualité d'image : chaque cran demande plus que le précédent, et Fluide borne la circulation", () => {
   const Q = ["fluide", "moyen", "hd", "ultra"] as const, ordre = ["aucune", "legere", "normale", "dense", "ultra"];
   for (let i = 1; i < Q.length; i++) for (const k of ["finesse", "ombre", "passants", "flaneurs", "usagers", "brume", "arbres", "usagerFin"] as const) assert.ok(MOYENS[Q[i]][k] >= MOYENS[Q[i - 1]][k], `${Q[i]} : ${k}`);
@@ -72,4 +72,15 @@ test("jeu installé : Ultra d'office, abaissé cran par cran si la machine ne su
 test("réglage automatique : une machine à trois images par seconde redescend, un arrêt brutal retire un cran", () => {
   const a = new QualiteAuto("ultra"); let q: string = "ultra"; for (let t = 0; t < 60;) { const d = q === "ultra" ? 0.35 : q === "hd" ? 0.06 : 0.02; t += d; q = a.pas(d, q as "ultra", 0.6) ?? q; }
   assert.equal(q, "moyen"); assert.equal(apresArret("ultra"), "hd"); assert.equal(apresArret("fluide"), "fluide");
+});
+
+test("jeu installé : Ultra à chaque lancement, sauf choix du joueur sur cette machine ou vraie panne", () => {
+  const A = "1280×800×1×8×bureau2", lire = (l: object, brutal = false) => { const r = reprendreQualite(l, A, true, brutal, "ultra"); return `${r.style} ${r.auto} ${r.plafond}`; };
+  assert.equal(lire({}), "ultra true ultra");
+  assert.equal(lire({ style: "fluide", styleAuto: true, stylePlafond: "fluide", styleAppareil: "1280×800×1×8×bureau" }), "ultra true ultra", "baisses de la 0.1.82 oubliées");
+  assert.equal(lire({ style: "moyen", styleAuto: false, styleAppareil: "412×915×2.6×8" }), "ultra true ultra", "choix fait sur le téléphone");
+  assert.equal(lire({ style: "moyen", styleAuto: false, styleAppareil: A }), "moyen false ultra", "choix fait ici");
+  assert.equal(lire({ style: "ultra", styleAuto: true, stylePlafond: "ultra", styleAppareil: A }, true), "hd true hd");
+  assert.equal(lire({ style: "hd", styleAuto: true, stylePlafond: "hd", styleAppareil: A }), "hd true hd");
+  const site = reprendreQualite({ style: "moyen", styleAuto: false, styleAppareil: "x" }, "y", false, false, "hd"); assert.equal(`${site.style} ${site.auto}`, "moyen false", "le site garde le choix");
 });

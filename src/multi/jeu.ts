@@ -28,6 +28,7 @@ export interface AccesMulti {
   /** Notre jeu est en retard sur celui de l'hôte : rend ce qu'il faut dire au joueur. */ mettreAJour?(code: string): string;
   /** Ouvre la carte de la partie, circulation coupée, heure et météo communes. */ entrer(s: Salle): void; ambiance(s: Salle): void; sortir(): void;
   bosse(j: Joueur, b: Bosse): void; casse(c: Casse): void; rafraichir(): void;
+  /** Route ouverte, chargée autour de chacun. */ ouverte(): boolean;
   /** Circulation à partager sur cette carte  ; d'autres véhicules y sont apparus. */ circulation(): Convoi | null; convoiChange(): void;
 }
 export type Phase = "aucune" | "recherche" | "partie";
@@ -48,6 +49,8 @@ export class JeuMulti {
   get estHote() { return this.p?.estHote ?? false; }
   /** Un pilote vient d'être abîmé ici : sa bosse est gardée et annoncée à tous. */
   abimerPilote(k: number, c: Coup) { this.convoi.noter(k, c, this.p!.horloge.maintenant()); this.p!.annoncerTole(k, c); }
+  /** Distance de l'hôte, sur route ouverte ; sur circuit, tout le monde partage la même piste. */
+  private loinHote(): number { const h = this.a.ouverte() ? this.p!.joueurs.get(this.p!.hote ?? "")?.distant?.etat : null, v = this.a.vehicule(); return h ? Math.hypot(h.x - v.x, h.z - v.z) : 0; }
   /** La partie a-t-elle une circulation commune ? */ get avecPilotes() { const q = this.p?.salle?.pilotes; return q !== undefined && q !== "aucune"; }
   /** Voitures des autres, pour que les pilotes en tiennent compte. */ voisins(): Usager[] { const t = this.fin, l: Usager[] = []; if (this.p) for (const j of this.p.joueurs.values()) if (j.distant && !j.distant.absent(t)) l.push(j.distant.corps as unknown as Usager); return l; }
 
@@ -67,10 +70,10 @@ export class JeuMulti {
           if (this.estHote) return this.a.dire("Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur", 7);
           const c = this.code; this.quitter(); this.panne = ici ? this.a.mettreAJour?.(c) ?? "Votre jeu n'est pas à jour." : "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour."; this.a.rafraichir();
         },
-        convoi: (b) => { const t = this.p!.horloge.maintenant(), m = this.avecPilotes && this.phase === "partie" ? lireConvoi(b) : null; if (m && this.convoi.recevoir(m, t)) this.a.convoiChange(); },
+        convoi: (b) => { const t = this.p!.horloge.maintenant(), m = this.avecPilotes && this.phase === "partie" ? lireConvoi(b) : null; if (m && this.convoi.recevoir(m, t, this.loinHote())) this.a.convoiChange(); },
         chocPilote: (j, c) => { if (this.avecPilotes && this.estHote) this.convoi.encaisser(c, j.distant!.corps, this.p!.horloge.maintenant()); },
         // L'hôte parle pour toute la circulation ; un autre joueur, seulement pour un pilote à sa portée.
-        tolePilote: (j, k, c) => { const o = this.avecPilotes ? this.a.circulation()?.usagers[k] : undefined, e = j.distant?.etat; if (!o || !coupPlausible(c, o, j.id === this.p!.hote ? null : e ?? undefined)) return; this.convoi.noter(k, c, this.p!.horloge.maintenant()); },
+        tolePilote: (j, k, c) => { const o = this.avecPilotes && (this.estHote || this.convoi.suit) ? this.a.circulation()?.usagers[k] : undefined, e = j.distant?.etat; if (!o || !coupPlausible(c, o, j.id === this.p!.hote ? null : e ?? undefined)) return; this.convoi.noter(k, c, this.p!.horloge.maintenant()); },
         tolesPilotes: (l) => { if (this.avecPilotes) this.convoi.adopter(l); }, donnerToles: (id) => { if (this.avecPilotes) this.p!.donnerToles(this.convoi.toutes(), id); },
       }, salle, undefined, this.a.version);
       if (salle) { this.phase = "partie"; this.proteger(); this.a.entrer(salle); }
@@ -94,6 +97,8 @@ export class JeuMulti {
   /** Posé ailleurs ou de retour : intouchable le temps de repartir, et tant qu'on chevauche quelqu'un. */
   proteger(arret = false) { this.protege = performance.now() + PROTECTION; this.pose = arret ? performance.now() + POSE_MAX : 0; }
   get estProtege() { return performance.now() < this.protege; }
+
+  /** Fin de l'image en cours à l'horloge commune (ms) : les feux y sont accordés. */ get finImage() { return this.fin; }
 
   // --- Physique
   /** `image` : l'instant que le navigateur donne à l'image. La physique avance d'une image à l'autre sur ces instants-là ; dater avec l'heure de l'exécution, qui flotte de quelques millisecondes, déplacerait la voiture de vingt centimètres à 180 km/h. */

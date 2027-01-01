@@ -41,6 +41,8 @@ export function intervenants(p: Palier, o: { circuit: boolean; feu: boolean; epa
 /** Arrivée de la première dépanneuse, s après l'accident : deux à trois minutes, selon la distance de sa base (m). */
 export const DELAI = [120, 180] as const;
 export const delaiDepanneuse = (base: number, x: number) => Math.min(DELAI[1], Math.max(DELAI[0], 60 + base / 14 + 30 * x));
+/** Sur circuit elles attendent tout près, aux voies d'accès : la première arrive en une minute, la suivante peu après, s. */
+export const DELAI_CIRCUIT = 60, SUIVANTE_CIRCUIT = 15;
 /** Dépanneuses au travail en même temps sur une scène ; les suivantes prennent le relais. */
 export const PRESENTES = 2;
 /** Distance du joueur le plus proche, m : au-delà de la première, seule l'horloge avance ; au-delà de la seconde, tout est nettoyé (jamais sur circuit). */
@@ -163,7 +165,7 @@ export class SecoursReels {
       let chemin = s?.chemin ?? this.lieu.chemin(o); const p = chemin && surChemin(chemin, o.x, o.z, chemin.s - 90, chemin.s + 90);
       if (!chemin || !p || p.loin > 22) { this.rejets.add(o); continue; }
       const palier = gravite({ choc: o.choc ?? 0, immobile: Boolean(o.immobile), renverse: Math.abs(Math.sin((o.vol?.roulis ?? 0) / 2)) > 0.4, deuxRoues: this.lieu.deuxRoues(o), travers: tourner(o.cap - p.cap) });
-      if (!s) this.scenes.push((s = { chemin, x: o.x, z: o.z, y: o.y ?? p.y, horloge: o.libre, delai: this.lieu.circuit ? Math.max(DELAI[0], SecoursReels.duree(chemin, 0, chemin.s) + 12) : delaiDepanneuse(chemin.base, this.alea()), appels: 0, palier, dossiers: [], equipe: [], triangle: null }));
+      if (!s) this.scenes.push((s = { chemin, x: o.x, z: o.z, y: o.y ?? p.y, horloge: o.libre, delai: this.lieu.circuit ? DELAI_CIRCUIT : delaiDepanneuse(chemin.base, this.alea()), appels: 0, palier, dossiers: [], equipe: [], triangle: null }));
       o.suivi = true; s.dossiers.push({ o, palier, t: 0, etat: "constat", but: 0, pause: 4 + 4 * this.alea(), camion: null, s: p.s });
       const ordre: Palier[] = ["leger", "moyen", "lourd"]; if (ordre.indexOf(palier) > ordre.indexOf(s.palier)) s.palier = palier;
       s.equipe = intervenants(s.palier, { circuit: this.lieu.circuit, feu: false, epaves: s.dossiers.filter((d) => d.palier !== "leger").length }, () => this.alea()).filter((q) => EN_SERVICE.includes(q));
@@ -232,7 +234,7 @@ export class SecoursReels {
   private appeler(s: Scene, d: Dossier) {
     const k = s.appels++, c: Depanneuse = {
       corps: { type: 0, teinte: 0, nom: "une dépanneuse", secours: true, sens: 1, s: 0, d: 0, vit: 0, freine: false, klaxon: 0, bloque: 0, deport: false, libre: 0, tour: 0, biais: 0, clignotant: 0, x: 0, z: 0, cap: 0, vx: 0, vz: 0, w: 0, m: CAMION.m, I: (CAMION.m * (CAMION.L ** 2 + CAMION.l ** 2)) / 12, dl: DL, dL: DLONG, coin: [0.1, 0.08] },
-      chemin: s.chemin.noeuds.length ? { ...s.chemin, noeuds: s.chemin.noeuds.map((n) => ({ ...n, accorde: false })) } : s.chemin, epave: d.o, scene: s, etat: "route", posee: false, echeance: Math.max(s.delai + k * 30, s.horloge + (k ? 45 : 20)), s: 0, e: 0, t: 0, vit: 0, arret: 0, eArret: 0, attente: 0, depuis: 0, recul: 0, partie: false, remonte: false, lasse: 0, plateau: 0, depart: null };
+      chemin: s.chemin.noeuds.length ? { ...s.chemin, noeuds: s.chemin.noeuds.map((n) => ({ ...n, accorde: false })) } : s.chemin, epave: d.o, scene: s, etat: "route", posee: false, echeance: Math.max(s.delai + k * (this.lieu.circuit ? SUIVANTE_CIRCUIT : 30), s.horloge + (k ? 45 : 20)), s: 0, e: 0, t: 0, vit: 0, arret: 0, eArret: 0, attente: 0, depuis: 0, recul: 0, partie: false, remonte: false, lasse: 0, plateau: 0, depart: null };
     d.camion = c; d.etat = "attend"; this.viser(c, d); this.camions.push(c);
   }
   /** Où s'arrêter : devant l'épave, dans sa propre voie. */
@@ -248,11 +250,12 @@ export class SecoursReels {
     if (c.etat !== "route") { poser(c.arret, c.eArret); return; } // le travail avait commencé pendant que le joueur était loin
     const reste = c.echeance - c.scene.horloge, P = c.chemin.pts; let t = 8, i = rang(c.chemin, c.arret); for (; i > 0 && t < reste; i--) t += (P[i].s - P[i - 1].s) / Math.max(3, P[i].v);
     if (t < reste) return;
-    const corps = this.corpsAutour({ ...c.corps, x: P[i].x, z: P[i].z, y: P[i].y } as Usager, temoins);
+    // Autour de tout le tronçon où elle peut entrer : jamais sur quelqu'un, ni juste devant qui arrive vite.
+    const corps = this.corpsAutour({ ...c.corps, x: P[i].x, z: P[i].z, y: c.chemin.bord ? undefined : P[i].y } as Usager, temoins, c.chemin.bord ? 1300 : 40), surprend = (b: { x: number; z: number; vx: number; vz: number }, p: PointChemin) => { const d = Math.hypot(b.x - p.x, b.z - p.z); return d < 16 || (c.chemin.bord && b.vx * (p.x - b.x) + b.vz * (p.z - b.z) > 0 && d < 5 * Math.hypot(b.vx, b.vz)); };
     // Route courte que le joueur a toute sous les yeux : elle finit par arriver du plus loin possible. Aucune place : elle renonce.
     const tard = c.scene.horloge - c.echeance > 15; if (!this.lieu.circuit && c.scene.horloge - c.echeance > RENONCE) { this.renoncer(c, d); c.partie = true; return; }
     const cache = (x: number, z: number) => !SecoursReels.vu(temoins, x, z), ordre: number[] = []; for (let k = i; k >= 0; k -= 3) if (cache(P[k].x, P[k].z)) ordre.push(k); if (!ordre.length && tard) for (let k = 0; k < i; k += 3) if (SecoursReels.ecart(temoins, P[k].x, P[k].z) > 180) ordre.push(k);
-    for (const k of ordre) { const p = P[k]; if (c.arret - p.s < 60 || corps.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 16)) continue; c.vit = p.v * 0.8; for (const n of c.chemin.noeuds) if (n.s < p.s + 12) n.accorde = true; poser(p.s, 0); return; }
+    for (const k of ordre) { const p = P[k]; if (c.arret - p.s < 60 || corps.some((b) => surprend(b, p))) continue; c.vit = p.v * 0.8; for (const n of c.chemin.noeuds) if (n.s < p.s + 12) n.accorde = true; poser(p.s, 0); return; }
   }
   /** Joueur loin : le travail avance à l'horloge, sans rien calculer d'autre. */
   private veiller(c: Depanneuse, dt: number) {

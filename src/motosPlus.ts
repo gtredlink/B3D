@@ -4,6 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Extension du catalogue motos : mêmes principes que voituresPlus.ts, à partir des 13 motos de référence. */
 import { voixDe } from "./audio/voix.ts";
+import { monterLigne, type IdLigne } from "./echappements.ts";
 import type { FicheMoto, VisuelMoto } from "./motos.ts";
 
 type Reference = "MONO125" | "SUPERMOTARD" | "MONO500" | "ROADSTER" | "TRAIL" | "CUSTOM" | "TRIPLE" | "SUPERSPORT600" | "SPORTIVE" | "R1_CP4" | "PANIGALE_V4" | "GT" | "MOTO_ELEC";
@@ -14,6 +15,8 @@ interface Modele {
   ch: number; masse: number;
   regime?: number; finale?: number; grip?: number;
   visuel: Partial<VisuelMoto>;
+  /** Ligne d'accessoiriste livrée avec la moto ; masse et couple de la ligne restent ceux de la ligne de série. */
+  ligne?: IdLigne;
   plus?: Partial<FicheMoto>;
 }
 
@@ -155,8 +158,8 @@ const MODELES: readonly Modele[] = [
       ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
       primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
     } },
-  { ref: "ROADSTER", id: "mesange_mt18", nom: "Mésange 700 (2018)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La génération 2018 : grand phare taillé en facettes, écopes grillagées, 75 ch et 68 N·m pour 182 kg avec le plein.", ch: 74.8, masse: 182,
-    visuel: { style: "mt", couleur: 0x1a3fc4, accent: 0x15171b, jantes: 0x1c3fc0 },
+  { ref: "ROADSTER", id: "mesange_mt18", nom: "Mésange 700 (2018)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La génération 2018 : grand phare taillé en facettes, écopes grillagées, tout en noir, avec une ligne complète à silencieux court en titane. 76 ch, 180 kg avec le plein.", ch: 74.8, masse: 182, ligne: "skarabec",
+    visuel: { style: "mt", couleur: 0x17181b, accent: 0x15171b, jantes: 0x16171a },
     plus: {
       empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.41,
       couple: [[0, 26], [1500, 44], [3000, 57.5], [4000, 63], [5000, 66], [6500, 68], [7500, 65.5], [9000, 58.3], [9600, 51], [10500, 34]],
@@ -431,4 +434,4 @@ const MODELES: readonly Modele[] = [
       couple: [[0, 72], [2340, 72], [4680, 72], [6500, 51.5], [8300, 40.3], [10100, 33.1], [11900, 28.1], [13700, 24.4], [14600, 9.8]] } },
 ];
 
-export const motosDerivees = (refs: Record<Reference, FicheMoto>): FicheMoto[] => MODELES.map((m) => deriver(refs[m.ref], m));
+export const motosDerivees = (refs: Record<Reference, FicheMoto>): FicheMoto[] => MODELES.map((m) => monterLigne(deriver(refs[m.ref], m), m.ligne));

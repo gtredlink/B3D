@@ -31,6 +31,7 @@ import { filesSeules, estRueUrbaine, riveDe, voieLente, voiesParSens } from "./l
 import { type AireAutoroute, amenagerAires, poserSeparations, type Separations } from "./aires.ts";
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
+import { DEMI_ILOT, longIlot } from "./explo/peages.ts";
 import { auNoeud, limiteLegale, qualifierRoutes, remonterAutoroute } from "./limites.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique } from "./signalisation.ts";
 import { GENRES_MAILLAGE, MAILLAGE, type Maillage } from "./maillage.ts";
@@ -2122,7 +2123,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const demiD = sD ? demi + melange(sD[sIdx], sD[sIdx + 1], t) : demi;
       const demiG = sG ? demi + melange(sG[sIdx], sG[sIdx + 1], t) : demi;
       // Au pied d'un pont, la route s'arrête net à son dernier point : sa largeur ne déborde pas en arrondi sur celle qui passe dessous.
-      let bout = -Infinity; if (explo && r.niveau <= 0 && (sIdx === 0 || sIdx === r.points.length - 2)) { const au = Math.sqrt(Math.max(0, dist * dist - d * d)), n = sIdx === 0 && t < 0.01 ? r.noeudDepart : t > 0.99 ? r.noeudArrivee : undefined; if (au > 0.3 && n !== undefined && piedsDePont().has(n)) bout = au; }
+      let bout = -Infinity; if (explo && r.niveau <= 0 && (sIdx === 0 || sIdx === r.points.length - 2)) { const au = Math.sqrt(Math.max(0, dist * dist - d * d)), n = sIdx === 0 && t < 0.01 ? r.noeudDepart : t > 0.99 ? r.noeudArrivee : undefined; if (au > 0.3 && n !== undefined && piedsDePont().has(n)) bout = au; else if (r.peage) bout = au - demi; } // l'arrondi du bout garde la largeur de la route, jamais celle de l'esplanade
       bestParRoute.set(rIdx, {
         route: r, d, dist, distBord: Math.max(dist - (d >= 0 ? demiD : demiG), bout), demiG, demiD, sIdx, t,
         stabilise: Boolean(r.surLargeurStabilisee && r.surLargeurStabilisee[sIdx]),
@@ -2921,6 +2922,8 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       nom: b.style === "phare" ? "le phare" : b.style === "refuge" ? "le refuge" : b.style === "immeuble" ? "un immeuble" : "un bâtiment",
     });
   }
+  // Péage : on passe entre les îlots ; les bras, eux, se lèvent toujours et n'arrêtent personne.
+  for (const g of donnees.peages ?? []) { for (const q of g.ilots) obstacles.push({ forme: "boite", x: q.x, z: q.z, cap: q.cap, dl: DEMI_ILOT - 0.1, dL: longIlot(g) / 2 + 0.4, nom: "un îlot du péage" }); for (const q of g.panneaux) for (const k of [-0.55, 0.55]) obstacles.push({ x: q.x + Math.cos(q.cap) * k, z: q.z + Math.sin(q.cap) * k, r: 0.08, nom: "un panneau" }); }
   if (aire) obstacles.push(...aire.obstacles);
   for (const a of donnees.aires ?? []) {
     for (const g of a.garees) obstacles.push({ forme: "boite", x: g.x, z: g.z, cap: g.cap, dl: g.l / 2, dL: g.L / 2, nom: "une voiture garée" });
@@ -3263,7 +3266,7 @@ const VOIE_ACCES = 3.5;
  */
 function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, poser: (m: MarquageRoute) => void): [number, number][] {
   const sur = c > 0 ? r.surLargeurD : r.surLargeurG, P = r.points, n = P.length, u = 0.075, plages: [number, number][] = [];
-  if (!sur || !r.terrePlein || !r.autoroute) return plages;
+  if (!sur || !r.terrePlein || !r.autoroute || r.peage) return plages;
   const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / SURLARGEUR)), rampe = /-rampe-/.test(r.id) || Boolean(r.aire), rive = r.terrePlein.demi + 3.5 * voiesParSens(r);
   for (let i = 0; i < n; i++) {
     if (f(i) < 0.05) continue;
@@ -3307,6 +3310,24 @@ function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, pose
  * 6 cm sur les grands axes, 5 cm ailleurs ; axe = 2u, rive = 3u. Rien dans les plateaux de carrefour.
  */
 export function marquagesDeRoute(r: TronconRoute, noeuds: readonly NoeudMonde[]): MarquageRoute[] {
+  const l = marquagesCourants(r, noeuds); return r.peage ? marquagesPeage(r, l, noeuds) : l;
+}
+/** Esplanade d'un péage : les files de la route s'arrêtent à l'évasement, la rive suit le bord, et des lignes continues guident vers chaque couloir. */
+function marquagesPeage(r: TronconRoute, base: readonly MarquageRoute[], noeuds: readonly NoeudMonde[]): MarquageRoute[] {
+  const q = r.peage!, P = r.points, total = P[P.length - 1].s, G = q.gauche ?? q, a = q.s - q.plat - Math.max(q.avant, G.avant), b = q.s + q.plat + Math.max(q.apres, G.apres), tp = r.terrePlein?.demi ?? -1, out: MarquageRoute[] = [], demi = r.largeur / 2;
+  for (const m of base) {
+    if (m.s1 <= a || m.s0 >= b || (tp >= 0 && Math.abs(Math.abs(m.lat) - tp - 0.2) < 0.05)) { out.push(m); continue; }
+    if (m.lat1 !== undefined) continue; if (a - m.s0 > 0.5) out.push({ ...m, s1: a }); if (m.s1 - b > 0.5) out.push({ ...m, s0: b });
+  }
+  const sMin = Math.max(a, (noeuds[r.noeudDepart ?? -1]?.rayon ?? 0) + 1.5), sMax = Math.min(b, total - (noeuds[r.noeudArrivee ?? -1]?.rayon ?? 0) - 1.5), pas = total / (P.length - 1);
+  for (const c of [-1, 1]) { const sur = c > 0 ? r.surLargeurD : r.surLargeurG, lat = (s: number) => { const k = borne(s / pas, 0, P.length - 1.001), i = Math.floor(k); return c * (demi - 0.35 + (sur ? melange(sur[i], sur[i + 1], k - i) : 0)); }; for (let s = sMin; s < sMax - 0.5; s += 6) { const e = Math.min(sMax, s + 6); out.push({ s0: s, s1: e, lat: lat(s), lat1: lat(e), larg: 0.225 }); } }
+  // Entre deux couloirs du même sens : tirets à l'approche, trait plein le long des îlots.
+  const d = [...q.couloirs].sort((x, y) => x - y); for (let i = 1; i < d.length; i++) { const m = (d[i] + d[i - 1]) / 2; if (d[i] - d[i - 1] > 6 || (tp >= 0 && Math.abs(m) < tp + 1)) continue;
+    const L = Math.min(q.plat + 25, q.plat + Math.min(q.avant, q.apres, G.avant, G.apres) * 0.25), trait = (x: number, y: number) => { const u = Math.max(sMin, x), v = Math.min(sMax, y); if (v - u > 0.5) out.push({ s0: u, s1: v, lat: m, larg: 0.15 }); };
+    for (const k of [-1, 1]) { trait(...((k < 0 ? [q.s - 26, q.s - 11] : [q.s + 11, q.s + 26]) as [number, number])); for (let x = 29; x + 3 < L; x += 6.5) trait(q.s + (k < 0 ? -x - 3 : x), q.s + (k < 0 ? -x : x + 3)); } }
+  return out;
+}
+function marquagesCourants(r: TronconRoute, noeuds: readonly NoeudMonde[]): MarquageRoute[] {
   const out: MarquageRoute[] = [];
   if (r.surface !== "bitume" || r.piste) return out;
   const n = r.points.length, total = r.points[n - 1].s, pasR = total / (n - 1), demi = r.largeur / 2;

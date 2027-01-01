@@ -88,11 +88,15 @@ export class ChronoCircuit {
   }
 }
 
+const pasDe = new WeakMap<PointsCircuit, number>();
+/** Plus grand écart entre deux points de suite, mesuré une fois par circuit. */
+function plusGrandPas(c: PointsCircuit): number { let m = pasDe.get(c); if (m === undefined) { m = 0.01; for (let i = 1; i < c.points.length; i++) m = Math.max(m, Math.hypot(c.points[i].x - c.points[i - 1].x, c.points[i].z - c.points[i - 1].z)); pasDe.set(c, (m *= 1.001)); } return m; }
 /** Position sur la boucle : abscisse et distance au bord. `depuis` : dernier rang connu, cherché d'abord autour de lui. */
 export function projeterCircuit(c: PointsCircuit, x: number, z: number, depuis = -1): { i: number; s: number; bord: number } {
   const n = c.points.length, d2 = (i: number) => (c.points[i].x - x) ** 2 + (c.points[i].z - z) ** 2; let i = -1, m = Infinity;
   if (depuis >= 0) for (let k = -30; k <= 30; k++) { const q = (depuis + k + n) % n, d = d2(q); if (d < m) { m = d; i = q; } }
-  if (m > 900) for (let q = 0; q < n; q++) { const d = d2(q); if (d < m) { m = d; i = q; } }
+  // Tout le tour : d'un point au suivant la distance ne change pas de plus d'un pas, ceux qui ne peuvent pas être plus proches sont sautés.
+  if (m > 900) { let r = Math.sqrt(m); const pas = plusGrandPas(c); for (let q = 0; q < n; ) { const d = d2(q), e = Math.sqrt(d); if (d < m) { m = d; i = q; r = e; } q += Math.max(1, Math.floor((e - r) / pas)); } }
   const p = c.points[i], t = (x - p.x) * p.tx + (z - p.z) * p.tz, d = Math.abs((x - p.x) * -p.tz + (z - p.z) * p.tx); return { i, s: p.s + t, bord: d - c.demi[i] };
 }
 

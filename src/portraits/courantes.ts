@@ -50,11 +50,11 @@ function lamesFace(o: Outils, sens: number, xs: readonly (readonly [number, numb
 export const COURANTES: Record<string, Portrait> = {
   mirabelle: {
     // Citadine galbée : bandeau noir d'un phare à l'autre, hanches rondes, vitre arrière qui remonte en virgule, bas de porte gainé.
-    archesPleines: true, pli: 0.012,
+    archesPleines: true, pli: 0.012, sansPoignee: "arriere",
     creux: [[1.95, 0.42, 0.70, 0.11, 0.016]],
     profil: [[0, 0.555], [0.05, 0.680, 0.03], [0.20, 0.778, 0.09], [0.60, 0.888, 0.25], [1.12, 0.985, 0.05], [1.82, 1.350, 0.20], [2.32, 1.448, 0.40], [2.90, 1.426, 0.35], [3.50, 1.336, 0.08], [3.80, 1.035, 0.08], [3.96, 0.915, 0.05], [4.062, 0.745]],
     vitres: [[1.24, 0.950], [1.82, 1.268], [2.07, 1.338], [2.45, 1.352], [2.95, 1.322], [3.24, 1.255], [3.34, 1.180], [3.20, 1.085], [2.30, 0.982]],
-    montants: [[2.30, 2.36, 0.042], [2.98, 3.02, 0.018]], porte: 2.28,
+    montants: [[2.30, 2.36, 0.042], [3.26, 3.10, 0.10]], porte: 2.28,
     visage: (o) => {
       const { zone, trait, rond, flanc, cr } = o;
       const cote: Pt[] = [[-0.1, 0.60], [0.22, 0.625], [0.50, 0.765], [0.46, 0.812], [0.22, 0.812], [-0.1, 0.80]];
@@ -84,6 +84,8 @@ export const COURANTES: Record<string, Portrait> = {
       zone(1, { face: [[-0.1, 0.1], [0.84, 0.1], [0.78, 0.270], [0.52, 0.335], [-0.1, 0.345]] }, M.PLASTIQUE, GRIS_NOIR);
       for (const x of [0.66]) zone(1, { face: R(x, x + 0.12, 0.345, 0.370) }, M.FEU, 0x9a1018);
       cr.plaque(1, 0.510, 0.26, 0.056, P.PC_AR);
+      // Poignée arrière cachée au bout du vitrage.
+      flanc(-1, [[3.19, 1.120], [3.275, 1.150], [3.265, 1.172], [3.175, 1.142]], M.CHROME, 0x3a3f46);
       // Protection de bas de porte à jonc clair.
       flanc(-1, [[1.42, 0.255], [2.96, 0.295], [2.90, 0.385], [1.60, 0.315]], M.PLASTIQUE, NOIR); flanc(-1, [[1.60, 0.315], [2.90, 0.385], [2.90, 0.398], [1.60, 0.328]], M.CHROME, SATIN);
     },
@@ -91,7 +93,7 @@ export const COURANTES: Record<string, Portrait> = {
   },
   pastille: {
     // Tout en rondeurs : feux de jour minces en haut, projecteurs en galet au milieu, coussins dans les portes, pavillon d'une autre teinte.
-    levreBrute: true, pli: 0.010,
+    levreBrute: true, lisereArche: 0.045, pli: 0.010,
     profil: [[0, 0.560], [0.04, 0.720, 0.03], [0.14, 0.840, 0.10], [0.50, 0.950, 0.25], [1.05, 1.020, 0.06], [1.74, 1.372, 0.20], [2.25, 1.474, 0.40], [2.85, 1.452, 0.35], [3.42, 1.370, 0.10], [3.74, 1.060, 0.10], [3.90, 0.920, 0.06], [3.996, 0.760]],
     vitres: [[1.17, 0.990], [1.74, 1.290], [2.00, 1.362], [2.40, 1.378], [2.90, 1.350], [3.16, 1.285], [3.26, 1.180], [3.14, 1.060], [2.25, 1.010]],
     montants: [[2.22, 2.28, 0.045], [2.90, 2.94, 0.018]], porte: 2.20,
@@ -299,11 +301,11 @@ export const COURANTES: Record<string, Portrait> = {
   },
   plai: {
     // SUV robuste et carré : calandre à deux rangées de blocs chromés, sabots gris satinés, enjoliveur vertical d'aile, barres de toit, feux carrés à croix.
-    levreBrute: true, pli: 0.012,
+    archesPeintes: true, pli: 0.012,
     lunette: { face: [[-0.1, 1.175], [0.615, 1.175], [0.620, 1.210], [0.550, 1.500], [-0.1, 1.510]] },
     profil: [[0, 0.720], [0.05, 0.870, 0.03], [0.15, 0.960, 0.07], [0.54, 1.055, 0.20], [1.18, 1.122, 0.05], [1.88, 1.535, 0.16], [2.36, 1.650, 0.40], [3.26, 1.640, 0.35], [3.92, 1.565, 0.07], [4.16, 1.210, 0.06], [4.28, 1.115, 0.05], [4.341, 0.880]],
     vitres: [[1.32, 1.110], [1.88, 1.445], [2.14, 1.522], [2.56, 1.542], [3.26, 1.532], [3.62, 1.495], [3.74, 1.405], [3.64, 1.185], [2.44, 1.125]],
-    montants: [[2.44, 2.48, 0.052], [3.24, 3.28, 0.028]], porte: 2.42,
+    montants: [[2.44, 2.48, 0.052], [3.16, 3.25, 0.055, true]], porte: 2.42,
     visage: (o) => {
       const { zone, trait, rond, flanc, cr } = o;
       // Calandre rectangulaire large à deux rangées de barrettes chromées.
@@ -397,35 +399,35 @@ export const COURANTES: Record<string, Portrait> = {
   },
   rainette: {
     // Mini monovolume 1993 au regard de grenouille : phares globuleux demi-ronds, clignotants orange aux coins, 3 ouïes asymétriques sur le capot, pare-chocs gris anthracite bruts.
-    archesPleines: true, pli: 0.008,
+    archesPleines: true, pli: 0.008, retro: [1, 0.13],
     lunette: { face: [[-0.1, 0.940], [0.540, 0.940], [0.560, 0.975], [0.490, 1.290], [-0.1, 1.310]] },
     profil: [[0, 0.540], [0.04, 0.655, 0.03], [0.14, 0.720, 0.06], [0.44, 0.800, 0.14], [0.72, 0.868, 0.05], [1.48, 1.345, 0.16], [1.94, 1.423, 0.38], [2.56, 1.415, 0.34], [3.08, 1.350, 0.08], [3.26, 0.960, 0.06], [3.38, 0.830, 0.04], [3.433, 0.630]],
     vitres: [[0.84, 0.870], [1.48, 1.258], [1.74, 1.330], [2.16, 1.342], [2.68, 1.326], [2.94, 1.275], [3.04, 1.150], [2.96, 0.940], [1.98, 0.895]],
-    montants: [[2.02, 2.07, 0.052]], porte: 2.00,
+    montants: [[2.05, 2.07, 0.060, true]], porte: 2.00,
     visage: (o) => {
       const { zone, trait, rond, flanc, cr } = o;
-      // Regard de grenouille : grands phares demi-ronds globuleux hauts posés aux coins du capot court, clignotants orange à l'extérieur.
-      const cote: Pt[] = [[-0.1, 0.52], [0.22, 0.54], [0.42, 0.74], [0.36, 0.86], [-0.1, 0.86]];
-      rond(-1, 0.595, 0.695, 0.145, 0.118, M.PLASTIQUE, 0x2a2e35, 18, cote);
-      rond(-1, 0.595, 0.695, 0.128, 0.102, M.CHROME, 0xd8dfe6, 18, cote);
-      rond(-1, 0.590, 0.695, 0.098, 0.076, M.PHARE, BLANC, 16, cote);
-      // Clignotant orange bien marqué en coin extérieur.
-      zone(-1, { face: [[0.705, 0.618], [0.830, 0.640], [0.825, 0.742], [0.715, 0.750]], cote }, M.CLIGNO, ORANGE);
+      // Regard de grenouille : demi-lunes posées sur le pare-chocs, bande orange en bas.
+      const cote: Pt[] = [[-0.1, 0.46], [0.40, 0.46], [0.42, 0.74], [0.36, 0.86], [-0.1, 0.86]];
+      const lune = (r: number, h: number): Pt[] => [[0.600 - r, 0.478], ...Array.from({ length: 11 }, (_, i): Pt => { const t = Math.PI * (1 - i / 10); return [0.600 + Math.cos(t) * r, 0.560 + Math.sin(t) * h]; }), [0.600 + r, 0.478]];
+      zone(-1, { face: lune(0.126, 0.186), cote }, M.PLASTIQUE, 0x2a2e35);
+      zone(-1, { face: lune(0.112, 0.170), cote }, M.CHROME, 0xc3ccd5);
+      rond(-1, 0.600, 0.626, 0.074, 0.072, M.PHARE, BLANC, 16, cote);
+      zone(-1, { face: R(0.489, 0.711, 0.484, 0.534), cote }, M.CLIGNO, ORANGE);
       // Épais pare-chocs avant gris anthracite brut enveloppant avec fente basse souriante.
       zone(-1, { face: [[-0.1, 0.16], [0.90, 0.16], [0.90, 0.455], [0.58, 0.475], [-0.1, 0.480]], cote: [[-0.1, 0.14], [0.42, 0.14], [0.40, 0.44], [-0.1, 0.48]] }, M.PLASTIQUE, 0x454a52);
       zone(-1, { face: [[-0.1, 0.255], [0.460, 0.260], [0.510, 0.305], [0.450, 0.340], [-0.1, 0.345]] }, M.PLASTIQUE, 0x16181c);
       rond(-1, 0, 0.585, 0.036, 0.040, M.CHROME, CHROME, 4);
       cr.plaque(-1, 0.405, 0.25, 0.054, P.PC_AV);
-      // Petits feux arrière carrés horizontaux bas (rouge / ambre-fumé / recul blanc).
-      const cf: Pt[] = [[-0.1, 0.55], [0.22, 0.56], [0.26, 0.79], [-0.1, 0.79]];
-      zone(1, { face: [[0.445, 0.578], [0.785, 0.578], [0.800, 0.770], [0.445, 0.770]], cote: cf }, M.FEU, 0x3b0b0e);
-      zone(1, { face: [[0.455, 0.592], [0.670, 0.592], [0.670, 0.702], [0.455, 0.702]], cote: cf }, M.FEU, VIF);
-      zone(1, { face: [[0.455, 0.708], [0.660, 0.708], [0.660, 0.758], [0.455, 0.758]], cote: cf }, M.CHROME, 0xdfdcdc);
-      zone(1, { face: [[0.676, 0.592], [0.782, 0.592], [0.782, 0.758], [0.676, 0.758]], cote: cf }, M.CLIGNO, ORANGE);
+      // Feux en quart de lune aux coins, posés sur le pare-chocs : coiffe fumée, bas rouge, clignotant rond.
+      const cf: Pt[] = [[-0.1, 0.44], [0.30, 0.44], [0.28, 0.70], [0.20, 0.79], [-0.1, 0.79]];
+      const quart = (e: number): Pt[] => [[0.560 + e, 0.44], [0.560 + e, 0.640 - e], [0.585 + e, 0.720 - e], [0.650, 0.768 - e], [0.740, 0.775 - e], [1.1, 0.735 - e], [1.1, 0.44]];
+      zone(1, { face: quart(0), cote: cf }, M.FEU, 0x4a2226);
+      zone(1, { face: [[0.572, 0.44], [0.572, 0.690], [1.1, 0.690], [1.1, 0.44]], cote: cf }, M.FEU, ROUGE);
+      rond(1, 0.668, 0.610, 0.042, 0.040, M.CLIGNO, ORANGE, 14, cf);
       // Hayon presque vertical et épais pare-chocs arrière gris anthracite brut.
       trait(1, [[-0.1, 0.540], [0.54, 0.545], [0.57, 0.890]], 0.007, M.PLASTIQUE, NOIR);
       zone(1, { face: [[-0.1, 0.16], [0.95, 0.16], [0.95, 0.450], [0.60, 0.470], [-0.1, 0.475]], cote: [[-0.1, 0.14], [0.44, 0.14], [0.42, 0.43], [-0.1, 0.47]] }, M.PLASTIQUE, 0x454a52);
-      cr.plaque(1, 0.365, 0.25, 0.054, P.PC_AR);
+      cr.plaque(1, 0.600, 0.25, 0.054, P.PC_AR);
       // Baguette latérale gris brut entre les deux roues.
       flanc(-1, [[0.96, 0.415], [2.62, 0.435], [2.62, 0.475], [0.96, 0.455]], M.PLASTIQUE, 0x454a52);
     },

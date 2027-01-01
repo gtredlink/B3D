@@ -17,7 +17,8 @@ const PI = Math.PI;
 type V2 = [number, number];
 
 /** Planche, combiné, façade et console. `cadran` pose un compteur vivant, `jauge` un petit cadran à aiguille fixe (écarts au centre du combiné). */
-export function plancheIsar(o: Outils, d: CotesTarn, cadran: (dx: number, r: number, tours: boolean) => void, jauge: (dx: number, dy: number, r: number, angle: number) => void): number[][] {
+export function plancheIsar(o: Outils, d: CotesTarn, cadran: (dx: number, r: number, tours: boolean) => void, jauge: (dx: number, dy: number, r: number, angle: number) => void, sobre = false): number[][] {
+  const DECOR = sobre ? M.PLASTIQUE : M.ALU, TEINTE = sobre ? 0x202126 : TITANE;
   const { so, place, galet } = o, { zAv, zB, yB, yPl, zOeil, xC, yCad, zCad, nx } = d;
   const li = d.demiPlanche * 2 - 0.02, creux = (x: number) => 0.05 * (x / (li * 0.5)) ** 2;
   const profil: V2[] = [[zAv, 0.02], [(zAv + zB) / 2, 0.034], [zB - 0.09, 0.03], [zB - 0.048, 0.016], [zB - 0.03, -0.006], [zB - 0.022, -0.058], [zB - 0.02, -0.104], [zB - 0.034, -0.122], [zB - 0.04, -0.23], [zB - 0.13, -0.31]];
@@ -43,7 +44,7 @@ export function plancheIsar(o: Outils, d: CotesTarn, cadran: (dx: number, r: num
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) pt(i + a, k + b);
     const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); b.computeVertexNormals(); so.geo(b, mat, teinte);
   };
-  bande(0.176, bord - 0.004, -0.099, -0.069, 0.007, M.ALU, TITANE); bande(-bord + 0.004, xC - 0.17, -0.099, -0.069, 0.007, M.ALU, TITANE);
+  bande(0.176, bord - 0.004, -0.099, -0.069, 0.007, DECOR, TEINTE); bande(-bord + 0.004, xC - 0.17, -0.099, -0.069, 0.007, DECOR, TEINTE);
   // Boîte à gants.
   {
     const x0 = 0.2, x1 = bord - 0.07, xm = (x0 + x1) / 2;
@@ -104,7 +105,7 @@ export function plancheIsar(o: Outils, d: CotesTarn, cadran: (dx: number, r: num
   for (const s of [-1, 1]) longeron(so, [P(s * (demiK(bas) - 0.004), bas + 0.03, -0.008), new THREE.Vector3(s * (demiC + 0.008), (pied.y + yC) / 2, (pied.z + zPl0) / 2), new THREE.Vector3(s * (demiC + 0.004), yC + 0.002, zPl0 + 0.03), new THREE.Vector3(s * (demiC + 0.003), yC, zPl1), new THREE.Vector3(s * (demiC + 0.002), yC - 0.008, zFinC + 0.08)], 0.02, 0.046, M.PLASTIQUE, BAS);
   // Platine de titane, soufflet plissé, levier court à pommeau de cuir et calotte satinée.
   const zL = (zPl0 + zPl1) / 2, plat = (x: number, z: number, dy = 0) => place(x, yC + dy, z, -PI / 2);
-  so.geo(plaque(rect(0.148, zPl1 - zPl0), 0.012, 0.005), M.ALU, TITANE, plat(0, zL, -0.001)); so.geo(plaque(rect(0.098, 0.158), 0.016, 0.0015), M.PLASTIQUE, FOND, plat(0, zL - 0.018, 0.004));
+  so.geo(plaque(rect(0.148, zPl1 - zPl0), 0.012, 0.005), DECOR, TEINTE, plat(0, zL, -0.001)); so.geo(plaque(rect(0.098, 0.158), 0.016, 0.0015), M.PLASTIQUE, FOND, plat(0, zL - 0.018, 0.004));
   for (const [r0, r1, y, h] of [[0.036, 0.05, 0.02, 0.028], [0.026, 0.038, 0.045, 0.022], [0.0145, 0.027, 0.069, 0.026]]) so.geo(new THREE.CylinderGeometry(r0, r1, h, 12).scale(0.92, 1, 1.3), M.TISSU, CUIR, place(0, yC + y, zL - 0.018));
   for (const s of [-1, 1]) so.geo(new THREE.BoxGeometry(0.0018, 0.07, 0.0018), M.TISSU, FIL, place(s * 0.014, yC + 0.046, zL + 0.0215, -0.5, 0, s * 0.12));
   so.geo(new THREE.CylinderGeometry(0.0115, 0.0155, 0.022, 12), M.ALU, ALU, place(0, yC + 0.088, zL - 0.019)); so.geo(new THREE.SphereGeometry(0.0245, 12, 8).scale(0.96, 1.12, 1.05), M.TISSU, CUIR, place(0, yC + 0.121, zL - 0.02));
@@ -127,7 +128,7 @@ export function plancheIsar(o: Outils, d: CotesTarn, cadran: (dx: number, r: num
 }
 
 /** Volant épais gainé de cuir : coussin rond bombé, deux branches à touches, branche basse satinée fendue. Dans son plan, face à +z. */
-export function volantIsar(o: Outils, vo: Soupe, R: number) {
+export function volantIsar(o: Outils, vo: Soupe, R: number, sobre = false) {
   const { place } = o, jante = new THREE.TorusGeometry(R, 0.0178, 7, 28), q = jante.getAttribute("position");
   // Appuis de pouce au-dessus des branches.
   for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), a = Math.atan2(y, x), b = Math.max(0, 1 - Math.abs(Math.abs(a - PI / 2) - 1.13) / 0.3), e = 1 - (0.004 * b * b * (3 - 2 * b)) / Math.hypot(x, y); q.setXY(i, x * e, y * e); }
@@ -140,20 +141,23 @@ export function volantIsar(o: Outils, vo: Soupe, R: number) {
   for (const s of [-1, 1]) {
     const f = (p: V2[]) => (s > 0 ? p : p.map(([x, y]) => [-x, y] as V2).reverse()), x1 = R - 0.008;
     vo.geo(plaque(f([[0.052, -0.036], [x1, -0.014], [x1, 0.026], [0.052, 0.022]]), 0.008, 0.013, 3), M.PLASTIQUE, 0x17181b, place(0, 0, 0.002));
-    // Pavé de touches cerclé de satin.
+    // Pavé de touches cerclé de satin ; aucune touche au volant avant la fin des années 90.
+    if (!sobre) {
     const pave: V2[] = [[0.078, -0.0195], [x1 - 0.022, -0.0075], [x1 - 0.022, 0.0185], [0.078, 0.0165]]; vo.geo(plaque(f(pave), 0.006, 0.003), M.PLASTIQUE, 0x24262b, place(0, 0, 0.0145)); vo.geo(cadre(f(pave), 0.006, 0.0022, 0.0036), M.ALU, 0x868b94, place(0, 0, 0.0151));
     for (const [x, y] of [[0.0955, 0.0065], [0.0955, -0.0055], [0.1205, 0.008], [0.1205, -0.0025]]) vo.geo(new THREE.PlaneGeometry(0.0085, 0.0018), M.TISSU, 0xc3c9d1, place(s * x, y, 0.0181));
+    }
     // Branche basse : deux lames satinées et leur jour.
-    vo.geo(plaque(f([[0.0075, -R + 0.01], [0.03, -R + 0.013], [0.036, -0.05], [0.0095, -0.058]]), 0.004, 0.012), M.ALU, 0x777c85, place(0, 0, 0.004));
+    vo.geo(plaque(f([[0.0075, -R + 0.01], [0.03, -R + 0.013], [0.036, -0.05], [0.0095, -0.058]]), 0.004, 0.012), sobre ? M.PLASTIQUE : M.ALU, sobre ? 0x17181b : 0x777c85, place(0, 0, 0.004));
   }
   vo.geo(plaque([[-0.012, -R + 0.01], [0.012, -R + 0.01], [0.013, -0.056], [-0.013, -0.056]], 0.002, 0.006), M.PLASTIQUE, NOIR, place(0, 0, 0.003));
 }
 
 /** Contre-porte : bandeau de titane, accoudoir tendu d'une seule courbe avec sa poignée de tirage, bac et haut-parleurs. `x` : face intérieure du panneau. */
-export function porteIsar(o: Outils, s: number, x: number, yPl: number, hP: number, z0: number, z1: number, zOeil: number) {
+export function porteIsar(o: Outils, s: number, x: number, yPl: number, hP: number, z0: number, z1: number, zOeil: number, sobre = false) {
+  const DECOR = sobre ? M.PLASTIQUE : M.ALU, TEINTE = sobre ? 0x202126 : TITANE;
   const { so, place, galet } = o, l = z1 - z0, zc = (z0 + z1) / 2, f = (e: number) => s * (x - e), y = (k: number) => yPl + 0.02 + hP * k, zH = Math.max(z0 + 0.2, zOeil - 0.34);
   so.geo(galet(0.026, hP * 0.2, l * 0.98, 0.01), M.PLASTIQUE, MOUSSE, place(f(0.022), y(0.89), zc));
-  so.geo(new THREE.BoxGeometry(0.012, 0.028, l * 0.84), M.ALU, TITANE, place(f(0.027), y(0.735), zc)); so.geo(new THREE.BoxGeometry(0.004, 0.0022, l * 0.84), M.PLASTIQUE, FOND, place(f(0.0325), y(0.735) - 0.0165, zc));
+  so.geo(new THREE.BoxGeometry(0.012, 0.028, l * 0.84), DECOR, TEINTE, place(f(0.027), y(0.735), zc)); so.geo(new THREE.BoxGeometry(0.004, 0.0022, l * 0.84), M.PLASTIQUE, FOND, place(f(0.0325), y(0.735) - 0.0165, zc));
   // Palette d'ouverture dans sa cuvette.
   so.geo(new THREE.BoxGeometry(0.012, 0.04, 0.125), M.PLASTIQUE, FOND, place(f(0.029), y(0.735) + 0.001, zH)); so.geo(galet(0.013, 0.017, 0.096, 0.005), M.ALU, 0xc6cad0, place(f(0.0395), y(0.735) + 0.004, zH + 0.006));
   // Panneau de cuir, accoudoir et tirette courbe.

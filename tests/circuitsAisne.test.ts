@@ -26,6 +26,7 @@ const CIRCUITS = [
   { id: "reel-tardenois", dossier: "public/cartes/tardenois", refLong: 3305, ligne: 380, bacs: 7, barriere: 15, longMin: 3200, lMin: 9.5, lMax: 12.5 },
   { id: "reel-vesle", dossier: "public/cartes/vesle", refLong: 8302, ligne: 772, bacs: 0, barriere: 2.5, longMin: 8200, lMin: 8.2, lMax: 11.2 },
   { id: "reel-rouvraie", dossier: "public/cartes/rouvraie", refLong: 6542, ligne: 738, bacs: 0, barriere: 2.5, longMin: 6400, lMin: 8.2, lMax: 11.2 },
+  { id: "reel-genevriers", dossier: "public/cartes/genevriers", refLong: 3801, ligne: 945, bacs: 7, barriere: 2.5, longMin: 3700, lMin: 11.8, lMax: 12.2 },
 ] as const;
 
 for (const cfg of CIRCUITS) {

@@ -16,8 +16,8 @@ export default defineConfig({
   worker: { rolldownOptions: { output: { postBanner: BANNIERE } } },
   base: "./",
   plugins: [{ name: "politique-de-contenu", apply: "build", transformIndexHtml: poserPolitique },
-    // Lue par le jeu installé avant une partie à plusieurs (`src/miseAJour.ts`).
-    { name: "version", apply: "build", generateBundle() { this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: VERSION, licence: "GPL-3.0-only", source: ORIGINE }) }); } }],
+    // Lue par le jeu installé avant une partie à plusieurs (`src/miseAJour.ts`) et pour se mettre à jour. `bureau` : plus ancienne application capable de faire tourner ce jeu (`bureau/miseajour.cjs`).
+    { name: "version", apply: "build", generateBundle() { this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: VERSION, bureau: "0.1.83", licence: "GPL-3.0-only", source: ORIGINE }) }); } }],
   // Numéro de version affiché dans le menu : celui de l'application de bureau, publiée en même temps que le site.
   define: { __VERSION__: JSON.stringify(VERSION) },
   build: {

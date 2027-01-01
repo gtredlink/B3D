@@ -16,6 +16,7 @@ import { type Annonce, avancerAnnonce, lireAnnonce, publier } from "./revente.ts
 import { choixUsine, type ChoixUsine } from "./teintesUsine.ts";
 import { lirePerte, type Perte } from "./epave.ts";
 import { type IdEnseigne, remiser } from "./enseignes.ts";
+import { LIGNES, LIGNES_POUR, monterLigne, type Echappement, type IdLigne } from "./echappements.ts";
 import { carnetNeuf, lireCarnet, LISTE_ELECS, type Carnet, type Elec, type Organe } from "./usure.ts";
 import { DIFFICULTES, type Assurance } from "./valeur.ts";
 import { lirePolice, type Police } from "./assurance.ts";
@@ -166,7 +167,7 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   kongque450rl: [{ nom: "Blanc rallye", couleur: 0xeef0f2, accent: 0xd3202c, jantes: 0x16171a }, { nom: "Noir désert", couleur: 0x1d1f22, accent: 0xd3202c, jantes: 0x16171a }],
   kongque800: [{ nom: "Blanc et or", couleur: 0xeef0f2, accent: 0xc9252d, jantes: 0xc39a3e }, { nom: "Gris ardoise", couleur: 0x5e646b, accent: 0x16171a, jantes: 0xc39a3e }],
   cuiniao450t: [{ nom: "Bleu brise", couleur: 0x2a4f8f, accent: 0x9fa6ad, jantes: 0x17181b }, { nom: "Noir étoilé", couleur: 0x1b1d22, accent: 0xc9a13b, jantes: 0x17181b }],
-  mesange_mt18: [{ nom: "Gris et rouge", couleur: 0xb9bdc1, accent: 0x15171b, jantes: 0xe2301c }, { nom: "Noir et jaune", couleur: 0x25272b, accent: 0x15171b, jantes: 0xc6df2a }, { nom: "Noir mat", couleur: 0x17181b, accent: 0x15171b, jantes: 0x1b1d21 }],
+  mesange_mt18: [{ nom: "Gris et rouge", couleur: 0xb9bdc1, accent: 0x15171b, jantes: 0xe2301c }, { nom: "Noir et jaune", couleur: 0x25272b, accent: 0x15171b, jantes: 0xc6df2a }, { nom: "Bleu course", couleur: 0x1a3fc4, accent: 0x15171b, jantes: 0x1c3fc0 }],
   mesange_mt: [{ nom: "Bleu course", couleur: 0x1a3fa8, accent: 0x15171b, jantes: 0x2456d6 }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
   supersport600: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0xc9a13b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
   r1_cp4: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0x17181b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
@@ -208,6 +209,8 @@ export interface PreparationVehicule {
   autonome?: boolean;
   /** Boîtier éthanol monté ; une fois payé, il se démonte et se remonte sans frais. */
   ethanol?: boolean; ethanolAchete?: boolean;
+  /** Ligne d'échappement à la place de celle d'origine (motos, `echappements.ts`) ; une fois payée, elle se démonte et se remonte sans frais. */
+  echappement?: Echappement; echappementsAchetes?: IdLigne[];
   /** Pneus montés à la place de ceux d'origine, et jeux rangés au garage (voitures, `pneumatiques.ts`). */
   monte?: Monte;
   jeux?: JeuPneus[];
@@ -247,6 +250,7 @@ export function lirePreparation(x: unknown): PreparationVehicule {
     monte: lireMonte(p.monte), jeux: p.jeux === undefined ? undefined : lireJeux(p.jeux),
     ...(p.autonome === undefined ? {} : { autonome: p.autonome === true }),
     ...(p.ethanol === undefined ? {} : { ethanol: p.ethanol === true }), ...(p.ethanolAchete === undefined ? {} : { ethanolAchete: p.ethanolAchete === true }),
+    ...(p.echappementsAchetes === undefined ? {} : { echappementsAchetes: Array.isArray(p.echappementsAchetes) ? p.echappementsAchetes : [] }),
     ...(p.servicesAchetes === undefined ? {} : { servicesAchetes: Array.isArray(p.servicesAchetes) ? p.servicesAchetes : [] }),
   };
 }
@@ -288,8 +292,9 @@ export function etagerBoite(f: { rapports: readonly number[]; finale: number; pr
 }
 
 /** Applique une préparation à une fiche moto SANS muter l'objet d'origine. */
-export function appliquerPreparationMoto(base: FicheMoto, prep?: PreparationVehicule): FicheMoto {
-  if (!prep) return base;
+export function appliquerPreparationMoto(origine: FicheMoto, prep?: PreparationVehicule): FicheMoto {
+  if (!prep) return origine;
+  const base = monterLigne(origine, prep.echappement);
   const p = prep.pieces;
   const nMot = niv(p.moteur), nTur = niv(p.turbo), nPoi = niv(p.poids), nTra = niv(p.transmission);
   const nPne = niv(p.pneus), nFre = niv(p.freins), nCha = niv(p.chassis);
@@ -591,7 +596,7 @@ export class GestionnaireGarage {
   get ancienne() { return !this.illimite && this.etat.possedes === undefined; }
   /** Garde au joueur d'une ancienne partie ses véhicules du moment et tous ceux qu'il a préparés. */
   convertir(actuels: readonly [GenreVehicule, string][]) {
-    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length || p.autonome || p.ethanolAchete).map(([c]) => c);
+    const prepares = Object.entries(this.etat.preparations).filter(([, p]) => Object.values(p.debloque ?? {}).some((n) => n > 0) || p.couleursAchetees?.length || p.jantesAchetees?.length || p.accentsAchetes?.length || p.aileronAchete || p.servicesAchetes?.length || p.autonome || p.ethanolAchete || p.echappementsAchetes?.length).map(([c]) => c);
     this.etat.possedes = [...new Set([...actuels.map(([g, id]) => this.cleVeh(g, id)), ...prepares])];
     this.sauver();
   }
@@ -799,6 +804,17 @@ export class GestionnaireGarage {
     if (monter && !peutConvertir({ genre: "voiture", fiche: f }, this.carnet("voiture", id).annee)) return { ok: false, raison: "Ce véhicule ne peut pas être converti à l'éthanol" };
     if (monter && !this.ethanolAcquis(id)) { const prix = remiser(PRIX_ETHANOL, this.tarif); if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix.toLocaleString("fr-FR")} €)` }; p.ethanolAchete = true; }
     p.ethanol = monter; this.sauver(); return { ok: true };
+  }
+
+  /** Ligne déjà payée, livrée avec la moto, ou de série. */
+  ligneAcquise(id: string, l: Echappement | null) { return this.illimite || l === null || l === "serie" || MOTOS.find((m) => m.id === id)?.echappement === l || (this.preparation("moto", id).echappementsAchetes ?? []).includes(l); }
+  /** Monte une ligne d'échappement ; `null` rend celle d'origine. Payée une fois, elle se remonte sans frais. */
+  reglerEchappement(id: string, l: Echappement | null): { ok: boolean; raison?: string } {
+    const p = this.preparation("moto", id);
+    if (l !== null && l !== "serie" && !LIGNES_POUR[id]?.includes(l)) return { ok: false, raison: "Cette ligne ne se monte pas sur cette moto" };
+    if (l !== null && l !== "serie" && !this.ligneAcquise(id, l)) { const prix = remiser(LIGNES[l].prix, this.tarif); if (!this.depenser(prix)) return { ok: false, raison: `Crédits insuffisants (${prix.toLocaleString("fr-FR")} €)` }; (p.echappementsAchetes ??= []).push(l); }
+    if (l === null) delete p.echappement; else p.echappement = l;
+    this.sauver(); return { ok: true };
   }
 
   serviceAcquis(id: string, s: Service) { return this.illimite || (this.preparation("voiture", id).servicesAchetes ?? []).includes(s); }

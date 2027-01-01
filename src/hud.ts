@@ -12,7 +12,7 @@ import { chargeVisible } from "./panneauEnergie.ts";
 import { enseigneDe, estStands, estTuning, garagesPour } from "./enseignes.ts";
 import { accrocher, prises, toucher } from "./acces.ts";
 import { type Cible, CALQUES, ciblesDe, dessinerReperes, disposer, type RepereCarte, type VueReperes } from "./reperesCarte.ts";
-import type { Carte } from "./carte/types.ts";
+import type { Apercu, Carte } from "./carte/types.ts";
 import type { EtatDegats } from "./degats.ts";
 import { garageProche } from "./garage.ts";
 import { MODES_BOITE } from "./physique/boite.ts";
@@ -1164,7 +1164,7 @@ export class Hud {
       pyInfo += 17 * dpr;
     }
     const gp = garageProche(m.x, m.z, garagesPour(ctx.carte.garages, m.genre));
-    if (gp && gp.dist < 450) {
+    if (gp && gp.dist < 450 && !(estStands(gp.garage) && ctx.carte.enceinte && !ctx.carte.enceinte(m.x, m.z, m.y, true))) { // de la route, les stands du circuit ne sont pas un garage
       const gDist = estStands(gp.garage) ? `Stands ${Math.round(gp.dist)} m` : `Garage ${Math.round(gp.dist)} m`;
       c.strokeText(gDist, mx + 2 * dpr, pyInfo);
       c.fillStyle = "#68b0ff";
@@ -1180,10 +1180,14 @@ let cacheFondCarte: { cle: string; canvas: HTMLCanvasElement } | null = null;
 
 /** Cadrage de la grande carte : centré sur le réseau, puis agrandi à la molette ou au pincement et déplacé en glissant. */
 const vueCarte = { carte: null as Carte | null, version: 0 as number | undefined, x: 0, z: 0, rayon: 1, zoom: 1, geste: false };
+/** Le fond de toute la zone vient d'arriver : la carte ouverte se recadre dessus. */
+const apercuLu = () => { vueCarte.carte = null; redessinerCarte?.(); };
 function cadrerCarte(carte: Carte) {
   if (vueCarte.carte === carte && vueCarte.version === carte.version) return;
   // Zone glissante : la carte a changé sous la même vue ; le zoom reste, le centre suit le joueur.
   if (vueCarte.carte === carte && carte.centre) { Object.assign(vueCarte, { version: carte.version }); return; }
+  const a = carte.apercu?.(apercuLu);
+  if (a) { const c = carte.centre!(), dedans = Math.abs(c.x - a.x - a.taille / 2) < a.taille / 2 && Math.abs(c.z - a.z - a.taille / 2) < a.taille / 2; Object.assign(vueCarte, { carte, version: carte.version, rayon: a.taille / 2 + 400, zoom: 1, ...(dedans ? { x: a.x + a.taille / 2, z: a.z + a.taille / 2 } : c) }); return; }
   Object.assign(vueCarte, { carte, version: carte.version, x: 0, z: 0, rayon: carte.rayon * 0.94, zoom: 1, ...carte.centre?.() });
   if (carte.centre) return;
   if (carte.estPiste) { Object.assign(vueCarte, { x: 715, z: -160, rayon: 880 }); return; }
@@ -1212,13 +1216,26 @@ function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: 
   for (let py = 0; py < H; py += pas) {
     let debut = 0, avant = "mer";
     for (let px = 0; ; px += pas) {
-      const wx = X(px + pas / 2), wz = Z(py + pas / 2), b = px >= W ? "" : carte.horsZone?.(wx, wz) || carte.enAttente?.(wx, wz) ? "vide" : carte.lireBiome(wx, wz);
+      const wx = X(px + pas / 2), wz = Z(py + pas / 2), b = px >= W ? "" : carte.enAttente?.(wx, wz) && carte.apercu ? "rien" : carte.horsZone?.(wx, wz) || carte.enAttente?.(wx, wz) ? "vide" : carte.lireBiome(wx, wz);
       if (b === avant) continue;
-      if (px > debut) { c.fillStyle = TEINTES_BIOME[avant] ?? TEINTES_BIOME.plaine; c.fillRect(debut, py, px - debut, pas); }
+      if (px > debut && avant !== "rien") { c.fillStyle = TEINTES_BIOME[avant] ?? TEINTES_BIOME.plaine; c.fillRect(debut, py, px - debut, pas); }
       if (px >= W) break;
       debut = px; avant = b;
     }
   }
+}
+/** Toute la zone sous les tuiles présentes : image du sol, et tracés en mètres refaits seulement quand la zone glisse. */
+let fondZone: { a: Apercu; version: number | undefined; sol: HTMLCanvasElement; traits: [importante: boolean, Path2D][] } | null = null;
+function peindreApercu(c: CanvasRenderingContext2D, carte: Carte, a: Apercu, toX: (x: number) => number, toY: (z: number) => number, scale: number, routes: number) {
+  if (fondZone?.a !== a) { const sol = document.createElement("canvas"); sol.width = sol.height = a.cote; const q = sol.getContext("2d")!; a.biomes.forEach((b, i) => { q.fillStyle = b === "vide" ? "#8a8578" : TEINTES_BIOME[b]; q.fillRect(i % a.cote, Math.floor(i / a.cote), 1, 1); }); fondZone = { a, version: NaN, sol, traits: [] }; }
+  if (!routes) { c.imageSmoothingEnabled = true; c.drawImage(fondZone.sol, toX(a.x), toY(a.z), a.taille * scale, a.taille * scale); return; }
+  if (fondZone.version !== carte.version) {
+    const grand = new Path2D(), petit = new Path2D(); fondZone.version = carte.version; fondZone.traits = [[false, petit], [true, grand]];
+    for (const r of a.routes) { const t = r.importance <= 3 ? grand : petit; let suite = false; r.points.forEach(([x, z], i) => { if (!i) return; const [u, w] = r.points[i - 1]; if (carte.enAttente && !carte.enAttente((x + u) / 2, (z + w) / 2)) { suite = false; return; } if (!suite) t.moveTo(u, w); t.lineTo(x, z); suite = true; }); }
+  }
+  c.save(); c.transform(scale, 0, 0, scale, toX(0), toY(0)); c.lineCap = c.lineJoin = "round";
+  for (const [fort, p] of fondZone.traits) { const l = (fort ? 1.5 : 0.7) * routes; c.strokeStyle = "#1b2432"; c.lineWidth = (l + routes * 0.5) / scale; if (fort) c.stroke(p); c.strokeStyle = fort ? "#ffffff" : "rgba(255, 255, 255, 0.55)"; c.lineWidth = l / scale; c.stroke(p); }
+  c.restore();
 }
 let redessinerCarte: (() => void) | null = null;
 /** Repères de lieux posés au dernier dessin, position de la souris (px d'écran dans la toile) et repère qu'elle survole. */
@@ -1335,7 +1352,7 @@ export function dessinerGrandeCarte(
   ecouterCarte(canvas);
   repereCarte = repere;
   redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere, dangers); };
-  const zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
+  const apercu = carte.apercu?.(apercuLu) ?? null, zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
   const cx = W / 2;
   const cy = H / 2;
   const offX = vueCarte.x, offZ = vueCarte.z;
@@ -1356,10 +1373,12 @@ export function dessinerGrandeCarte(
   c.fillStyle = carte.estPiste ? "#3d5736" : mer;
   c.fillRect(0, 0, W, H);
   if (!carte.estPiste) {
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; if (apercu) peindreApercu(c, carte, apercu, toX, toY, scale, 0);
     c.drawImage(cacheFondCarte.canvas, toX(fond.x - carte.rayon), toY(fond.z - carte.rayon), 2 * carte.rayon * scale, 2 * carte.rayon * scale);
-    if ((zoom > 1.4 || carte.circuit?.karting || (carte.circuit && carte.rayon < 4000)) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
+    if ((zoom > 1.4 || carte.circuit?.karting || (carte.circuit && carte.rayon < 4000)) && !vueCarte.geste) { c.fillStyle = mer; c.fillRect(0, 0, W, H); if (apercu) peindreApercu(c, carte, apercu, toX, toY, scale, 0); peindreBiomes(c, carte, W, H, Math.max(3, Math.round(3 * dpr)), (px) => (px - cx) / scale + offX, (py) => (py - cy) / scale + offZ); }
   }
+
+  if (apercu) peindreApercu(c, carte, apercu, toX, toY, scale, dpr * borne(0.55 + zoom * 0.2, 0.75, 2.6));
 
   // Réseau : bordures, puis chaussées, puis axes. Tracé route par route, les carrefours paraissaient coupés.
   const teinte = (r: Carte["routes"][number]) => r.niveau < 0 ? "#b8c0cc"

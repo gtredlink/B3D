@@ -6,15 +6,20 @@
  * Tuiles (format `tuile.ts`) -> `DonneesMonde` d'une tuile. Fonction pure, sans DOM ni horloge ni hasard ; les tuiles voisines
  * ne servent qu'au sol et aux raccords.
  */
+import { habiller } from "./architecture.ts";
 import { MarquesNettes } from "./marquesNettes.ts";
 import { habillerGarages, type IdEnseigne } from "../../enseignes.ts";
 import type { Garage } from "../../garage.ts";
 import type { PointRelais } from "../../livraisons.ts";
 import { borne, lisse, melange } from "../../physique/maths.ts";
 import type { Station } from "../../stations.ts";
+import { versDegres } from "./projection.ts";
+import { type GareLue, poserPeages } from "./peages.ts";
 import { codes, SURFACES, TAILLE_TUILE, type IndexReel, type TuileReelle } from "./tuile.ts";
 import type { BatimentMonde, Biome, DonneesMonde, NoeudMonde, PointRoute, TronconRoute } from "../types.ts";
 
+/** La conversion appelle « Autoroute » toute voie de premier rang. Ce mot reste aux numéros d'autoroute ; le reste est une voie rapide (B 258, N 104, bretelle sans numéro). */
+export const nomRoute = (n: string) => n.replace(/^Autoroute(?= [^AEM]| [AEM][^ \d]|$)/, "Voie rapide");
 export interface EauReelle { cle?: string; contour: [number, number][]; y: number; x0: number; x1: number; z0: number; z1: number }
 /** Ce qu'un lieu réel ajoute au contrat commun ; sa présence règle aussi le terrain fin et les raccords serrés. */
 export interface ComplementExplo {
@@ -28,7 +33,14 @@ export interface ComplementExplo {
 }
 const tirer = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123; return s - Math.floor(s); };
 const DEMI_TP = 1.5, AIRES = [{ prof: 12.5, plat: 22, biseau: 12, dec: 7.5 }, { prof: 11.4, plat: 20, biseau: 12, dec: 8 }, { prof: 5.6, plat: 12, biseau: 7, dec: 3.4 }];
-const BRIQUES = [0xb9694f, 0xa9583f, 0xc47c5e, 0x9c5442, 0xc98f6e], CLAIRS = [0xe9dcc2, 0xdccbb0, 0xe4e0d6, 0xd2d7da, 0xead9c0], PIERRES = [0xe6ddc8, 0xd9d2c2, 0xdfe1e2, 0xd8b9a0, 0xc99a80], TUILES = [0xa34a36, 0x8f4434, 0x4d5661, 0x59626d, 0x6a4a40], CULTURES: [number, number, number][] = [[0.20, 0.35, 0.085], [0.25, 0.40, 0.10], [0.27, 0.19, 0.11], [0.29, 0.31, 0.12], [0.16, 0.30, 0.07], [0.23, 0.36, 0.09], [0.21, 0.38, 0.11]];
+const CULTURES: [number, number, number][] = [[0.20, 0.35, 0.085], [0.25, 0.40, 0.10], [0.27, 0.19, 0.11], [0.29, 0.31, 0.12], [0.16, 0.30, 0.07], [0.23, 0.36, 0.09], [0.21, 0.38, 0.11]];
+
+/** Pays de brique : plaine du Nord, Flandres, Pays-Bas, Angleterre, nord de l'Allemagne ; et Toulousain, plus discret. Centre (degrés), demi-axes, part des maisons. Ailleurs, une façade sur douze. */
+const PAYS_BRIQUE = [[50.55, 3.1, 0.95, 1.9, 0.6], [52.2, 5.2, 1.5, 2.2, 0.6], [52.6, -1.2, 2.2, 2.6, 0.6], [53.2, 9, 1.4, 3, 0.55], [43.6, 1.45, 0.45, 0.7, 0.35]];
+/** Part des maisons en brique apparente à un endroit ; elle baisse doucement jusqu'aux bords de chaque pays. */
+export function partBrique(lat: number, lon: number): number {
+  let m = 0.08; for (const [a, o, da, d, p] of PAYS_BRIQUE) { const r = Math.hypot((lat - a) / da, (lon - o) / d); m = Math.max(m, p * Math.min(1, Math.max(0, (1.25 - r) / 0.5))); } return m;
+}
 
 /** `cible` : la seule tuile construite, les huit autour ne servant qu'au sol et aux raccords. */
 export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, TuileReelle>, cible?: string): Generator<void, DonneesMonde> {
@@ -79,6 +91,24 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   // Une bretelle longe l'autoroute sur une centaine de mètres : pas de dévers tant que leurs deux chaussées se touchent.
   const plat = (k: number | undefined) => { const nd = noeuds[k ?? -1]; return !nd ? 0 : nd.voie && !nd.rayon && (nbBras.get(k!) ?? 0) > 2 ? 110 : nd.rayon ?? 0; };
   const routes: TronconRoute[] = []; let tour = 0;
+  // ----- Gares de péage des neuf tuiles : une plateforme peut commencer loin de sa barrière -----
+  const gares: GareLue[] = []; for (const [cle, t] of tuiles) { const o = coin(cle); for (const [x, z, cap, avant, arriere, large, ...passages] of t.peages ?? []) { const g = { cle: `${cle}-${x}-${z}`, x: o.x + x / 100, z: o.z + z / 100, ux: Math.sin(cap / 1e4), uz: -Math.cos(cap / 1e4), avant: avant / 10, arriere: arriere / 10, large: large / 10, passages: passages.map((d) => d / 10) }; if (!gares.some((q) => Math.hypot(q.x - g.x, q.z - g.z) < 60)) gares.push(g); } } gares.sort((a, b) => (a.cle < b.cle ? -1 : 1));
+  const presGare = (q: { x: number; z: number }) => gares.some((g) => Math.abs(q.x - g.x) < 620 && Math.abs(q.z - g.z) < 620), lointaines = new Set<TronconRoute>();
+  // Largeur qui change d'un tronçon au suivant, sans carrefour : le plus étroit s'élargit peu à peu jusqu'à l'autre. Lu sur les tuiles entières, donc pareil des deux côtés d'une limite.
+  const arrivees = new Map<string, { id: string; l: number; genre: number }[]>(); for (const [id, l] of morceaux) { const r = l[0].r, tp = (r[7] & 2) !== 0, genre = tp ? 2 : r[7] & 1 ? 1 : 0; for (const k of [r[1], r[2]]) { const q = { id, l: r[5] / 10 + (tp ? 2.7 : 0), genre }, a = arrivees.get(k); if (a) a.push(q); else arrivees.set(k, [q]); } }
+  const sansPlateau = new Set<string>(); for (const t of tuiles.values()) for (const n of t.noeuds) if (!n[4]) sansPlateau.add(n[0]);
+  /** Ce qui manque de chaque côté de `id` au droit du nœud `k`, m. */
+  const marche = (id: string, k: string, large: number, genre: number) => {
+    if (!sansPlateau.has(k)) return 0; const l = (arrivees.get(k) ?? []).filter((q) => q.id !== id), tp = l.filter((q) => q.genre === 2), meme = l.filter((q) => q.genre === genre);
+    if (genre === 1 && tp.length === 1) return Math.max(0, (tp[0].l / 2 - DEMI_TP - large) / 2); // une chaussée seule prolonge la moitié de la voie rapide
+    return (genre !== 1 && l.length === 1 && l[0].genre !== 1) ? Math.max(0, (l[0].l - large) / 2) : meme.length === 1 && (genre === 2 || l.length === 1) ? Math.max(0, (meme[0].l - large) / 2) : 0;
+  };
+  // Un pont ne s'évase pas : il prend d'un bout à l'autre la largeur de la chaussée la plus large qu'il prolonge (3,5 m de plus au maximum).
+  const ponts = new Map<string, number>(); for (let t = 0; t < 2; t++) for (const [id, l] of morceaux) { const r = l[0].r; if (!r[10]) continue; const tp = (r[7] & 2) !== 0, large = r[5] / 10 + (tp ? 2.7 : 0) + (ponts.get(id) ?? 0), g = tp ? 2 : r[7] & 1, e = Math.min(3.5 - (ponts.get(id) ?? 0), 2 * Math.max(marche(id, r[1], large, g), marche(id, r[2], large, g))); if (e < 0.2) continue; ponts.set(id, (ponts.get(id) ?? 0) + e); for (const k of [r[1], r[2]]) for (const q of arrivees.get(k) ?? []) if (q.id === id) q.l += e; }
+  const evaser = (r: TronconRoute, a: number, b: number, rapide: boolean) => {
+    if (Math.max(a, b) < 0.1) return; const n = r.points.length, L = r.points[n - 1].s, D = new Float32Array(n), long = (e: number) => Math.min(L, Math.max(rapide ? 60 : 15, e * (rapide ? 30 : 12)));
+    r.points.forEach((p, i) => { D[i] = Math.max(a * (1 - p.s / long(a || 1)), b * (1 - (L - p.s) / long(b || 1)), 0); }); r.surLargeurD = D; r.surLargeurG = Float32Array.from(D);
+  };
   for (const [id, l] of morceaux) {
     if (++tour % 6 === 0) yield;
     l.sort((a, b) => a.r[3] - b.r[3]);
@@ -87,13 +117,17 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
       let f = d; while (f + 1 < l.length && l[f + 1].r[3] === l[f].r[3] + 1) f++;
       const pts: PointRoute[] = []; for (let k = d; k <= f; k++) { let x = 0, y = 0, z = 0, vx = 0, vz = 0, vy = 0; const p = l[k].r[14]; for (let i = 0; i < p.length; i += 3) { if (i) { x += vx += p[i]; z += vz += p[i + 1]; y += vy += p[i + 2]; } else { x = p[0]; z = p[1]; y = p[2]; } if (k > d && i === 0) continue; pts.push({ x: l[k].x + x / 100, z: l[k].z + z / 100, y: y / 100, tx: 0, tz: -1, courbure: 0, devers: 0, s: 0 }); } }
       const [, a, b, , nb, larg, voies, drap, vmax, surf, niveau, importance, nom, lieu] = l[d].r, debut = l[d].r[3] === 0, fin = l[f].r[3] === nb - 1, ville = id.startsWith("ville"), tp = (drap & 2) !== 0;
-      const route: TronconRoute = { id: debut && fin ? id : `${id}#${l[d].r[3]}`, nom: l[d].t.noms[nom], zone: l[d].t.noms[lieu], points: pts, largeur: larg / 10 + (tp ? 2.7 : 0), voies, sensUnique: (drap & 1) !== 0, vitesseMax: vmax, affichee: affichable(vmax), surface: SURFACES[surf], niveau, importance, noeudDepart: debut ? rang.get(a) : undefined, noeudArrivee: fin ? rang.get(b) : undefined };
+      const route: TronconRoute = { id: debut && fin ? id : `${id}#${l[d].r[3]}`, nom: nomRoute(l[d].t.noms[nom]), zone: l[d].t.noms[lieu], points: pts, largeur: larg / 10 + (tp ? 2.7 : 0) + (ponts.get(id) ?? 0), voies, sensUnique: (drap & 1) !== 0, vitesseMax: vmax, affichee: affichable(vmax), surface: SURFACES[surf], niveau, importance, noeudDepart: debut ? rang.get(a) : undefined, noeudArrivee: fin ? rang.get(b) : undefined };
       if (tp) route.terrePlein = { demi: DEMI_TP, coupures: [] };
-      if (oC && l[d].cle !== cible) { if (!pts.some((q) => pres(q, 60))) { d = f + 1; continue; } route.voisine = true; }
-      if (pts.length >= 3) { deriver(route, ville, plat(route.noeudDepart), plat(route.noeudArrivee)); routes.push(route); }
+      if (oC && l[d].cle !== cible) { const ici = pts.some((q) => pres(q, 60)); if (!ici && !pts.some(presGare)) { d = f + 1; continue; } route.voisine = true; if (!ici) lointaines.add(route); }
+      if (pts.length >= 3) { deriver(route, ville, plat(route.noeudDepart), plat(route.noeudArrivee)); const g = tp ? 2 : drap & 1; if (!route.niveau) evaser(route, debut ? marche(id, a, route.largeur, g) : 0, fin ? marche(id, b, route.largeur, g) : 0, importance === 1 || tp); routes.push(route); }
       d = f + 1;
     }
   }
+  // Une route coupée en deux tronçons garde un seul cap au raccord : sans cela les trajectoires, décalées dans leur file, y font un petit saut.
+  const bouts = new Map<number, [TronconRoute, PointRoute, number][]>(); for (const r of routes) for (const [n, p, c] of [[r.noeudDepart, r.points[0], 1], [r.noeudArrivee, r.points[r.points.length - 1], -1]] as const) if (n !== undefined && !noeuds[n]?.rayon) { const l = bouts.get(n); if (l) l.push([r, p, c]); else bouts.set(n, [[r, p, c]]); }
+  for (const l of bouts.values()) for (const g of [0, 1, 2]) { const q = l.filter(([r]) => (r.terrePlein ? 2 : r.sensUnique ? 1 : 0) === g); if (q.length !== 2) continue; const [[, a, ca], [, b, cb]] = q, k = -ca * cb, x = a.tx + b.tx * k, z = a.tz + b.tz * k, n = Math.hypot(x, z); if (a.tx * b.tx * k + a.tz * b.tz * k < 0.94) continue; a.tx = x / n; a.tz = z / n; b.tx = a.tx * k; b.tz = a.tz * k; }
+  const peages = gares.length ? poserPeages(gares, routes, noeuds).filter((g) => !cible || g.cle.startsWith(`${cible}-`)) : []; if (lointaines.size) { const l = routes.filter((r) => !lointaines.has(r)); routes.length = 0; for (const r of l) routes.push(r); }
   if (oC) { // carrefours utiles seulement, renumérotés
     const garde = noeuds.map(() => -1); let nb = 0; for (const r of routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined && garde[n] < 0) garde[n] = nb++;
     const l: NoeudMonde[] = []; noeuds.forEach((n, i) => { if (garde[i] >= 0) { n.id = garde[i]; l[n.id] = n; } }); noeuds.length = 0; noeuds.push(...l);
@@ -114,20 +148,23 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   yield;
   // ----- Bâtiments -----
   const batiments: BatimentMonde[] = [], grilleBat = new Map<number, BatimentMonde[]>(), cleBat = (x: number, z: number) => (Math.floor(x / 40) + 2000) * 5000 + Math.floor(z / 40) + 2000;
-  const choisir = <T,>(l: readonly T[], h: number) => l[Math.floor(h * l.length)];
-  for (const [cle, t] of tuiles) { if (cible && cle !== cible) continue; const o = coin(cle), b = t.bat; for (let i = 0; i < b.length; i += 7) {
+    for (const [cle, t] of tuiles) { if (cible && cle !== cible) continue; const o = coin(cle), b = t.bat; const [lon, lat] = versDegres(origine.e + o.x + TAILLE_TUILE / 2, origine.n - o.z - TAILLE_TUILE / 2), brique = partBrique(lat, lon); for (let i = 0; i < b.length; i += 7) {
     if (i % 700 === 0) yield;
-    const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, h = H(x, z), h2 = oC ? H(x + 37, z - 19) : hash(z, x), s = b[i + 6], dense = codeSol(x, z) === codes.dense;
-    const q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 || s === 4 ? "clocher" : "maison", mur: s === 2 ? choisir([0xcfd6d8, 0xb9c2c6, 0xdadcd8, 0xa9b3b8], h) : s >= 3 ? 0xe2d9c4 : s === 1 ? choisir(PIERRES, h) : h2 < (dense ? 0.5 : 0.72) ? choisir(BRIQUES, h) : choisir(CLAIRS, h), toit: s === 2 ? 0x7b858d : s >= 3 ? 0x4b5560 : choisir(TUILES, h2) };
+    const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, s = b[i + 6], dense = codeSol(x, z) === codes.dense;
+    const archi = habiller({ lat, lon, alt: reliefBrut(x, z), usage: s === 2 ? "activite" : dense ? "ville" : "village", x: x + gx, z: z + gz, genre: s, brique });
+    const q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 || s === 4 ? "clocher" : "maison", mur: archi.mur, toit: archi.toit, archi };
     batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const k = (a + 2000) * 5000 + c + 2000, l = grilleBat.get(k); if (l) l.push(q); else grilleBat.set(k, [q]); }
   } }
+  // La plateforme d'un péage remplace les bâtiments relevés dessus : l'auvent et les cabines sont dessinés à part.
+  const elargies = routes.filter((r) => r.peage); if (elargies.length) for (let i = batiments.length - 1; i >= 0; i--) { const b = batiments[i], R = Math.hypot(b.largeur, b.profondeur) / 2; if (!elargies.some((r) => r.points.some((p, k) => { const dx = b.x - p.x, dz = b.z - p.z, a = dx * p.tx + dz * p.tz, d = -dx * p.tz + dz * p.tx, w = r.largeur / 2 + ((d > 0 ? r.surLargeurD : r.surLargeurG)?.[k] ?? 0); return Math.abs(a) < R + 3 && Math.abs(d) < w + R * 0.8 + 1; }))) continue; batiments.splice(i, 1); for (const l of grilleBat.values()) { const j = l.indexOf(b); if (j >= 0) l.splice(j, 1); } }
   const dansBatiment = (x: number, z: number, marge: number) => { for (const b of grilleBat.get(cleBat(x, z)) ?? []) { const c = Math.cos(b.cap), s = Math.sin(b.cap), dx = x - b.x, dz = z - b.z; if (Math.abs(dx * c + dz * s) < b.largeur / 2 + marge && Math.abs(-dx * s + dz * c) < b.profondeur / 2 + marge) return true; } return false; };
 
   // ----- Stations, garages, relais : aire revêtue d'un seul côté de la chaussée -----
   const stations: Station[] = [], garages: Garage[] = [], relais: PointRelais[] = [], parId = new Map(routes.map((r) => [r.id, r])), aires: { x: number; z: number; r: number }[] = [];
   for (const [cle, t] of tuiles) if (!cible || cle === cible) t.services.forEach(([genre, idR, i, cote2, nom, extra], n) => {
-    const r = parId.get(idR), p = r?.points[i]; if (!r || !p) return; const a = AIRES[genre], nb = r.points.length, cleS = cote2 > 0 ? "surLargeurD" : "surLargeurG", tab = new Float32Array(nb), stab = new Uint8Array(nb);
-    for (let k = 0; k < nb; k++) { const e = a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(r.points[k].s - p.s))); if (e > 0) { tab[k] = e; stab[k] = genre === 2 ? 1 : 0; } }
+    const r = parId.get(idR), p = r?.points[i]; if (!r || !p) return; const q = r.peage; if (q && Math.abs(p.s - q.s) < q.plat + Math.max(q.avant, q.apres, q.gauche?.avant ?? 0, q.gauche?.apres ?? 0) + 25) return; // jamais sur une plateforme de péage
+    const a = AIRES[genre], nb = r.points.length, cleS = cote2 > 0 ? "surLargeurD" : "surLargeurG", tab = new Float32Array(nb), stab = new Uint8Array(nb);
+    for (let k = 0; k < nb; k++) { const e = a.prof * (1 - lisse(a.plat / 2, a.plat / 2 + a.biseau, Math.abs(r.points[k].s - p.s))); tab[k] = r[cleS]?.[k] ?? 0; if (e > 0) { tab[k] = e; stab[k] = genre === 2 ? 1 : 0; } }
     r[cleS] = tab; r.surLargeurStabilisee = stab;
     const dec = r.largeur / 2 + a.dec, x = p.x - p.tz * dec * cote2, z = p.z + p.tx * dec * cote2, avant = Math.atan2(p.tx, -p.tz), cap = cote2 > 0 ? avant : avant + Math.PI, id = `${["st", "gar", "rel"][genre]}-${cle}-${n}`; aires.push({ x, z, r: genre === 2 ? 11 : 20 });
     if (genre === 0) stations.push({ id, nom, x, z, cap: avant, marque: "Relais", prixEssence: Number(extra) || 1.86, prise: true });
@@ -156,7 +193,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   const explo: ComplementExplo = { sources: index.sources, centre: { x: c0.x, z: c0.z, nom: ("nom" in c0 && c0.nom) || index.nom }, eaux: oC ? eaux.filter((e) => e.cle === cible) : eaux, niveauEau, zoneEn, couleurSol, dansBatiment };
   return {
     id: `exploration-${index.id}`, nom: index.nom, graine: 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres, stations, garages, relais, departs: index.departs, noeuds,
-    longueurTotale: routes.reduce((s, r) => s + r.points[r.points.length - 1].s, 0), hauteurNaturelle, lireBiome, explo, lieux: [], ...(oC && { tuile: { ...oC, cote: TAILLE_TUILE } }),
+    ...(peages.length && { peages }), longueurTotale: routes.reduce((s, r) => s + r.points[r.points.length - 1].s, 0), hauteurNaturelle, lireBiome, explo, lieux: [], ...(oC && { tuile: { ...oC, cote: TAILLE_TUILE } }),
   };
 }
 

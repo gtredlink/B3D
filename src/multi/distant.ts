@@ -8,6 +8,15 @@ import { CONFIANCE, DRAPEAUX, prolonger, type EtatVehicule } from "./etat.ts";
 
 /** Rattrapage des écarts d'affichage (s) : assez court pour rester vrai, assez long pour ne rien voir sauter. */
 const RATTRAPAGE = 0.08, SAUT = 6;
+/** Filtre à deux étages, sans marche ni dépassement : assiette, hauteur sur le sol et braquage reçus par nouvelles séparées. `tau` en secondes. */
+export class Lisse {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
+  private a = NaN; private b = 0;
+  suivre(x: number, dt: number, tau: number, saut = Infinity): number {
+    if (!Number.isFinite(this.a) || Math.abs(x - this.b) > saut) return (this.a = this.b = x);
+    const k = 1 - Math.exp(-Math.max(0, dt) / tau); this.a += (x - this.a) * k; return (this.b += (this.a - this.b) * k);
+  }
+}
 /** Un même choc est vu par les deux jeux : le second à le dire n'est pas recompté (ms). */
 export const MEME_CHOC = 260;
 const SOURD = 90;
@@ -53,7 +62,7 @@ export class VehiculeDistant {
   avancer(t: number) {
     if (!this.etat) return;
     const dt = Number.isFinite(this.instant) ? Math.max(0, (t - this.instant) / 1000) : 0; this.instant = t;
-    const k = Math.exp(-dt / RATTRAPAGE); this.ex *= k; this.ez *= k; this.ey *= k; this.ec *= k;
+    const k = Math.exp(-dt / RATTRAPAGE); this.ex *= k; this.ez *= k; this.ec *= k; this.ey *= k;
     const p = this.pose(t), c = this.corps; c.x = p.x + this.ex; c.y = p.y + this.ey; c.z = p.z + this.ez; c.cap = p.cap + this.ec; c.vx = p.vx; c.vz = p.vz; c.w = p.w;
     const a = this.avant; a.x = c.x; a.z = c.z; a.vx = c.vx; a.vz = c.vz; a.w = c.w;
   }

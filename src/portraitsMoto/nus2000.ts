@@ -372,10 +372,10 @@ function phareFacettes(o: OutilsMoto, L: Surface, haut: readonly P2[], bas: read
 const FACETTES = [matiere(0xc3ceda, 0.14, 1, 0, 0.8), matiere(0xe9eff6, 0.1, 1, 0, 1.25), matiere(0xf8faff, 0.1, 0.9, 0, 2.2)] as const;
 const MIROITANT = matiere(0xb0bbc7, 0.14, 1, 0, 0.65);
 const VEILLEUSE = matiere(0xffc07a, 0.2, 0.6, 0, 0.9), LISERE = matiere(0x8a5a2c, 0.3, 0.4), LAMPE = matiere(0xffffff, 0.2, 0, 0, 3), GLACE = matiere(0x4e5863, 0.03);
-/** Grille d'écope et cuivre des carters de 2018. */
-const GRILLE = matiere(0x7c7f85, 0.5, 0.6), MAILLE = matiere(0x34363b, 0.6, 0.4), MOKA = matiere(0x57483f, 0.36, 0.75), LAITON = matiere(0xb3996f, 0.28, 0.95);
+/** Grille d'écope et gris des carters de 2018. */
+const GRILLE = matiere(0x54575d, 0.5, 0.6), MAILLE = matiere(0x34363b, 0.6, 0.4), TUBE = matiere(0xa8a196, 0.28, 0.93), MOKA = matiere(0x4b4a4b, 0.36, 0.75), LAITON = matiere(0xb3996f, 0.28, 0.95);
 
-/** Génération 2018 : large phare taillé sous un sourcil noir, menton de couleur, écopes à grille, clignotants sur les caches de radiateur, carters moka. */
+/** Génération 2018 : large phare taillé sous un sourcil noir, menton de couleur, écopes à grille, clignotants sur les caches de radiateur, carters gris foncé. */
 const MESANGE18: PortraitMoto = {
   ...MESANGE,
   moteur: (o) => {
@@ -383,6 +383,11 @@ const MESANGE18: PortraitMoto = {
     return bloc(o, { y: 0.37, z: -0.08, n: 2, incl: 0.45, larg: 0.3, carter: matiere(0x2b2c30, 0.5, 0.5), culasse: SOMBRE, couvercles: MOKA, droite: [-0.03, 0.12, 0.1], gauche: [-0.04, 0.08, 0.09] });
   },
   echappement: (o, p) => {
+    // Ligne d'accessoiriste : deux tubes brossés jusqu'à une jonction sous le moteur, plus de pot catalytique apparent.
+    if (o.G.f.echappement) {
+      collecteurs(o, p, { z0: -0.33, yb: 0.165, zc: 0.02, xc: 0.05, r: 0.0215, m: TUBE });
+      o.silencieux([0.055, 0.165, 0.05], [0.158, 0.285, 0.4], 0.03, 0.06, TUBE); return;
+    }
     collecteurs(o, p, { z0: -0.32, yb: 0.19, zc: 0.0, m: LAITON });
     o.F.de(matiere(0x6a6c70, 0.4, 0.8)).coque([[-0.04, 0.15, 0.25, 0.09, 3], [0.1, 0.14, 0.27, 0.12, 3.4], [0.22, 0.17, 0.28, 0.1, 3]], { n: 16, sub: 2 });
     o.silencieux([0.08, 0.215, 0.17], [0.15, 0.3, 0.42], 0.046, 0.055, LAITON, { ex: 0.85, bout: ACIER });

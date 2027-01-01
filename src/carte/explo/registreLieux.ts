@@ -15,6 +15,7 @@ type Service = TuileReelle["services"][number];
 /** Tuile, genre (0 station, 1 garage, 2 relais), latitude, longitude, côté de la route, nom, complément (enseigne, prix, difficulté), vu le (jours), visites. */
 export type LieuConnu = [string, 0 | 1 | 2, number, number, 1 | -1, string, string, number, number];
 export interface DernierePlace { lat: number; lon: number; cap: number; nom: string; vehicule?: string }
+export interface PlaceRegion { x: number; z: number; y: number; cap: number }
 export const CLE_REGISTRE = "b3d.lieux.v1", MAX_LIEUX = 600;
 const jour = () => Math.floor(Date.now() / 86_400_000);
 const valide = (l: unknown): l is LieuConnu => Array.isArray(l) && l.length === 9 && typeof l[0] === "string" && [0, 1, 2].includes(l[1]) && Number.isFinite(l[2]) && Number.isFinite(l[3]) && Math.abs(l[4]) === 1 && typeof l[5] === "string" && typeof l[6] === "string" && Number.isFinite(l[7]) && Number.isFinite(l[8]);
@@ -28,15 +29,18 @@ function pointsDe(r: TuileReelle["routes"][number]): [number, number][] {
 
 export class RegistreLieux {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
-  private lieux: LieuConnu[] = []; private place: DernierePlace | null = null; private stockage: StockageSimple | null; private cle: string;
+  private lieux: LieuConnu[] = []; private place: DernierePlace | null = null; private region: PlaceRegion | null = null; private stockage: StockageSimple | null; private cle: string;
   constructor(stockage: StockageSimple | null, cle: string = CLE_REGISTRE) {
     this.stockage = stockage; this.cle = cle;
-    try { const d = JSON.parse(stockage?.getItem(this.cle) ?? "null"); if (Array.isArray(d?.lieux)) this.lieux = d.lieux.filter(valide).slice(-MAX_LIEUX); const p = d?.place; if (p && [p.lat, p.lon, p.cap].every(Number.isFinite) && typeof p.nom === "string") this.place = p; } catch { /* registre illisible : on repart de zéro */ }
+    try { const d = JSON.parse(stockage?.getItem(this.cle) ?? "null"); if (Array.isArray(d?.lieux)) this.lieux = d.lieux.filter(valide).slice(-MAX_LIEUX); const p = d?.place; if (p && [p.lat, p.lon, p.cap].every(Number.isFinite) && typeof p.nom === "string") this.place = p; const r = d?.region; if (r && [r.x, r.z, r.y, r.cap].every(Number.isFinite)) this.region = r; } catch { /* registre illisible : on repart de zéro */ }
   }
   get taille() { return this.lieux.length; }
   get dernierePlace() { return this.place; }
   noterPlace(p: DernierePlace) { this.place = { ...p, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cap: +p.cap.toFixed(3) }; this.sauver(); }
-  private sauver() { try { this.stockage?.setItem(this.cle, JSON.stringify({ lieux: this.lieux, place: this.place })); } catch { /* plus de place */ } }
+  /** Région livrée avec le jeu : sa position est à part, dans son propre repère. */
+  get placeRegion() { return this.region; }
+  noterRegion(p: PlaceRegion) { this.region = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2), cap: +p.cap.toFixed(3) }; this.sauver(); }
+  private sauver() { try { this.stockage?.setItem(this.cle, JSON.stringify({ lieux: this.lieux, place: this.place, ...(this.region && { region: this.region }) })); } catch { /* plus de place */ } }
   dans(tuile: string) { return this.lieux.filter((l) => l[0] === tuile); }
 
   /** Le joueur s'est arrêté à ce lieu : il sera gardé plus longtemps que les simples passages. */

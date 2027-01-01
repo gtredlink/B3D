@@ -82,7 +82,7 @@ export interface Portrait {
   /** Ailes rapportées en relief : [relief, portée du raccord, vrai = méplat carré], en mètres. */
   ailes?: readonly [number, number, boolean?];
   /** Ailes avant en torpille, au-dessus d'un capot bas : crête [d, y, raccord], écart à l'axe [d, x, raccord], largeur du raccord au capot, retombée vers la rive (m). */
-  torpilles?: { crete: readonly [number, number, number?][]; ecart: readonly [number, number, number?][]; pied: number; retombee: number };
+  torpilles?: { crete: readonly [number, number, number?][]; ecart: readonly [number, number, number?][]; pied: number; retombee: number; bandes?: number };
   /** Dôme de capot : plat jusqu'à `dedans`, retombé à `dehors` (écarts à l'axe), relief `haut`, montée puis descente [d, d, d, d] (m). */
   dome?: { dedans: number; dehors: number; haut: number; d: readonly [number, number, number, number] };
   /** Creux du flanc (négatif : bosse) : [d, y, demi-longueur, demi-hauteur, profondeur], fondus en cloche, en mètres. */
@@ -107,6 +107,8 @@ export interface Portrait {
   porte?: number; /** `arriere` : seule la poignée arrière manque (cachée dans le montant de vitre). */ sansPoignee?: boolean | "arriere";
   /** Rétroviseurs noirs : [taille, recul depuis l'avant de la porte (m)]. */
   retro?: readonly [number, number];
+  /** Rétroviseurs toujours dans la teinte de la caisse (une voiture sur quatre les a noirs sinon). */
+  retroPeint?: boolean;
   /** Bande de plastique noir autour des arches : largeur (m). */
   lisereArche?: number;
   /** Ligne de caractère, là où le flanc est le plus large : [d, y, raccord]. */
@@ -117,6 +119,8 @@ export interface Portrait {
   archesPleines?: boolean;
   /** Bord d'arche en plastique brut, pour les ailes à élargisseur noir. */
   levreBrute?: boolean;
+  /** Tout-chemin dont les ailes restent dans la teinte de la caisse : ni bande noire ni lèvre brute, bas de caisse noir gardé. */
+  archesPeintes?: boolean;
   /** Faces avant et arrière, avant la symétrie (x ≥ 0). */
   visage?: (o: Outils) => void;
   /** Découvert : ni arceaux ni couvre-capote génériques, `pieces` dessine l'arrière du poste. */

@@ -47,7 +47,7 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     cantata: [1962, ""], chamois: [1964, ""], solvik: [1965, ""], bronco68: [1968, ""], kitsune_240: [1970, ""], berlinette: [1971, ""], tarn1800: [1982, ""], hachi: [1983, ""], fjord: [1985, ""], groupeb: [1985, ""], griffe19: [1986, ""], tarn16s: [1986, ""],
     quaranta: [1987, ""], quaranta_lm: [1989, ""], mx: [1989, ""], musette: [1989, ""], grenadine16: [1993, ""], rainette: [1993, ""], sylphe: [1996, ""], criquet: [2008, ""],
     // Antiblocage seul, puis avec antipatinage.
-    isar23: [1986, "abs"], heritage: [1990, "abs"], saetta: [1991, "abs"], tarn28: [1992, "abs"], belcanto: [1994, "abs"], godai34: [1999, "abs"], s16: [1999, "abs"], sorano2000: [1999, "abs"], noisette: [2005, "abs"], biglia: [2007, "abs"],
+    isar23: [1986, "abs"], heritage: [1990, "abs"], saetta: [1991, "abs"], tarn28: [1992, "abs"], isar321: [1996, "abs"], belcanto: [1994, "abs"], godai34: [1999, "abs"], s16: [1999, "abs"], sorano2000: [1999, "abs"], noisette: [2005, "abs"], biglia: [2007, "abs"],
     raiden: [1990, "abs tc"], kaminari: [1993, "abs tc"], abisko: [1995, "abs tc"], eclair_roadster: [2008, "abs tc"],
     isar343: [2001, TOUT], tarn32: [2002, TOUT], shizuku2: [2004, TOUT], rallye: [2008, TOUT], tirreno_s: [2008, TOUT], kitsune_370: [2009, TOUT], shizuku3: [2009, TOUT], taxi_diesel: [2009, TOUT],
     // L'antidérapage est obligatoire en Europe sur les voitures neuves depuis 2014.

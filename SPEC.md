@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 1er janvier 2027, version 0.1.83.
+État : 1er janvier 2027, version 0.1.84.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -840,7 +840,6 @@ Une version est prête quand :
 
 ## 29. Hors périmètre et à trancher
 Hors périmètre :
-- multijoueur ;
 - réalité virtuelle ;
 - clignotants du joueur ;
 - modification du tracé de la Boucle de l'Eifel ;

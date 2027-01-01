@@ -35,7 +35,9 @@ import type { FilQuartiers } from "./filQuartiers.ts";
 import { DecorCircuit } from "./renduCircuit.ts";
 import { DecorReel } from "./renduReel.ts";
 import { DecorExplo } from "./explo/renduExplo.ts";
+import { DecorPeage } from "./explo/renduPeage.ts";
 import { MarquesNettes } from "./explo/marquesNettes.ts";
+import { CASES_FACADE } from "./explo/bati.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
 import { limiterArbres, petitsDetails, PIED_ARBRE, ranger, VUE_ARBRES } from "../retroviseurs.ts";
@@ -289,6 +291,7 @@ function texturesFacade(): { jour: THREE.CanvasTexture; nuit: THREE.CanvasTextur
     j.fillStyle = "rgba(120,112,100,0.14)";
     j.fillRect(x, y, 1, T);
     const volet = rnd() < 0.14, balcon = rnd() < 0.24, large = rnd() < 0.3;
+    CASES_FACADE[ty * N + tx] = { large, clos: volet };
     const fx = x + (large ? 13 : 18), fw = large ? 38 : 28, fy = y + 11, fh = balcon ? 40 : 34;
     // Encadrement clair, puis vitrage ou volets clos
     j.fillStyle = "#f5f2ea";
@@ -1140,7 +1143,7 @@ export class DecorProcedural {
     this.materiauxDispose.push(matEau);
 
     this.campagne = new DecorCampagne(carte, (this.gares = new Gares(carte)));
-    this.construireHorizon();
+    if (!donnees.reel?.greffe) this.construireHorizon();
     if (!donnees.reel && !donnees.explo) this.construireEsplanadeVille();
     this.geometriesDispose.push(this.geoTete);
     finir(this.construireFeux());
@@ -2203,15 +2206,19 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   fil: FilQuartiers | null = null;
   private partage?: DecorProcedural;
   private explo: DecorExplo | null = null;
+  private peages: DecorPeage[] = [];
   /** Tuile d'un lieu réel : routes et ouvrages par secteurs comme partout, puis bâtiments, arbres et eaux. Rien n'est construit avant. */
   *etapesExplo(): Etapes {
     yield* this.construireFeux(); this.repartirSecteurs();
     for (const s of this.secteurs.values()) yield* this.batirSecteur(s);
     this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreReel });
     this.groupe.add(this.explo.groupe); yield* this.explo.etapes();
+    for (const g of this.donnees.peages ?? []) { yield; const d = new DecorPeage(g, this.carte.hauteurSol); this.peages.push(d); this.groupe.add(d.groupe); }
   }
   /** Façades et arbres lointains masqués. */
   cadrer(x: number, z: number) { this.explo?.suivre(x, z); }
+  /** Bâtiments proches encore nus, à orner quand l'image a du temps. */
+  aOrner(x: number, z: number, vx: number, vz: number) { return this.explo?.aOrner(x, z, vx, vz) ?? null; }
 
   private construireReel() {
     this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreReel, pin: this.geoPinSobre });
@@ -2270,8 +2277,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     this.reel?.suivre(pos.x, pos.z); this.circuit?.suivre(pos.x, pos.z, temps);
     // Un seul budget pour tous : la route puis le sol dès qu'ils manquent un peu près, sinon chacun commence à son tour.
     const equipes = [
-      () => this.suivreSecteurs(pos.x, pos.z, toutCharger ? SECTEURS_DEMARRAGE : SECTEURS_IMMEDIATS), () => this.suivreTerrain(pos, toutCharger), () => this.fonds?.suivre(pos.x, pos.z, temps, toutCharger),
-      () => this.campagne?.suivre(pos.x, pos.z, toutCharger), () => this.gares?.suivre(pos.x, pos.z), () => (this.concessions ??= new SuiviConcessions(this.groupe, [...(this.donnees.concessions ?? []), ...(this.donnees.parcs ?? [])], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z),
+      () => this.suivreSecteurs(pos.x, pos.z, toutCharger ? SECTEURS_DEMARRAGE : SECTEURS_IMMEDIATS), () => { if (!this.donnees.reel?.greffe) this.suivreTerrain(pos, toutCharger); }, () => this.fonds?.suivre(pos.x, pos.z, temps, toutCharger),
+      () => { if (!this.donnees.reel?.greffe) this.campagne?.suivre(pos.x, pos.z, toutCharger); }, () => this.gares?.suivre(pos.x, pos.z), () => (this.concessions ??= new SuiviConcessions(this.groupe, [...(this.donnees.concessions ?? []), ...(this.donnees.parcs ?? [])], (x, z) => this.carte.hauteurSol(x, z))).suivre(pos.x, pos.z),
     ];
     const n = equipes.length, premier = toutCharger || (this.secteurProche < SECTEURS_DEMARRAGE) ? 0 : this.solManque < 3.7 ? 1 : this.tick % n;
     equipes[premier](); for (let i = 0; i < n; i++) if (i !== premier) equipes[i]();
@@ -2426,7 +2433,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
     this.fil?.fermer(); this.fil = null;
-    this.concessions?.vider();
+    this.concessions?.vider(); for (const p of this.peages) { this.groupe.remove(p.groupe); p.dispose(); } this.peages = [];
     // Tuile d'une zone glissante : ce qu'elle emprunte ne lui appartient pas.
     const communs = new Set<unknown>(this.partage ? [...Object.values(this.partage), ...Object.values(this.partage.matRoutes), ...this.partage.materiauxDispose] : []);
     const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>();

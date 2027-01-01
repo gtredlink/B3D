@@ -599,9 +599,9 @@ label.non-equipe em { margin-left: .5em; font-size: .85em; }
 
 /* Choix du véhicule */
 #showroom { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(14, 18, 28, 0.55); z-index: 14; padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
-#showroom[hidden], #showroom .choix[hidden], #sr-marque[hidden] { display: none; }
+#showroom[hidden], #showroom .choix[hidden] { display: none; }
 .showroom-boite .garage-entete { margin-bottom: 0; }
-#sr-recherche, :is(#sr-tri, #sr-marque) { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
+#sr-recherche, #sr-tri { font: inherit; font-size: .88rem; padding: .4rem .6rem; border-radius: 8px; border: 1px solid #cbd4de; background: #fff; color: var(--encre); min-width: 0; }
 .sr-carte { height: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: .6rem .7rem; background: #edf2f7; color: var(--encre); border: 1px solid #d5dde7; border-top: 5px solid var(--teinte); border-radius: 10px; line-height: 1.25; }
 .sr-occasion { background: #fdf3e3; border-style: dashed; }
 .sr-carte:hover { background: #e2eaf2; }
@@ -892,6 +892,7 @@ body:has(#tactile:not([hidden])) #epreuve-hud { top: calc(max(8px, env(safe-area
 body:has(#menu:not([hidden])) #message { visibility: hidden; }
 /* Portrait : en-tête du menu sur trois rangées au lieu de cinq, réglages visibles d'emblée */
 @media (max-width: 520px) and (orientation: portrait) {
+#maj-bureau { font-size: .42em; padding: .35em .8em; border-radius: 999px; background: #1f7a3d; color: #fff; vertical-align: middle; }
   #menu header { display: flex; align-items: center; gap: .7rem; margin-bottom: .6rem; } #menu header h1 { margin: 0; display: grid; grid-template-columns: repeat(3, auto); align-items: center; } #menu header h1 .lien-titre { grid-row: 1 / 3; grid-column: 2; } #menu header h1 #depot { grid-column: 3; } #menu header .logo { width: 82px; height: auto; } #menu header small { font-size: .62rem !important; text-align: center; } #menu header p { margin: 0; font-size: .82rem; line-height: 1.3; }
   #menu .actions-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } #menu .actions-menu button { padding: .45rem .5rem; font-size: .86rem; } #menu .actions-menu #rouler { grid-column: 1 / -1; font-size: 1.05rem; }
   #menu .onglets button { padding: .4rem .3rem; min-height: 40px; }
@@ -962,9 +963,9 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .showroom-boite .garage-entete { flex-wrap: nowrap; padding-bottom: 0; border: 0; } .showroom-boite .garage-titre { flex: 1 1 0; min-width: 0; line-height: 1.2; } .showroom-boite .garage-actions { flex-wrap: nowrap; }
 #sr-recherche { width: 13rem; } #sr-tri { width: 12rem; }
 /* Encadré rouge : catégories, pays et marques sont derrière, il faut le voir. */
-#sr-ouvrir-filtres { white-space: nowrap; border: 2px solid #d3202c; font-weight: 700; } #sr-ouvrir-filtres[aria-expanded="true"], #sr-ouvrir-filtres.actif { background: var(--bleu); color: #fff; }
+#showroom .sr-deroule { white-space: nowrap; border: 2px solid #d3202c; font-weight: 700; } #showroom .sr-deroule::after { content: " ▾"; } #showroom .sr-deroule[aria-expanded="true"]::after { content: " ▴"; } #showroom .sr-deroule:is([aria-expanded="true"], .actif) { background: var(--bleu); color: #fff; }
 .sr-rangee { display: flex; flex: none; gap: 8px 18px; flex-wrap: wrap; } .sr-rangee > * { min-width: 0; }
-#sr-plus { flex: none; display: grid; gap: 8px; max-height: 46%; overflow: auto; padding: .6rem; background: #e6ebf1; border-radius: 10px; } #sr-plus[hidden] { display: none; } #sr-marque { justify-self: start; }
+#sr-plus { flex: none; display: grid; gap: 8px; max-height: 46%; overflow: auto; padding: .6rem; background: #e6ebf1; border-radius: 10px; } #sr-plus[hidden] { display: none; }
 #showroom #sr-plus .choix button { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--encre); font-size: .78rem; padding: .26rem .6rem; } #showroom #sr-plus .choix button[aria-pressed="true"] { background: var(--bleu); color: #fff; }
 .sr-drapeau { display: flex; flex: none; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 18, 28, .35); }
 .sr-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(290px, 34%, 460px); gap: 12px; } .sr-corps:not(:has(> .sr-volet:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
@@ -994,6 +995,7 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 }
 
 /* Explorer un lieu réel : recherche, carte, chargement et mentions. */
+.explo-mention.longue { white-space: normal; width: max-content; text-align: center; line-height: 1.15; }
 .explo-forme input { flex: 1 1 12rem; min-width: 0; min-height: 44px; font-size: 16px; } .explo-forme button { min-height: 44px; }
 .explo-carte canvas { display: block; width: 100%; max-width: 512px; aspect-ratio: 4 / 3; border-radius: 10px; touch-action: none; cursor: crosshair; }
 .explo-charge { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 40; width: min(22rem, 88vw); padding: 12px 14px; border-radius: 12px; background: rgba(20, 24, 30, 0.92); color: #f2f1ea; text-align: center; }
@@ -1091,15 +1093,16 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 .session-reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 7px; } .session-reglages label { display: grid; gap: 2px; font-size: .78rem; } .session-note { margin: 0; opacity: .75; font-size: .78rem; }
 #session.tactile { font-size: .86rem; } #session.tactile :is(.session-actions, .session-reglages) { grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
 
-/* --- Accueil du menu : quatre entrées, les véhicules choisis, quatre chiffres. Le reste vit dans deux pages à onglets. */
-#menu-accueil[hidden], #menu .onglets[hidden], #menu-retour[hidden], #rouler[hidden], #bilan-court[hidden] { display: none !important; }
-#menu[data-page="accueil"] > .panneau > .colonnes, #menu[data-page="accueil"] #onglet-aide { display: none; }
+/* --- Accueil du menu : Solo, Multijoueur, Réglages, puis les modes de jeu. Le reste vit dans deux pages à onglets. */
+#menu-accueil[hidden], #menu-exploration[hidden], #menu-accueil > [hidden], #menu .onglets[hidden], #menu-retour[hidden], #rouler[hidden], #bilan-court[hidden] { display: none !important; }
+#menu:not([data-page="jeu"], [data-page="reglages"]) > .panneau > .colonnes, #menu:not([data-page="reglages"]) #onglet-aide { display: none; }
 #menu:not([data-page="accueil"]) > .panneau > .actions-menu > button:not(#menu-retour):not(#rouler) { display: none; }
 #menu .panneau { min-height: 0; }
 #menu:not([data-page="accueil"]) .panneau { min-height: min(620px, 88dvh); }
-.entrees-menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 1.1rem 0; }
+.entrees-menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 1.1rem 0; }
 #menu .entrees-menu button { display: grid; align-content: start; gap: .3rem; text-align: left; padding: 1rem; min-height: 6.4rem; border-radius: 14px; background: #fff; border: 2px solid #cfd8e3; color: var(--encre); font-weight: 500; white-space: normal; }
 #menu .entrees-menu button:hover { border-color: var(--bleu); background: #f0f6fd; }
+#menu .entrees-menu button:disabled { opacity: .6; cursor: default; }
 #menu .entrees-menu button[aria-current] { border-color: var(--bleu); background: #e6f0fb; }
 .entrees-menu strong { font-size: 1.12rem; font-weight: 750; } .entrees-menu small { font-size: .84rem; line-height: 1.3; color: #4a5568; }
 details.plus { margin: 12px 0; border: 1px solid #d4dce6; border-radius: 10px; padding: 0 .8rem; background: rgba(255, 255, 255, .55); }
@@ -1107,7 +1110,7 @@ details.plus > summary { cursor: pointer; font-weight: 700; font-size: .92rem; p
 details.plus > summary::after { content: ""; width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; margin-right: .2rem; flex: none; }
 details.plus[open] > summary::after { transform: rotate(-135deg); } details.plus[open] { padding-bottom: .8rem; }
 @media (max-width: 780px) { .entrees-menu { grid-template-columns: 1fr 1fr; gap: 9px; } #menu .entrees-menu button { min-height: 0; padding: .75rem .8rem; } }
-@media (max-height: 480px) { .entrees-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: .5rem 0; } #menu .entrees-menu button { min-height: 0; padding: .55rem .6rem; } .entrees-menu strong { font-size: .98rem; } .entrees-menu small { font-size: .74rem; } }
+@media (max-height: 480px) { .entrees-menu { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: .5rem 0; } #menu .entrees-menu button { min-height: 0; padding: .55rem .6rem; } .entrees-menu strong { font-size: .98rem; } .entrees-menu small { font-size: .74rem; } }
 @media (prefers-reduced-motion: reduce) { details.plus > summary::after { transition: none; } }
 details.plus > summary::before { content: none !important; }
 /* Première visite : rien que les entrées. */
@@ -1120,3 +1123,18 @@ details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[
 #menu.en-epreuve #vehicules, #menu.en-epreuve #bilan-court { display: none !important; }
 
 #dep-choix .multi-case { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; } #dep-choix .multi-case input { width: 20px; height: 20px; flex: none; }
+
+/* --- Cartes du menu : une fiche par monde, le lieu réel mis en avant. */
+.cartes-mondes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+#menu .carte-monde { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: .45rem .7rem .45rem .5rem; text-align: left; white-space: normal; border-radius: 12px; border: 2px solid #cfd8e3; background: #fff; color: var(--encre); font-weight: 500; }
+.carte-monde > span:last-child { display: grid; gap: 1px; min-width: 0; } .carte-monde strong { font-size: .94rem; font-weight: 700; } .carte-monde small { font-size: .76rem; line-height: 1.25; color: #4a5568; }
+.carte-dessin { flex: none; width: 46px; height: 46px; border-radius: 9px; background: #e8eef5; } .carte-dessin svg { width: 100%; height: 100%; fill: none; stroke: var(--bleu); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.rang-circuits { grid-column: 1 / -1; } .rang-circuits details { margin: 0; } .rang-circuits summary { font-size: 1rem; } #depannage .silhouette { background: #e8eef5; } .silhouette svg { width: 100%; height: 100%; fill: none; stroke: var(--bleu); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+#menu .carte-monde:hover { border-color: var(--bleu); background: #f0f6fd; } #menu .carte-monde[aria-pressed="true"] { border-color: var(--bleu); background: #e6f0fb; }
+#menu .carte-monde.en-avant { grid-column: 1 / -1; border-color: #1f7a3d; background: #eaf6ee; } .en-avant .carte-dessin { background: #1f7a3d; } .en-avant .carte-dessin svg { stroke: #fff; } .en-avant strong { font-size: 1.05rem; }
+@media (max-width: 640px) { #menu header { flex-wrap: wrap; } #menu header #moto { flex-basis: 100%; } }
+
+/* Trois tuiles sur deux colonnes : la dernière prend toute la largeur. */
+@media (max-width: 780px) and (min-height: 481px) { #menu .entrees-menu button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+/* Téléphone couché : les boutons du haut se serrent, aucun mot coupé. */
+@media (max-height: 500px) and (orientation: landscape) { #menu .panneau > .actions-menu button { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; padding: .4rem .6rem; font-size: .8rem; } #menu .panneau > .actions-menu #rouler { flex: none; font-size: 1rem; padding: .4rem 1rem; } }

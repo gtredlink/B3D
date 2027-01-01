@@ -133,6 +133,7 @@ export const REGLAGES: Record<string, Reglage> = {
   tarn32: { annonce: 241, ch: 222, avant: 0.60, grip: 0.86, long: 1.08, motricite: 0.85, scx: 0.64 },
   grenadine16: { ch: 149, avant: 0.62, grip: 1.07, long: 0.94, motricite: 1.2 },
   isar23: { ch: 197, avant: 0.51, grip: 0.97, long: 1.0, scx: 0.69 },
+  isar321: { ch: 321, avant: 0.5, grip: 0.875, long: 1.03, motricite: 1.1, bride: 250 },
   isar343: { ch: 343, avant: 0.5, grip: 0.875, long: 1.05, motricite: 1.1, bride: 250 },
   kaminari: { courbe: [[0, 130], [1200, 220], [2200, 330], [3000, 400], [4000, 432], [4800, 441], [5600, 413.9], [6400, 350], [7100, 280], [7400, 170]], ch: 330, avant: 0.53, grip: 0.95, long: 1.01, motricite: 1.1, bride: 250 },
   godai34: { ch: 330, avant: 0.55, grip: 0.83, long: 1.08, bride: 250 },

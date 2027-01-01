@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Voiture du joueur : caisse dessinée par ses lignes de style, roues suspendues, habitacle, feux, dégâts et pièces détachables. */
+import { geoStop, troisiemeFeu } from "./feuxStop.ts";
 import * as THREE from "three";
 import { mailleOmbre, OmbrePleine, volumeOmbre, volumeRoue } from "./volumeOmbre.ts";
 import { CompteurNumerique } from "./compteurNumerique.ts";
@@ -23,7 +24,7 @@ import { airbagsPour, POSE } from "./airbags.ts";
 import { Airbags } from "./modeleAirbags.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { petaradesDe } from "./petarades.ts";
-import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
+import { AIGUILLE, AIGUILLE_JAUNE, centres, CLIGNO_ALLUME, CLIGNO_ETEINT, ENVERS, FEU, FEU_MORT, geoHalos, HALO, nuitActuelle, OPAQUE, PHARE, PHARE_MORT, STOP, STOP_HALO, TABLEAU, VERRE, vestirFeux } from "./autoMatieres.ts";
 import { geoEtrier, geoRoue } from "./autoRoues.ts";
 import { typeVerre, type EtatDegats, type EtatVitres } from "./degats.ts";
 import { electroniqueDe } from "./physique/equipements.ts";
@@ -135,7 +136,7 @@ export class ModeleVoiture {
   readonly rayures: Rayures;
   /** Coins éclairés (voir `CircuitFeux`). */
   feuxVivants = 15;
-  private readonly annee: number;
+  private readonly annee: number; private stop: THREE.Mesh;
   private readonly pays: string;
   private matVitre: MateriauVitreJoueur | null = null;
   private donneesVitres: DonneesVitresGeo | null = null;
@@ -171,6 +172,7 @@ export class ModeleVoiture {
     }
     const halo = new THREE.Mesh(geoHalos(esc ? [] : centres(g.phare, -0.06), centres(g.feu, 0.06), null), HALO);
     this.corpsGroupe.add(halo); this.halos.push(halo);
+    this.stop = new THREE.Mesh(geoStop(centres(g.feu, 0.06), troisiemeFeu(ca)), STOP_HALO); this.stop.visible = false; this.corpsGroupe.add(this.stop);
 
     // Roues aux positions physiques, ramenées à fleur d'aile (ou sous les garde-boues cycle pour une barquette).
     const sportif = vis.signature !== "tarn7" && vis.signature !== "tarn7sw" && (f.freinAvant > 2000 || Boolean(f.appuiAero)), ancien = vis.carrosserie === "classique" || f.id === "heritage" || f.id === "kitsune_240" || f.id === "cantata";
@@ -396,6 +398,7 @@ export class ModeleVoiture {
     });
     const a = this.feuxVivants, bout = (o: THREE.Object3D) => (o.parent === this.escamotables ? 0 : undefined);
     if (this.feux) vestirFeux(this.feux, a, freine ? STOP : FEU, FEU_MORT);
+    this.stop.visible = freine; if (freine) vestirFeux(this.stop, a, STOP_HALO);
     for (const o of this.projecteurs) vestirFeux(o, a, PHARE, PHARE_MORT, bout(o));
     for (const o of this.halos) vestirFeux(o, a, HALO, undefined, bout(o));
     if (this.escamotables) {

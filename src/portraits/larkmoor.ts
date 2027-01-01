@@ -8,6 +8,7 @@
  * - sylphe : petit roadster anglais rond de 1996 (quatre phares ronds, bouche basse souriante, arceau peint galbé, écopes latérales ovales, quatre petits feux ronds).
  * - alcyon : coupé moderne à moteur central arrière (optiques verticales à double lame LED, grands évents de capot sculptés, flancs creusés en boomerang, feux arrière fins en C, double sortie).
  */
+import { TROISIEME } from "../autoMatieres.ts";
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Portrait, Pt } from "../autoPortraits.ts";
@@ -73,7 +74,7 @@ export const LARKMOOR: Record<string, Portrait> = {
       zone(1, { face: [[0.28, 0.585], [0.89, 0.585], [0.90, 0.785], [0.28, 0.785]], cote: cf }, M.PLASTIQUE, NOIR);
       zone(1, { face: R(-0.1, 0.30, 0.605, 0.765) }, M.LAQUE, 0x171a1f);
       // Troisième feu stop central fin sous le bord supérieur du bandeau.
-      zone(1, { face: R(-0.1, 0.16, 0.786, 0.806) }, M.FEU, VIF);
+      zone(1, { face: R(-0.1, 0.16, 0.786, 0.806) }, M.PLASTIQUE, TROISIEME);
       // Deux feux ronds LED par côté, rentrés légèrement pour rester parfaitement circulaires.
       rond(1, 0.695, 0.685, 0.076, 0.076, M.LAQUE, 0x1b0e11, 22, cf);
       rond(1, 0.695, 0.685, 0.068, 0.068, M.FEU, VIF, 22, cf);

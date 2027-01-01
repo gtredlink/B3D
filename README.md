@@ -26,6 +26,14 @@ Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://git
 
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
 
+**Sur Steam Deck, une seule commande installe le jeu**, l'ajoute à Steam avec ses images et le tient à jour. En mode Bureau, dans Konsole :
+
+```sh
+curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh
+```
+
+Aucun mot de passe n'est demandé. Détails, mise à jour et désinstallation : [guide Steam Deck](STEAM_DECK.md).
+
 Au lancement, le site charge la dernière version en ligne, même si le navigateur a gardé l'ancienne. Un onglet laissé ouvert prévient quand une version plus récente existe.
 
 ## Premier lancement
@@ -44,10 +52,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - **Arrêts de taxi habités** : gare, supermarché, plage et autres lieux ont leur décor, leurs voitures garées et leurs passants.
 - **Piste d'essai** (5,7 km : virages serrés, grande boucle vallonnée, 700 m de ligne droite) accessible depuis le menu.
 - **Boucle de l'Eifel** : 20,8 km en sens unique, 292 m de dénivelé, deux virages en cuvette de béton, chrono par secteurs et meilleur tour gardé par véhicule ; touche `Y` ou bouton Tour pour recommencer. Trois départs : arrêté, lancé, ou « Tour touriste » depuis le parking (barrières, cônes, chrono du pont au portique sur 19,05 km, sortie vers le parking). Circulation en option, de légère à ultra dense, avec des pilotes prudents, réalistes, imprudents ou très imprudents.
-- **Journée au circuit**, en carrière : l'Eifel, le Vermandois, le Tardenois ou la Vesle avec son propre véhicule, depuis la grande carte. Assurance à la journée au choix, glissières et autres véhicules à payer après un accident, dépannage, plein, ateliers et outillage personnel au paddock.
+- **Journée au circuit**, en carrière : l'Eifel, le Vermandois, le Tardenois, la Vesle, la Rouvraie ou les Genévriers avec son propre véhicule, depuis la grande carte. Assurance à la journée au choix, glissières et autres véhicules à payer après un accident, dépannage, plein, ateliers et outillage personnel au paddock.
 - **Karting des Trois Ormes** (bac à sable seulement) : 1,5 km en sens horaire, kart de location 14 ch prêté sur place, jusqu'à 12 autres karts réglables (nombre, allure, conduite) et courses de 3, 5 ou 10 tours.
 - **Circuit du Vermandois** : 2,4 km en sens horaire près de Saint-Quentin, quasi plat avec colline boisée centrale, dégagements ouverts en herbe, huit bacs à gravier à leur vraie place, paddock à dalles claires et bardages en damier ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), ligne de chrono juste après la sortie des stands, 3 secteurs et circulation de circuit réglable (personne par défaut).
 - **Circuit du Tardenois** : 3,3 km en sens horaire dans le sud de l'Aisne, relief vallonné (~30 m de dénivelé), dégagements ouverts en herbe, sans rail au bord de la piste, sept bacs à gravier posés loin des virages, haies, couloir des stands vert et blanc ; départ aux stands moteur en route (arrêté sur la ligne ou lancé, au choix), chrono en 3 secteurs et circulation de circuit réglable (personne par défaut).
+- **Circuit des Genévriers** : 3,7 km en sens horaire, vallonné (33 m de dénivelé) en pleine forêt, très longue ligne droite des stands, grands bacs clairs, glissières et pneus ; départ aux stands, 3 secteurs et circulation de circuit au choix.
 - **Multijoueur (bêta)** : jusqu'à dix joueurs sur un circuit, en bac à sable, par un code ou un lien, avec la même circulation pour tous si l'hôte le veut. Sans serveur : les navigateurs se relient directement, donc chacun peut voir l'adresse IP des autres ; des relais publics servent seulement à se trouver. Chocs, tôle froissée, heure, pluie et mobilier renversé sont communs. Le menu Session, en haut de l'écran, change de véhicule, montre les temps et le code sans arrêter le jeu.
 - **Triangle de la Vesle** : 8,3 km en sens horaire, ancien circuit routier tel qu'il était dans les années 1950 : trois longues lignes entre champs et vignes, deux épingles, bottes de paille, vieux stands blancs et tribunes couvertes. Aucun rail ni bac : une sortie finit dans les champs.
 - **Économie en euros** : livraisons `S` à `XL`, courses de taxi (confort du passager noté). En face : carburant, préparation et facture de réparation proportionnelle aux dégâts.
@@ -94,7 +103,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (345)
+## Véhicules (346)
 
 <details>
 <summary>Motos (93)</summary>
@@ -134,7 +143,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Thornbury Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 · 270° | 105 ch | 216 kg |
 | Thornbury Brightway 1200 | Café racer | Twin parallèle 1200 · 270° | 105 ch | 217 kg |
 | Yukimori Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
-| Yukimori Mésange 700 (2018) | Roadster | Twin CP2 689 cm³ | 75 ch | 182 kg |
+| Yukimori Mésange 700 (2018) | Roadster | Twin CP2 689 cm³ | 76 ch | 180 kg |
 | Thornbury Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Brennwald Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
 | Domenara Vagabonda 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
@@ -198,7 +207,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (252)</summary>
+<summary>Voitures (253)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -258,6 +267,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Varnholt Tarn 4 V6 3.2 | Compacte | V6 étroit 15° 3.2 24S atmo • Intégrale | 241 ch | 1477 kg |
 | Rochevert Grenadine 16S | Classique | 4 cyl 2.0 16S atmo • Traction | 149 ch | 990 kg |
 | Brennwald Isar 2.3 Homologation | Classique | 4 cyl 2.3 16S atmo • Propulsion | 197 ch | 1200 kg |
+| Brennwald Isar Coupé 321 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 321 ch | 1515 kg |
 | Brennwald Isar Coupé 343 | Coupé | 6 cyl ligne 3.2 atmo • Propulsion | 343 ch | 1570 kg |
 | Tsukimori Kaminari 3.0 | Coupé | 6 cyl ligne 3.0 biturbo • Propulsion | 330 ch | 1570 kg |
 | Nagihara Godai 34 | Coupé | 6 cyl ligne 2.6 biturbo • Intégrale | 330 ch | 1560 kg |
@@ -507,7 +517,7 @@ Toutes les touches se modifient dans le menu.
 
 `RT` accélère, `LT` freine, stick gauche pour diriger, `A` frein arrière, `B` embrayage, `LB`/`RB` rapports, `X` repartir, `Y` vue, `Vue` carte, `Menu` réglages, croix : colis, garage, rappel du régulateur, pleins phares. Régulateur : `Vue` tenue avec `X` (tenir ou couper), croix haut / bas (plus / moins), gauche (reprendre, aussi sans `Vue`), droite (distance). Pleine puissance d'une électrique qui a le bouton OV : `Vue` tenue avec `RB` ; la carte s'ouvre quand on relâche `Vue` seule. Les menus se parcourent à la croix (`A` valide, `B` revient, `LB`/`RB` changent d'onglet).
 
-Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
+Sur Steam Deck, le plus simple est l'[installation automatique](STEAM_DECK.md#installation-automatique-conseillée). Pour jouer plutôt dans le navigateur, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis Steam et choisissez la disposition « Gamepad ». Sans cela, SteamOS transforme les boutons en clavier et souris. Si Chrome, installé en Flatpak, ne voit pas la manette : `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`, puis relancez-le.
 
 ### Application Linux, Steam Deck et Windows
 
@@ -515,7 +525,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 
 - **Linux et Steam Deck** : `B3D-linux-x64.AppImage` (Propriétés → autoriser l'exécution), ou `B3D-linux-x64.tar.gz` à décompresser, puis lancer `b3d`.
 - **Steam Deck** : [installation automatique en une commande](STEAM_DECK.md#installation-automatique-conseillée) : le [script](https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh) télécharge le jeu, l'ajoute à Steam avec ses images et le tient à jour. Le [mode opératoire pas à pas](STEAM_DECK.md) reste disponible.
-- **Windows** : `B3D-windows-x64.exe`, sans installation. Il n'est pas signé : Windows affiche un avertissement au premier lancement.
+- **Windows** : `B3D-windows-x64.exe`, sans installation. Il n'est pas signé : Windows affiche un avertissement au premier lancement. À partir de la 0.1.83, le jeu installé se met à jour tout seul.
 
 `F11` bascule le plein écran, `Ctrl+Q` quitte, `--fenetre` démarre en fenêtre. Les sauvegardes sont séparées de celles du site. Construction : `npm run build`, puis `npm ci && npm run linux` dans `bureau/` ; un tag `v*` publie une version.
 
@@ -580,6 +590,19 @@ Entrée des touristes : `src/carte/touriste.ts` (sol, obstacles, barrières, cô
 
 Le dossier brut contient `osm.json` (tiré d'un extrait régional par `outils/extraitOsm.ts`) et `dgm/` (relief au pas de 1 m, dalles `https://geobasis-rlp.de/data/dgm1/current/tif/dgm1_32_<E>_<N>_1_rp_2025.tif` rangées sous le nom `E_N.tif`) ; il n'est pas dans le dépôt.
 
+### Région de l'Eifel : données et régénération
+
+Tuiles de l'exploration préparées d'avance autour du circuit : 40 × 40 km, 1 600 tuiles en 100 paquets (`public/cartes/eifel-region/`). Routes, bâtiments, bois et eaux : © les contributeurs d'OpenStreetMap ; ces paquets restent sous ODbL. Relief : © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées] autour du circuit, tuiles Terrarium ailleurs (données et informations Copernicus financées par l'Union européenne, couches EU-DEM). Ces mentions doivent rester affichées.
+
+```sh
+# une fois : extraits régionaux publics (Rhénanie-Palatinat, district de Cologne) au format .osm.pbf, dans cache/osm/
+node outils/extraitOsm.ts cache/osm/rp.osm.pbf 50.15,6.63,50.58,7.29 cache/osm/rp.json highway,building,natural,landuse,place 0.25
+node outils/donneesRegion.ts cache              # écrit les paquets (6 à 8 min) ; --laser=e0,n0,e1,n1 agrandit le relief mesuré
+node outils/donneesRegion.ts cache --controle   # tuiles du bord identiques à celles de la lecture en direct
+```
+
+À refaire après tout changement de la conversion (`VERSION_CONVERSION`, `src/carte/explo/cacheTuiles.ts`).
+
 ### Karting des Trois Ormes : données et régénération
 
 Tracé inspiré d'une piste de location réelle, sous un nom inventé. Axe et largeur calés sur les voies d'OpenStreetMap (© les contributeurs, ODbL) et sur l'orthophotographie publique BD ORTHO ; relief RGE ALTI (© IGN, Licence Ouverte 2.0) [données modifiées]. Ces mentions s'affichent dans le menu et sur la grande carte ; elles doivent y rester. La liaison entre les deux demi-pistes n'est pas dans OpenStreetMap : elle est relevée sur la vue aérienne. La boucle mesure 1503 m à l'axe, pour 1600 m annoncés par l'exploitant.
@@ -604,6 +627,8 @@ node outils/carteCircuit.ts --abords --profil=vermandois   # après une retouche
 Le Triangle de la Vesle (`--profil=vesle`, **8 259 m**, 8 302 m annoncés en 1954) suit une photographie aérienne ancienne de l'IGN ; `ancien` y remet des champs et retire les ouvrages récents.
 
 Le Circuit de la Rouvraie (`--profil=rouvraie`, **6 627 m**, 6 542 m annoncés en 1955) vient de la même source : descente en forêt, épingle au fond du vallon, cent mètres de dénivelé.
+
+Le Circuit des Genévriers (`--profil=genevriers`, **3 729 m** pour 3 801 m annoncés) suit les voies OpenStreetMap et le relief IGN ; ses bacs sont détourés sur la BD ORTHO, ses glissières et pneus posés par règle derrière eux (position approchée).
 
 Les abords (bacs, dalles, rails, pneus, clôtures, haies, voies des stands) sont relevés un par un dans `PROFILS` : aucune glissière n'est inventée. Bacs et dalles sont des contours (`nappes`) ; le gravier est un vrai terrain (`physique/terrains.ts`, `Sol.profond`).
 

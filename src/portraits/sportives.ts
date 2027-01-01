@@ -566,6 +566,7 @@ export const SPORTIVES: Record<string, Portrait> = {
     profil: COUPES.gt3rs.profil!.map(([d, y, r]) => [Math.min(4.55, d), (d > 4.35 && y < 0.88 ? y + 0.03 : y) * 0.985, r]),
     ceinture: COUPES.gt3rs.ceinture!.map(([d, y, r]) => [Math.min(4.55, d), y * 0.985, r]),
     vitres: COUPES.gt3rs.vitres!.map(([d, y]) => [d, y * 0.985]),
+    torpilles: COUPES.gt3rs.torpilles,
     montants: COUPES.gt3rs.montants, porte: 2.80, sansPoignee: true, jonc: 0x2a2d32,
     lunette: { dessus: [[-0.1, 1.62], [0.52, 1.58], [0.46, 0.90], [-0.1, 0.86]] },
     visage: (o) => {

@@ -8,6 +8,8 @@
  */
 import { emportVehicule } from "./livraisons.ts";
 import { PRIX_ETHANOL } from "./carburants.ts";
+import { type Echappement, LIGNES, lireEchappement } from "./echappements.ts";
+import { MOTOS } from "./motos.ts";
 import { remiser } from "./enseignes.ts";
 import { CATEGORIES_PIECES, type CategoriePiece, type GenreVehicule, type GestionnaireGarage, LIVREES, type Livree, nomNiveau, type PreparationVehicule, PRIX_ACCENT, PRIX_AILERON, PRIX_CONDUITE_AUTO, PRIX_JANTES, PRIX_LIVREE, PRIX_PEINTURE } from "./garage.ts";
 import { SERVICES, type Service } from "./livrees.ts";
@@ -18,14 +20,14 @@ import type { FicheVoiture } from "./voitures.ts";
 export type Champ = "couleur" | "jantes" | "accent" | "aileron";
 export interface Choix {
   pieces: Record<CategoriePiece, number>; couleur: number | null; jantes: number | null; accent: number | "aucun" | null; aileron: boolean | null;
-  service: Service | null; autonome: boolean; /** Boîtier éthanol. */ ethanol: boolean; /** Train neuf, ou jeu repris au râtelier. */ pneus: { neuf: Monte } | { jeu: number } | null;
+  service: Service | null; autonome: boolean; /** Boîtier éthanol. */ ethanol: boolean; /** Ligne d'échappement d'une moto ; `null` : celle d'origine. */ echappement: Echappement | null; /** Train neuf, ou jeu repris au râtelier. */ pneus: { neuf: Monte } | { jeu: number } | null;
 }
 export interface LigneProjet { cle: string; nom: string; /** Ce qui est monté aujourd'hui, puis ce qui le remplace. */ de: string; vers: string; prix: number; /** Retire la ligne du projet. */ annuler(): void; /** Monte et facture. */ poser(): { ok: boolean; raison?: string } }
-export const choixDe = (p: PreparationVehicule): Choix => ({ pieces: { ...p.pieces }, couleur: p.couleur ?? null, jantes: p.jantes ?? null, accent: p.accent ?? null, aileron: p.aileron ?? null, service: p.service ?? null, autonome: p.autonome === true, ethanol: p.ethanol === true, pneus: null });
-export const choixOrigine = (c: Choix): Choix => ({ ...c, pieces: { moteur: 0, turbo: 0, transmission: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 }, couleur: null, jantes: null, accent: null, aileron: null, ethanol: false, pneus: null });
+export const choixDe = (p: PreparationVehicule): Choix => ({ pieces: { ...p.pieces }, couleur: p.couleur ?? null, jantes: p.jantes ?? null, accent: p.accent ?? null, aileron: p.aileron ?? null, service: p.service ?? null, autonome: p.autonome === true, ethanol: p.ethanol === true, echappement: lireEchappement(p.echappement) ?? null, pneus: null });
+export const choixOrigine = (c: Choix): Choix => ({ ...c, pieces: { moteur: 0, turbo: 0, transmission: 0, poids: 0, pneus: 0, freins: 0, chassis: 0, emport: 0 }, couleur: null, jantes: null, accent: null, aileron: null, ethanol: false, echappement: null, pneus: null });
 /** Préparation telle qu'elle serait une fois le devis accepté : sert à montrer le véhicule et ses chiffres. */
 export function apercu(p: PreparationVehicule, c: Choix): PreparationVehicule {
-  const r: PreparationVehicule = { ...p, pieces: { ...c.pieces }, couleur: c.couleur, jantes: c.jantes, accent: c.accent, aileron: c.aileron, service: c.service, autonome: c.autonome, ...(c.ethanol || p.ethanol !== undefined ? { ethanol: c.ethanol } : {}) };
+  const r: PreparationVehicule = { ...p, pieces: { ...c.pieces }, couleur: c.couleur, jantes: c.jantes, accent: c.accent, aileron: c.aileron, service: c.service, autonome: c.autonome, ...(c.ethanol || p.ethanol !== undefined ? { ethanol: c.ethanol } : {}), echappement: c.echappement ?? undefined };
   if (c.pneus) { const m = "neuf" in c.pneus ? c.pneus.neuf : p.jeux?.[c.pneus.jeu]?.monte; if (m) r.monte = m; else delete r.monte; r.pieces.pneus = 0; }
   return r;
 }
@@ -54,8 +56,11 @@ export function lignesProjet(g: GestionnaireGarage, genre: GenreVehicule, id: st
   }
   if (c.autonome && !g.autonomeAcquise(id)) l.push({ cle: "autonome", nom: NOM_CONDUITE_AUTO, de: "", vers: "", prix: paye(PRIX_CONDUITE_AUTO, false), annuler: () => { c.autonome = a.autonome; }, poser: () => g.acheterAutonome(id) });
   if (o.fiche && c.ethanol !== a.ethanol) l.push({ cle: "ethanol", nom: "Boîtier éthanol E85", de: a.ethanol ? "Monté" : "", vers: c.ethanol ? "Monté, homologué" : "Retiré", prix: paye(PRIX_ETHANOL, !c.ethanol || g.ethanolAcquis(id)), annuler: () => { c.ethanol = a.ethanol; }, poser: () => g.reglerEthanol(id, c.ethanol) });
+  if (c.echappement !== a.echappement) l.push({ cle: "echappement", nom: "Ligne d'échappement", de: nomLigne(id, a.echappement), vers: nomLigne(id, c.echappement), prix: c.echappement === null || c.echappement === "serie" ? 0 : paye(LIGNES[c.echappement].prix, g.ligneAcquise(id, c.echappement)), annuler: () => { c.echappement = a.echappement; }, poser: () => g.reglerEchappement(id, c.echappement) });
   return l;
 }
+/** Nom affiché d'une ligne ; celle d'origine dit ce qu'elle est. */
+export const nomLigne = (id: string, x: Echappement | null): string => { const l = x ?? MOTOS.find((m) => m.id === id)?.echappement ?? "serie"; return l === "serie" ? "Ligne de série" : `${LIGNES[l].marque} ${LIGNES[l].nom}`; };
 export const totalProjet = (l: readonly LigneProjet[]) => l.reduce((s, x) => s + x.prix, 0);
 /** Tout ou rien : sans la somme entière, rien n'est monté. */
 export function accepterProjet(g: GestionnaireGarage, l: readonly LigneProjet[]): { ok: boolean; raison?: string } {

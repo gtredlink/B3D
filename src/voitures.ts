@@ -7,6 +7,7 @@ import { VOITURES_BUS } from "./voituresBus.ts";
 import { VOITURES_SECOURS, type Secours } from "./voituresSecours.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
+import { AUTO_DORIGINE } from "./boiteOrigine.ts";
 import { PNEUS } from "./pneusVoitures.ts";
 import type { SpecTurbo, TypeSonMoteur } from "./physique/vehicule.ts";
 import { voituresDerivees } from "./voituresPlus.ts";
@@ -98,6 +99,8 @@ export interface FicheVoiture {
   inertieRoulis: number; inertieTangage: number; inertieLacet: number;
   rayonRoue: number; inertieRoue: number;
   raideurAvant: number; raideurArriere: number; // N/m par roue
+  /** Part gardée des raideurs d'origine. Posée d'office : le carrossage perdu dans le roulis reste celui d'un train bien guidé. */
+  souple?: number;
   amortAvant: number; amortArriere: number;
   barreAvant: number; barreArriere: number;     // antiroulis, N/m
   scx: number;
@@ -123,6 +126,8 @@ export interface FicheVoiture {
   /** Durée des passages, part de celle d'origine (transmission préparée). */
   passage?: number;
   ethanol?: boolean;                 // boîtier éthanol monté au garage
+  /** Aucune pédale d'embrayage : double embrayage ou automatique d'origine. Posé d'office. */
+  sansPedale?: boolean;
   doubleEmbrayage?: boolean;         // passages quasi sans coupure, et petit pet d'échappement à la montée
   pneuAvant: FichePneu; pneuArriere: FichePneu;
   /** Pneus de la boutique : roulement ajouté à celui de la monte d'origine, durée rapportée à la sienne, interdits sur route ouverte. */
@@ -400,11 +405,22 @@ export const VOITURES_EN_VENTE: readonly FicheVoiture[] = VOITURES.filter((f) =>
  * Les inerties des fiches venaient d'une règle trop légère : 0,84 m·a·b en lacet, quand les mesures publiées (Heydinger et al., SAE 1999-01-1336, moyennes par
  * catégorie) donnent 1,03 à 1,05 en comptant toute la masse. Même correction pour toutes ; autobus et camions, calculés à part, sont déjà dans les mesures.
  */
+/**
+ * Caisse plus libre que les fiches d'origine, trop fermes (2,9 °/g pour une compacte sportive) : ressorts, barres et amortisseurs cèdent ensemble, donc la charge se répartit
+ * entre les roues comme avant et la tenue ne change pas ; seuls le roulis, la plongée et le cabrage grandissent. Une monte de piste reste plus tenue. Mesure : `banc-transfert.mts`.
+ */
+const SOUPLE = { route: 0.7, piste: 0.82 };
 const INERTIE = { lacet: 1.18, tangage: 1.18, roulis: 1.08 };
 for (const f of VOITURES) {
   regler(f, REGLAGES[f.id]);
+  if (f.doubleEmbrayage || AUTO_DORIGINE.has(f.id)) f.sansPedale = true;
   if (f.masse <= 3600) { f.inertieLacet = Math.round(f.inertieLacet * INERTIE.lacet); f.inertieTangage = Math.round(f.inertieTangage * INERTIE.tangage); f.inertieRoulis = Math.round(f.inertieRoulis * INERTIE.roulis); }
   const p = PNEUS[f.id]; if (p) { f.pneuAvant = { ...f.pneuAvant, largeur: p[0], gomme: p[2] }; f.pneuArriere = { ...f.pneuArriere, largeur: p[1], gomme: p[2] }; }
+  if (!f.kart && !f.bus && !f.secours) {
+    const k = f.souple = f.pneuAvant.gomme === "semi" ? SOUPLE.piste : SOUPLE.route, a = Math.sqrt(k);
+    for (const c of ["raideurAvant", "raideurArriere", "barreAvant", "barreArriere"] as const) f[c] = Math.round(f[c] * k);
+    f.amortAvant = Math.round(f.amortAvant * a); f.amortArriere = Math.round(f.amortArriere * a);
+  }
   // Une propulsion se règle avec la barre arrière : l'avant intérieur reste posé et le train avant mord mieux. Franchement sur des pneus de piste, à peine ailleurs.
   if (f.transmission === "propulsion" && !f.kart && !f.bus && !f.secours) { const k = f.pneuAvant.gomme === "semi" ? 0.5 : 0.2; f.barreAvant = Math.round(f.barreAvant * (1 - k)); f.barreArriere = Math.round(f.barreArriere * (1 + k)); }
 }

@@ -221,6 +221,7 @@ tests/carteZoom.test.ts
 tests/preparation.test.ts|^partie d.avant . la boîte déjà adaptée au mot
 tests/autonomie.test.ts
 tests/familles.test.ts
+tests/echappements.test.ts
 tests/livraisons.test.ts
 tests/tole.test.ts
 tests/accidentes.test.ts
@@ -278,6 +279,10 @@ tests/compteurNumerique.test.ts
 tests/secoursDemarrage.test.ts
 tests/degats.test.ts
 tests/entetes.test.ts
+tests/retourVolant.test.ts
+tests/circuitGenevriers.test.ts
+tests/calage.test.ts
+tests/vieSon.test.ts
 tests/voixAir.test.ts
 tests/heure.test.ts
 tests/musique.test.ts
@@ -293,3 +298,14 @@ tests/miseAJour.test.ts
 tests/favoris.test.ts
 tests/logos.test.ts
 tests/style.test.ts
+tests/touchette.test.ts
+tests/filePeage.test.ts
+tests/fautesCircuit.test.ts
+tests/architecture.test.ts
+tests/briques.test.ts
+tests/feuxStop.test.ts
+tests/majBureau.test.ts
+tests/paquetsRegion.test.ts
+tests/pneuSale.test.ts
+tests/region.test.ts
+tests/multiLisse.test.ts

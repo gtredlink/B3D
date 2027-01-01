@@ -8,7 +8,7 @@ import test from "node:test";
 import { genererMonde, construireCarteMonde } from "../src/carte/mondeProcedural.ts";
 import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
 import { ChronoCircuit, projeterCircuit } from "../src/chrono.ts";
-import { cheminReseau, lieuCircuit, lieuReseau, postes } from "../src/secoursChemins.ts";
+import { ENTREE, cheminCircuit, cheminReseau, lieuCircuit, lieuReseau, postes } from "../src/secoursChemins.ts";
 import { DELAI, delaiDepanneuse, gravite, intervenants, LIMITE_CIRCUIT, PRESENTES, SecoursReels, signaux } from "../src/secoursReels.ts";
 import { TraficCircuit } from "../src/traficCircuit.ts";
 import { TraficReseau } from "../src/trafic.ts";
@@ -53,8 +53,9 @@ test("secours : un accrochage léger se range et repart sans personne", () => {
 });
 for (const [nom, n] of [["ville2-o", 1], ["vallee-no-a1", 2]] as const) test(`secours : ${n} épave${n > 1 ? "s" : ""} enlevée${n > 1 ? "s" : ""} par la route, personne n'est bloqué pour de bon (${nom})`, () => {
   const q = routier(nom, n); let t = 0, presents = 0, pire = 0, vu = false; const arret = new Map<number, number>();
-  while (t < 400 && (t < 4 || q.s.scenes.length)) {
-    q.pas(); t += DT; presents = Math.max(presents, q.s.camions.filter((c) => c.etat !== "repart").length); if (q.s.scenes[0]?.triangle) vu = true;
+  // Un autre accident, plus tard et ailleurs, ouvre sa propre scène : seule la nôtre compte.
+  let notre: unknown = null; while (t < 400 && (t < 4 || q.s.scenes.includes(notre as never))) {
+    q.pas(); t += DT; notre ??= q.s.scenes[0] ?? null; presents = Math.max(presents, q.s.camions.filter((c) => c.etat !== "repart").length); if (q.s.scenes[0]?.triangle) vu = true;
     if (t < 110) for (const o of q.es) assert.ok(o.libre > 0, "l'épave attend sa dépanneuse");
     for (const c of q.s.posees) if (c.depuis < 0.1 && c.etat === "route") assert.ok(Math.hypot(c.corps.x - q.j.x, c.corps.z - q.j.z) > 120, "apparue sous les yeux du joueur");
     q.t.usagers.forEach((o: any, i: number) => { if (o.libre || Math.hypot(o.x - q.p.x, o.z - q.p.z) > 120) { arret.delete(i); return; } const m = o.vit < 0.4 ? (arret.get(i) ?? 0) + DT : 0; arret.set(i, m); pire = Math.max(pire, m); });
@@ -87,8 +88,8 @@ function piste(gene = false) {
   const g = c.points[(i - 20 + n) % n], tem = gene ? { x: g.x, z: g.z, y: g.y, cap: Math.atan2(g.tx, -g.tz) + Math.PI / 2, vx: 0, vz: 0, dl: 2, dL: 5 } : temoin(j);
   return { t, s, o, j, tem, nets: () => nets, pas: (dt = DT) => { t.pas(dt, j, () => 0, s.corps); s.pas(dt, [tem]); } };
 }
-test("secours : sur circuit, la dépanneuse vient des stands, enlève l'épave et nettoie", () => {
-  const q = piste(); let t = 0; while (t < 500 && (t < 4 || q.s.scenes.length)) { q.pas(); t += DT; } assert.ok(t > 120 && t < 330, `${t.toFixed(0)} s`); assert.ok(q.nets() >= 1); assert.ok(!q.o.porte);
+test("secours : sur circuit, la dépanneuse arrive en une minute environ, enlève l'épave et nettoie", () => {
+  const q = piste(); let t = 0, vue = 0; while (t < 500 && (t < 4 || q.s.scenes.length)) { q.pas(); t += DT; if (!vue && q.s.camions.some((c) => c.posee && c.etat !== "route")) vue = t; } assert.ok(vue > 40 && vue < 110, `sur place en ${vue.toFixed(0)} s`); assert.ok(t > 80 && t < 260, `${t.toFixed(0)} s`); assert.ok(q.nets() >= 1); assert.ok(!q.o.porte);
 });
 test("secours : sur circuit, tout est nettoyé d'office au bout de dix minutes, sans relance par un nouveau choc", () => {
   const q = piste(true); q.o.libre = 3; const avant = { ...q.tem }; let t = 0, second = false; while (t < 700 && (t < 4 || q.s.scenes.length)) {
@@ -97,6 +98,12 @@ test("secours : sur circuit, tout est nettoyé d'office au bout de dix minutes, 
     q.o.choc = 20; // on continue de taper dedans
   }
   assert.ok(Math.abs(t - LIMITE_CIRCUIT) < 5, `${t.toFixed(0)} s`); assert.equal(q.s.camions.length, 0); assert.equal(q.t.usagers.filter((u) => u.suivi || u.porte).length, 0); assert.ok(q.nets() >= 1); assert.deepEqual(q.tem, avant, "le véhicule du joueur n'a pas bougé");
+});
+test("secours : sur circuit, toutes les voies d'accès servent, et la dépanneuse entre hors de vue à un kilomètre au plus", () => {
+  assert.deepEqual(postes(20800, 300, [1500, 3100, 9000]), [300, 1500, 3100, 9000]); assert.equal(postes(2400, 300, [900]).length, 1);
+  for (let k = 0; k < n; k += 60) { const p = c.points[k], q = cheminCircuit(c, p.x, p.z, 300); assert.ok(q.s > 850 && q.s <= ENTREE + 60, `${q.s}`); }
+  const q = piste(); let t = 0, pose = false; while (t < 200 && !pose) { q.pas(); t += DT; const d = q.s.camions.find((c) => c.posee); if (d) { pose = true; assert.ok(Math.hypot(d.corps.x - q.j.x, d.corps.z - q.j.z) > 119, "sous les yeux du joueur"); for (const o of q.t.usagers) if (o !== q.o && !o.libre) assert.ok(Math.hypot(o.x - d.corps.x, o.z - d.corps.z) > 14, "sur un pilote"); } }
+  assert.ok(pose);
 });
 test("secours : sur circuit, s'éloigner ne nettoie rien", () => {
   const q = piste(); for (let k = 0; k < 5 / DT; k++) q.pas(); for (let k = 0; k < 30 / DT; k++) q.s.pas(DT, [{ ...q.tem, x: q.tem.x + 9000 }]); assert.equal(q.s.scenes.length, 1); assert.ok(q.o.suivi);

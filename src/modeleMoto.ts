@@ -12,7 +12,8 @@ import { type Bouche, FlammesEchappement, sortiesLibres } from "./flammes.ts";
 import { petaradesDe } from "./petarades.ts";
 import { gabarit, type Gabarit } from "./motoGabarit.ts";
 import { amortisseurs, brasOscillant, cadre, chaine, echappement, fourcheBas, fourcheHaut, moteur, parallelogramme, pencherBiellettes, roue } from "./motoPieces.ts";
-import { geoHalos, HALO_MOTO } from "./autoMatieres.ts";
+import { geoStop } from "./feuxStop.ts";
+import { geoHalos, HALO_MOTO, STOP_HALO } from "./autoMatieres.ts";
 import { habillage, phareFourche, trousse, type Habit } from "./motoHabillage.ts";
 import { portraitMoto } from "./motoPortraits.ts";
 import { lampe } from "./motoFeux.ts";
@@ -29,7 +30,7 @@ interface Pieces { bouches: Bouche[]; caisse: THREE.BufferGeometry; caisseVerre:
 const ATELIER = new Map<string, Pieces>();
 
 function pieces(G: Gabarit, pivot: THREE.Matrix4): Pieces {
-  const f = G.f, cle = JSON.stringify([f.id, f.nom, f.visuel, f.categorie, f.architecture, f.description, f.masse, f.empattement, f.cgArriere, f.rayonAvant, f.rayonArriere, f.angleColonne]);
+  const f = G.f, cle = JSON.stringify([f.id, f.echappement, f.nom, f.visuel, f.categorie, f.architecture, f.description, f.masse, f.empattement, f.cgArriere, f.rayonAvant, f.rayonArriere, f.angleColonne]);
   const connu = ATELIER.get(cle);
   if (connu) { ATELIER.delete(cle); ATELIER.set(cle, connu); return connu; }
   const C = new Forge(), CV = new Forge(), H = new Forge(), HV = new Forge(), B = new Forge(), A = new Forge();
@@ -73,7 +74,7 @@ export class ModeleMoto {
   private squelette: THREE.Skeleton;
   private buste: THREE.Bone;
   private casque: THREE.Bone;
-  private feuStop: THREE.Mesh;
+  private feuStop: THREE.Mesh; private eclat: THREE.Mesh;
   private poignees: THREE.Object3D[] = [];
   private epaules: THREE.Object3D[] = [];
   private hanches: THREE.Object3D[] = [];
@@ -131,6 +132,7 @@ export class ModeleMoto {
     const [sx, sy, sz] = habit.stopTaille;
     const signe = lampe(f.id, habit.stop);
     const feu = mailler(this.caisse, signe ? signe.geo : sx === sy ? new THREE.CylinderGeometry(sx / 2, sx / 2, sz, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(sx, sy, sz), this.stop);
+    this.eclat = mailler(this.caisse, geoStop([new THREE.Vector3(...((signe?.p ?? habit.stop) as [number, number, number])).add(new THREE.Vector3(0, 0, 0.04))]).clone(), STOP_HALO); this.eclat.castShadow = this.eclat.receiveShadow = this.eclat.visible = false; this.eclat.userData.halo = true; this.eclat.userData.stop = true;
     feu.castShadow = false; feu.position.set(...(signe?.p ?? habit.stop)); this.feuStop = feu;
 
     abimables.push({ mesh: mailler(this.fourche, P.fourche), role: "fourche" });
@@ -285,6 +287,7 @@ export class ModeleMoto {
       tendre(this.amortos, V(haut), V([0, 0.40 + bas[1] * c - bas[2] * s, 0.17 + bas[1] * s + bas[2] * c]), l0);
     }
     const arriere = (this.feuxVivants & 12) !== 0, avant = (this.feuxVivants & 3) !== 0;
+    this.eclat.visible = freine && arriere && this.feuStop.visible;
     this.stop.color.set(!arriere ? 0x2c0c0a : freine ? 0xff4a36 : 0xb5150f); this.stop.toneMapped = !(freine && arriere);
     PHARE_MOTO.value = avant ? 1 : 0; for (const h of this.lueurs) h.visible = avant;
     this.afficher(m, vueCasque);

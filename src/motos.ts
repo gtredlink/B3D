@@ -4,6 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import { FREINS_MESURES } from "./freinsMotos.ts";
 import { apparenter, type Famille } from "./familles.ts";
+import type { IdLigne } from "./echappements.ts";
 import { baptiser } from "./marques.ts";
 import type { FichePneu } from "./physique/pneu.ts";
 import { motosDerivees } from "./motosPlus.ts";
@@ -41,6 +42,9 @@ export interface FicheMoto {
   appuiAero?: number;     // S.Cz vertical (sportive à ailerons)
   adherenceTerre?: number; // 0..1 : bonus relatif hors bitume (tétines/mixtes)
   electrique?: boolean;
+  /** Ligne d'accessoiriste montée (echappements.ts) ; absente : ligne de série. `serie` : masse et couple avec celle-ci. */
+  echappement?: IdLigne;
+  serie?: Pick<FicheMoto, "masse" | "couple">;
   /** Variateur centrifuge : rapport maximal court/long (avec une seule vitesse `rapports: [1.0]`). */
   variateur?: number;
   /** Durée des passages, part de celle d'origine (transmission préparée). */

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portraits des compactes : voir le mode d'emploi en tête d'autoPortraits.ts. */
+import { TROISIEME } from "../autoMatieres.ts";
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Outils, Portrait, Pt } from "../autoPortraits.ts";
@@ -42,7 +43,7 @@ function arriereHayon(o: Outils) {
       zone(1, { face: [[0.566, 0.748], [0.640, 0.751], [0.640, 0.792], [0.606, 0.792], [0.606, 0.776], [0.566, 0.776]], cote: fuite }, M.CHROME, 0xe3d3d3);
       zone(1, { face: [[0.650, 0.755], [0.740, 0.758], [0.740, 0.792], [0.650, 0.792]], cote: fuite }, M.CLIGNO, 0xb4442c);
       // Hayon : troisième feu, poignée en lame, creux de plaque, joints.
-      zone(1, { face: [[-0.1, 1.372], [0.13, 1.372], [0.13, 1.390], [-0.1, 1.390]] }, M.FEU, ROUGE);
+      zone(1, { face: [[-0.1, 1.372], [0.13, 1.372], [0.13, 1.390], [-0.1, 1.390]] }, M.PLASTIQUE, TROISIEME);
       zone(1, { face: [[-0.1, 0.700], [0.300, 0.700], [0.345, 0.745], [0.370, 0.842], [-0.1, 0.842]] }, M.PEINTURE, new THREE.Color(caisse).multiplyScalar(0.62).getHex());
       zone(1, { face: [[-0.1, 0.836], [0.360, 0.836], [0.372, 0.846], [0.340, 0.856], [-0.1, 0.862]] }, M.PEINTURE, new THREE.Color(caisse).lerp(new THREE.Color(0xffffff), 0.18).getHex());
       jointFace(o, 1, [[0.612, 1.004], [0.575, 0.850], [0.540, 0.700], [0.520, 0.650]], 0.007, joint); jointFace(o, 1, [[0, 0.648], [0.52, 0.650]], 0.007, joint);

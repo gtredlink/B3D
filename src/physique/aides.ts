@@ -46,7 +46,7 @@ export const NIVEAUX: Record<string, { nom: string; aides: Aides }> = {
   arcade: { nom: "Arcade", aides: { origine: false, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1.5, adherence: 1.7 * GRIP, vivacite: 1.25, chocs: 14 } },
   route: { nom: "Accessible", aides: { origine: false, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 1, adherence: 1.5 * GRIP, vivacite: 1, chocs: 7 } },
   sport: { nom: "Réaliste", aides: { origine: true, equilibre: true, abs: true, antipatinage: true, cabrage: true, stabilite: true, boiteAuto: true, modeBoite: "route", embrayageAuto: true, rattrapage: 0.4, adherence: GRIP_PILOTES, vivacite: 1, chocs: 4.5 } },
-  simulation: { nom: "Simulation pure", aides: { origine: false, equilibre: false, abs: false, antipatinage: false, cabrage: false, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: false, rattrapage: 0, adherence: GRIP, vivacite: 1, chocs: 3.5 } },
+  simulation: { nom: "Simulation pure", aides: { origine: false, equilibre: false, abs: false, antipatinage: false, cabrage: false, stabilite: false, boiteAuto: false, modeBoite: "sport", embrayageAuto: false, rattrapage: 0, adherence: GRIP_PILOTES, vivacite: 1, chocs: 3.5 } },
 };
 
 /** Aides qui dépendent d'un équipement, et le modèle qui les porte. Une moto n'a jamais d'antidérapage : sa case ne la concerne pas. */
@@ -57,12 +57,17 @@ export const AIDES_EQUIPEMENT: Partial<Record<keyof Aides, (v: Vehicule) => bool
 /** Avant la 0.1.54 l'anti-wheeling suivait l'antipatinage. À appeler avant les deux suivantes. */
 export function separerCabrage(aides: Aides, lus: Partial<Aides>) { if (typeof lus.cabrage !== "boolean") aides.cabrage = aides.antipatinage; }
 
-/** Repère de l'échelle d'adhérence dans les réglages enregistrés : 2 pour la 0.1.78 (100 % = 1,6), 4 depuis. Sans repère : avant la 0.1.78 (100 % = 1). */
-export const VERSION_GRIP = 4;
+/** Repère de l'échelle d'adhérence dans les réglages enregistrés : 2 pour la 0.1.78 (100 % = 1,6), 4 pour la 0.1.79, 5 depuis que la Simulation pure est à 120 %. Sans repère : avant la 0.1.78 (100 % = 1). */
+export const VERSION_GRIP = 5;
 /** Pourcentages d'avant et d'aujourd'hui : chaque niveau garde son nom, un réglage personnel se place entre les deux plus proches. */
 const ECHELLE = [[0, 0], [1, 1], [1.04, 1.2], [1.13, 1.5], [1.34, 1.7], [1.5, 2]] as const;
 /** Reprise d'un réglage enregistré avant la 0.1.79. À appeler avant `adopterOrigine`. */
 export function suivreAdherence(aides: Aides, repere?: number) {
+  if (repere !== 4) depuisAncienne(aides, repere);
+  // Simulation pure laissée telle quelle : elle suit son nouveau réglage d'usine. Tout autre choix reste.
+  const n = NIVEAUX.simulation.aides; if (Math.abs(aides.adherence - GRIP) < 1e-6 && (Object.keys(n) as (keyof Aides)[]).every((k) => k === "adherence" || k === "boiteAuto" || k === "modeBoite" || aides[k] === n[k])) aides.adherence = n.adherence;
+}
+function depuisAncienne(aides: Aides, repere?: number) {
   // Avant la 0.1.20, Réaliste était à 100 % ; seule la simulation laisse l'équilibre au joueur.
   const p = repere === undefined && aides.adherence === 1 && aides.equilibre ? 1.04 : aides.adherence / (repere === 2 ? 1.6 : 1), i = Math.max(1, ECHELLE.findIndex(([x]) => p <= x + 1e-6)), [a, A] = ECHELLE[i - 1], [b, B] = ECHELLE[i];
   aides.adherence = p >= 1.5 ? 2 * GRIP : GRIP * Math.max(0.8, Math.round((A + ((p - a) / (b - a)) * (B - A)) * 100) / 100);

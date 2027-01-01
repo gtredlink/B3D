@@ -17,6 +17,7 @@ Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et 
 
 Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
 
+- **Dans le jeu** : à partir de la 0.1.83, l'application reçoit aussi les nouvelles versions pendant que vous jouez, même installée à la main ; elles servent au lancement suivant
 - **Sans mise à jour automatique** : `bash /tmp/B3D-installer.sh --sans-maj`
 - **Mettre à jour tout de suite** : `bash ~/.local/share/B3D/B3D-installer.sh --maj`
 - **Désinstaller**, en gardant les sauvegardes : `bash ~/.local/share/B3D/B3D-installer.sh --desinstaller`

@@ -8,6 +8,7 @@
  * flancs tendus à ceinture montante, double arceau noir, déflecteur fumé, capote repliée,
  * arrière court à feux horizontaux renfermant deux optiques rondes par côté et double sortie chrome.
  */
+import { TROISIEME } from "../autoMatieres.ts";
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";
 import type { Portrait, Pt } from "../autoPortraits.ts";
@@ -116,7 +117,7 @@ export const SORANO: Record<string, Portrait> = {
       rond(1, 0.515, 0.696, 0.026, 0.025, M.CHROME, 0xe8edf4, 14, coteAr);
       rond(1, 0.422, 0.696, 0.020, 0.020, M.CLIGNO, AMBRE, 12, coteAr);
       // Troisième feu stop horizontal fin et étiré au bord supérieur de la malle
-      zone(1, { face: R(-0.1, 0.185, 0.806, 0.829) }, M.FEU, VIF);
+      zone(1, { face: R(-0.1, 0.185, 0.806, 0.829) }, M.PLASTIQUE, TROISIEME);
       // Discret écusson chromé neutre sous le 3e feu stop
       zone(1, { face: R(-0.030, 0.030, 0.742, 0.778) }, M.CHROME, CHROME);
       // Renfoncement peint gris-anthracite pour la plaque arrière centrée

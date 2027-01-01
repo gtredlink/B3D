@@ -55,8 +55,14 @@ export const VERRE = deuxFaces(new THREE.MeshPhysicalMaterial({
   specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.06,
 }));
 
-/** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position). */
-export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xb8b8b8 }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff, toneMapped: false });
+/** Feux arrière : sombres au repos, vifs au freinage ; la nuit relève le repos (feux de position), toujours bien au-dessous du stop. */
+export const FEU = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.66, 0.66, 0.66) }), STOP = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 2, 1.8), toneMapped: false });
+/** Éclat du freinage (`feuxStop.ts`) : visible en plein jour, plus large la nuit. */
+export const STOP_HALO = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+/** Appel de phares ou pleins phares d'un autre joueur : éclat blanc, visible en plein jour. */
+export const APPEL_HALO = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+/** Teinte réservée au troisième feu dessiné par un portrait : rouge sombre au repos, il ne s'allume qu'au freinage. */
+export const TROISIEME = 0x3d0c0f;
 /** Projecteurs et feux de jour. */
 export const PHARE = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xf0f5fc });
 export const CLIGNO_ETEINT = new THREE.MeshBasicMaterial({ color: 0xb86614 }), CLIGNO_ALLUME = new THREE.MeshBasicMaterial({ color: 0xffb020, toneMapped: false });
@@ -102,7 +108,7 @@ export function vestirFeux(m: THREE.Mesh, vivants: number, vif: THREE.Material, 
 
 /** La nuit, feux de position et projecteurs s'allument. */
 export function eclairer(nuit: number) {
-  FEU.color.setScalar(0.74 + 0.42 * nuit); FEU.toneMapped = nuit < 0.45;
+  FEU.toneMapped = nuit < 0.45; STOP_HALO.opacity = 0.5 + 0.5 * nuit;
   PHARE.color.setScalar(0.95 + 0.65 * nuit); PHARE.toneMapped = nuit < 0.25;
 }
 
@@ -135,7 +141,7 @@ export function eclairerTout(nuit: number) {
 /** Centre d'une optique et, quand on les connaît, sa demi-largeur et sa demi-hauteur. */
 export type Optique = THREE.Vector3 & { l?: number; h?: number };
 /** Halos posés sur les optiques réelles : centres des phares et des feux, à gauche et à droite. Une optique de taille connue rayonne à sa forme, bandeau compris. */
-export function geoHalos(phares: Optique[], feux: Optique[], tache: number | null, rPhare = 0.24): THREE.BufferGeometry {
+export function geoHalos(phares: Optique[], feux: Optique[], tache: number | null, rPhare = 0.24, rFeu = 0.15): THREE.BufferGeometry {
   const pos: number[] = [], coul: number[] = [], n = 14;
   const disque = (c: THREE.Vector3, a: [number, number, number], b: [number, number, number], t: [number, number, number]) => {
     for (let i = 0; i < n; i++) {
@@ -154,7 +160,7 @@ export function geoHalos(phares: Optique[], feux: Optique[], tache: number | nul
     }
   };
   for (const p of phares) if (p.l) forme(p, [0.8, 0.76, 0.62], rPhare * 0.7); else disque(p, [rPhare, 0, 0], [0, rPhare, 0], [1, 0.95, 0.78]);
-  for (const p of feux) if (p.l) forme(p, [0.6, 0.04, 0.024], 0.15); else disque(p, [0.24, 0, 0], [0, 0.18, 0], [0.75, 0.05, 0.03]);
+  for (const p of feux) if (p.l) forme(p, [0.6, 0.04, 0.024], rFeu); else disque(p, [rFeu * 1.6, 0, 0], [0, rFeu * 1.2, 0], [0.75, 0.05, 0.03]);
   if (tache !== null) disque(new THREE.Vector3(0, 0.07, tache - 4.6), [3.6, 0, 0], [0, 0, 5.4], [0.42, 0.39, 0.30]);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(coul, 3));

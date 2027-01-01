@@ -16,7 +16,7 @@ import { Voiture } from "../src/physique/voiture.ts";
 import { PEAGE } from "../src/carte/touriste.ts";
 import { testerObstacle } from "../src/chocs.ts";
 import { TYPES } from "../src/trafic.ts";
-import { niveauPilote, PARAMS_CIRCUIT, refuse, tirerTemperament } from "../src/pilotes.ts";
+import { estGrave, niveauPilote, PARAMS_CIRCUIT, refuse, tirerTemperament } from "../src/pilotes.ts";
 import { PLATEAU, TraficCircuit } from "../src/traficCircuit.ts";
 import { voitureParId } from "../src/voitures.ts";
 import { roulerCourse } from "../outils/tourCourse.ts";
@@ -34,9 +34,11 @@ test("circuit, circulation : la trajectoire reste sur la piste et adoucit les vi
 });
 test("circuit, circulation : jamais au-delà des pneus, des freins ni du moteur de chaque véhicule", () => {
   const t = creer(1), j = joueur(6000, 0, 30); t.regler(24, j.x, j.z); const av = t.usagers.map((o) => o.vit), dt = 0.01; let s = 6000;
+  // Deux autos qui se touchent échangent de la vitesse : ce pas-là ne dit rien de leurs freins.
+  const touches = new Set<number>(), I = t as unknown as { encaisser(k: number): void }, vrai = I.encaisser.bind(t); I.encaisser = (k) => { touches.add(k); vrai(k); };
   for (let k = 0; k < 9000; k++) {
-    s += 30 * dt; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x - p.tz * 2.6; j.z = p.z + p.tx * 2.6; j.cap = Math.atan2(p.tx, -p.tz); const place = t.usagers.map((o) => o.s), avant = t.etats.map((e) => e.i); t.pas(dt, j);
-    t.usagers.forEach((o, q) => { const st = t.etats[q], saut = Math.abs(o.s - place[q]) > 5, v0 = av[q]; av[q] = o.vit; if (o.libre || saut) return; const { l } = t.allure(o.type), i = avant[q], a = (o.vit - v0) / dt, pente = G * c.pentes[i], N = appuiEn(l, Math.max(t.trajectoire.bosse[i], t.trajectoire.bosse[(i + n - 1) % n]), v0 * v0) / G;
+    s += 30 * dt; const p = c.points[Math.round(s / c.pas) % n]; j.x = p.x - p.tz * 2.6; j.z = p.z + p.tx * 2.6; j.cap = Math.atan2(p.tx, -p.tz); const place = t.usagers.map((o) => o.s), avant = t.etats.map((e) => e.i), ias = t.etats.map((e) => e.ia); t.pas(dt, j);
+    t.usagers.forEach((o, q) => { const st = t.etats[q], saut = touches.delete(q) || st.ia !== ias[q] || Math.abs(o.s - place[q]) > 5, /* reposé ailleurs, parfois tout près */ v0 = av[q]; av[q] = o.vit; if (o.libre || saut) return; const { l } = t.allure(o.type), i = avant[q], a = (o.vit - v0) / dt, pente = G * c.pentes[i], N = appuiEn(l, Math.max(t.trajectoire.bosse[i], t.trajectoire.bosse[(i + n - 1) % n]), v0 * v0) / G;
       assert.ok(a <= poussee(l, v0) - pente + 0.15, `${TYPES[o.type].nom} pousse à ${a.toFixed(2)} m/s² à ${v0.toFixed(0)} m/s`); if (v0 > 0.5) assert.ok(-a <= l.frein * N + l.air * v0 * v0 + pente + 0.3, `${TYPES[o.type].nom} freine à ${(-a).toFixed(1)}`);
       const lat = Math.abs(o.vit * o.w + G * c.points[i].devers); // un virage relevé porte une part de l'effort
       if (Math.abs(o.d) < c.demi[i]) assert.ok(lat < l.lat * N * G * 1.12 + 1, `${TYPES[o.type].nom} : ${lat.toFixed(1)} m/s² en virage à ${o.s.toFixed(0)} m, permis ${(l.lat * N * G).toFixed(1)}`); });
@@ -76,7 +78,7 @@ test("circuit, circulation : rattrapé en plein virage, on ne voit l'autre qu'à
 });
 test("circuit, circulation : des erreurs visibles, mais rares, et rattrapées", () => {
   const t = creer(1), j = joueur(2000, 60); t.regler(40, j.x, j.z); const etait = t.etats.map(() => null as string | null), vus: Record<string, number> = {}; let metres = 0, travers = 0;
-  for (let k = 0; k < 40000; k++) { const p = c.points[t.etats[0].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.02, j); t.etats.forEach((e, q) => { const f = e.ia.faute, o = t.usagers[q]; if (f && f !== etait[q]) vus[f] = (vus[f] ?? 0) + 1; etait[q] = f; metres += o.vit * 0.02; travers = Math.max(travers, Math.abs(o.lacet ?? 0)); }); }
+  for (let k = 0; k < 40000; k++) { const p = c.points[t.etats[0].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.02, j); t.etats.forEach((e, q) => { const f = e.ia.faute, o = t.usagers[q]; if (f && !estGrave(f) && f !== etait[q]) vus[f] = (vus[f] ?? 0) + 1; etait[q] = f; metres += o.vit * 0.02; if (f === "virgule" && !e.emporte) travers = Math.max(travers, Math.abs(o.lacet ?? 0)); }); }
   const parTour = Object.entries(vus).filter(([f]) => f !== "arret").reduce((a, [, x]) => a + x, 0) / (metres / L); if (process.env.VOIR) console.log(vus, "par tour", parTour.toFixed(2), "tours", (metres / L).toFixed(0), "travers", travers.toFixed(2));
   assert.ok(vus.virgule > 0 && vus.freinTard > 0 && travers > 0.1 && travers < 0.45); assert.ok(parTour > 0.3 && parTour < 3, `${parTour}`); assert.ok((vus.sortie ?? 0) / (metres / L) < 0.2);
 });
@@ -150,4 +152,10 @@ test("circuit, circulation : joueur reposé, personne ne disparaît, les plus pr
     for (let k = 0; k < 1500; k++) { t.pas(0.01, j); for (const o of t.usagers) { assert.equal(o.libre, 0); if (contactBoites(corpsDe(j), o)) chocs++; } }
     assert.equal(chocs, 0, `à ${S}`);
   }
+});
+
+test("circuit, circulation : un peloton se double sans s'accrocher, et personne n'attaque sans arrêt", () => {
+  const t = creer(1), j = joueur(2000, 60); t.regler(24, j.x, j.z); let metres = 0, accidentes = 0, essais = 0; const avant: boolean[] = [], libres: boolean[] = [];
+  for (let k = 0; k < 30000; k++) { const p = c.points[t.etats[0].i]; j.x = p.x - p.tz * 60; j.z = p.z + p.tx * 60; t.pas(0.02, j); t.usagers.forEach((o, q) => { if (o.libre > 0 && !libres[q]) accidentes++; libres[q] = o.libre > 0; if (o.libre) return; metres += o.vit * 0.02; const d = t.etats[q].ia.double > 0; if (d && !avant[q]) essais++; avant[q] = d; }); }
+  const tours = metres / L; if (process.env.VOIR) console.log({ tours, accidentes, essais }); assert.ok(tours > 15); assert.ok(accidentes <= 6, `${accidentes} accidentés en ${tours.toFixed(0)} tours`); assert.ok(essais / tours < 16 && essais / tours > 2, `${(essais / tours).toFixed(1)} tentatives par tour`);
 });
