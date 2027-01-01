@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Carte composée de tuiles de 1 km qui vont et viennent autour du joueur. Chaque tuile est une carte complète, construite une fois
  * à partir d'elle-même et de ses huit voisines : l'ajouter ou la retirer ne recalcule rien ailleurs. Sans rendu : testable sous Node.
@@ -31,6 +35,7 @@ export function* etapesTuile(cle: string, origine: Origine, lues: ReadonlyMap<st
 }
 
 export class CarteGlissante implements Carte {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly id: string; readonly nom: string; readonly rayon = 2600; readonly altitudeBase = 0; readonly estPiste = false; readonly lieux = [];
   readonly mention = SOURCES_DIRECT.join(" · ");
   readonly origine: Origine;

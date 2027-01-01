@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Moteur audio temps réel :
  * - Synthèse physique de combustion 4 temps en AudioWorklet (vrais calages d'allumage, pot, rupteur, pétarades)
@@ -41,11 +45,12 @@ const SATURATION = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 2
 /** Moteur d'hybride entraîné sans essence (position B, batterie pleine en descente) : il n'explose rien, on l'entend à peine. */
 const ENTRAINE = 0.28;
 export class Son {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
+  /** Téléphone ou tablette : moins de moteurs voisins à la fois. */ tactile = false;
   muet = false;
   volume = 0.75;
   /** Haut-parleur de téléphone : rien sous 500 Hz environ. */
   petitHp = false;
-  /** Téléphone ou tablette : réserve de son plus longue. À poser avant `demarrer`. */ tactile = false;
 
   private ctx?: AudioContext;
   private sortie!: GainNode;
@@ -124,8 +129,8 @@ export class Son {
 
   demarrer() {
     if (this.ctx) { void this.ctx.resume(); return; }
-    // Téléphone : la plus petite réserve de son se vide dès que le processeur ralentit, et le son grésille ; quelques centièmes de plus ne s'entendent pas.
-    const c = (this.ctx = new AudioContext({ latencyHint: this.tactile ? 0.07 : "interactive" }));
+    // La plus petite réserve de son se vide dès que le processeur est pris, sur téléphone comme sur ordinateur au chargement d'une carte : le son se coupe. Quelques centièmes de plus ne s'entendent pas. Mesure : .reprise/essai-coupures.mjs.
+    const c = (this.ctx = new AudioContext({ latencyHint: 0.07 }));
     this.reserve = new ReserveChocs(c.sampleRate, (cle, p) => this.ranger(cle, p));
     this.sortie = c.createGain();
     this.sortie.gain.value = 0;

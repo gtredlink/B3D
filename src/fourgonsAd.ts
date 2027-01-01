@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Fourgon de livraison garé à côté de chaque garage BD, et choix des garages restés à l'ancienne enseigne. Logique pure, sans rendu.
  * Rien n'est repéré par un numéro : tout se déduit de la carte, qui peut s'agrandir.

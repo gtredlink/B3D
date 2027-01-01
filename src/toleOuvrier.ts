@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Second fil de la tôle froissée (`filTole.ts`) : garde les pièces au repos, rend formes, reflets et peinture par transfert. */
 import { calculerTole, type EtatTole, type Panneau, preparerTole, type ToleFaite, type ToleRepos, type Travail } from "./tole.ts";
 import { type RoueOmbre, tracerVolume, type Volume } from "./volumeOmbre.ts";

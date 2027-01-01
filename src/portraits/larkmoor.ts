@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Portraits Larkmoor :
  * - fleuret430 : coupé de piste bas à moteur V6 compresseur central arrière (aileron, lame avant, prise d'air de toit profilée, prises d'air latérales, feux ronds LED sur bandeau noir ventilé).

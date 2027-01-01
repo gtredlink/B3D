@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Banquette arrière, voiture par voiture : mesurée sur les triangles réels de l'habitacle et de la caisse, pas sur les cotes du dessin.
  *   node outils/banquettes.ts [id…]     (sans identifiant : tout le parc, tableau complet)

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Airbags : ce que le vrai modèle emporte, quand ils partent, comment ils se gonflent puis retombent.
  * Repères : de face, environ 26 km/h contre un mur avec la ceinture (16 à 19 sans), de côté moins contre un poteau que contre une voiture ; rideaux aussi au tonneau.

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Bruits de choc fabriqués d'avance par un second fil : leur calcul prend jusqu'à une seconde, trop pour l'instant de l'impact.
  * Une demande est un texte : matière, palier de force, verre, glisse (`voiture:2:1:0`), ou `verre` seul, ou `cloc:0` et `cloc:1` (suspension fatiguée, auto et moto). Le résultat ne dépend que d'elle.
@@ -39,6 +43,7 @@ export function plusProche(cle: string, pretes: Iterable<string>): string | null
 
 /** Second fil : une demande à la fois, les plus pressées d'abord. S'il ne démarre pas ou tombe, `vivant` devient faux et le jeu calcule sur place. */
 export class ReserveChocs {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   vivant = false; private fil: Worker | null = null; private file: string[] = []; private enCours: string | null = null; private sr: number; private livrer: (cle: string, paires: [Float32Array, Float32Array][]) => void;
   constructor(sr: number, livrer: (cle: string, paires: [Float32Array, Float32Array][]) => void) {
     this.sr = sr; this.livrer = livrer; if (typeof Worker === "undefined") return;

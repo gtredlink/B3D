@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Multijoueur (bêta) : tient la partie en cours pour le jeu. `main.ts` lui donne ses accès et l'appelle à chaque image. */
 import * as THREE from "three";
 import type { FicheMoto } from "../motos.ts";
@@ -20,6 +24,8 @@ export interface AccesMulti {
   fiche(genre: "moto" | "voiture", id: string): FicheVoiture | FicheMoto | null; gabarit(genre: "moto" | "voiture", f: FicheVoiture | FicheMoto): { m: number; I: number; dl: number; dL: number; coin?: readonly [number, number] };
   /** Usure, énergie et dégâts, de 0 à 1. */ lent(): { pneus: number; energie: number; degats: number };
   presentation(): Presentation; vehicule(): Vehicule;
+  /** Version du jeu, et contrôle qu'elle est la dernière : rend la raison de ne pas entrer, ou une chaîne vide. La page du site se recharge seule. */ version?: string; aJour?(code: string | null): Promise<string>;
+  /** Notre jeu est en retard sur celui de l'hôte : rend ce qu'il faut dire au joueur. */ mettreAJour?(code: string): string;
   /** Ouvre la carte de la partie, circulation coupée, heure et météo communes. */ entrer(s: Salle): void; ambiance(s: Salle): void; sortir(): void;
   bosse(j: Joueur, b: Bosse): void; casse(c: Casse): void; rafraichir(): void;
   /** Circulation à partager sur cette carte  ; d'autres véhicules y sont apparus. */ circulation(): Convoi | null; convoiChange(): void;
@@ -27,6 +33,7 @@ export interface AccesMulti {
 export type Phase = "aucune" | "recherche" | "partie";
 
 export class JeuMulti {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   p: PartieMulti | null = null; code = ""; phase: Phase = "aucune"; vue: VueMulti; panne = ""; readonly convoi = new ConvoiPartage();
   /** Instant commun (ms) de la dernière image : celui de notre position et de celles des autres. */ instant = 0;
   private mien: Corps | null = null; private a: AccesMulti; private depuis = 0; private fin = 0; private protege = 0; private pose = 0; private recus: { j: Joueur; c: ChocRecu }[] = []; private dernier: EtatVehicule | null = null; private essai = 0; private vehicule = ""; private prochain = 0; private metres = 0; private dose = 0; private tole: { j: Joueur; b: Bosse }[] = []; private coup = 0;
@@ -47,18 +54,25 @@ export class JeuMulti {
   async ouvrir(code: string, salle: Salle | null, relier: (code: string, n: number) => Promise<Liaison> = liaisonDirecte) {
     this.quitter(); const moi = ++this.essai; this.code = code; this.phase = "recherche"; this.panne = ""; this.depuis = performance.now(); this.a.rafraichir();
     try {
+      const retard = await this.a.aJour?.(salle ? null : code); if (moi !== this.essai) return;
+      if (retard) { this.phase = "aucune"; this.panne = retard; this.a.rafraichir(); return; }
       const l = await relier(code, JOUEURS_MAX); if (moi !== this.essai) { l.quitter(); return; }
       this.p = new PartieMulti(l, this.a.presentation(), {
         gabarit: (p) => { const f = this.a.fiche(p.genre, p.vehicule); return f && this.a.gabarit(p.genre, f); },
         salle: (s, premiere) => { if (premiere) { this.phase = "partie"; this.proteger(); this.a.entrer(s); } else this.a.ambiance(s); this.a.rafraichir(); },
         change: (q, j) => this.changer(q, j), choc: (j, c) => { if (this.recus.length < 20) this.recus.push({ j, c }); }, bosse: (j, b) => { if (this.tole.length < 200) this.tole.push({ j, b }); }, repare: (j) => { this.tole = this.tole.filter((q) => q.j !== j); this.vue.reparer(j); }, casse: (c) => this.a.casse(c),
         renvoye: () => { this.quitter(); this.panne = "L'hôte vous a retiré de la partie."; this.a.dire(this.panne, 5); this.a.rafraichir(); },
+        version: (ici, j) => {
+          const n = j.p?.nom ?? "Un joueur"; if (!ici && this.estHote) return this.a.dire(`${n} n'a pas la dernière version du jeu : il doit le mettre à jour pour entrer`, 6);
+          if (this.estHote) return this.a.dire("Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur", 7);
+          const c = this.code; this.quitter(); this.panne = ici ? this.a.mettreAJour?.(c) ?? "Votre jeu n'est pas à jour." : "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour."; this.a.rafraichir();
+        },
         convoi: (b) => { const t = this.p!.horloge.maintenant(), m = this.avecPilotes && this.phase === "partie" ? lireConvoi(b) : null; if (m && this.convoi.recevoir(m, t)) this.a.convoiChange(); },
         chocPilote: (j, c) => { if (this.avecPilotes && this.estHote) this.convoi.encaisser(c, j.distant!.corps, this.p!.horloge.maintenant()); },
         // L'hôte parle pour toute la circulation ; un autre joueur, seulement pour un pilote à sa portée.
         tolePilote: (j, k, c) => { const o = this.avecPilotes ? this.a.circulation()?.usagers[k] : undefined, e = j.distant?.etat; if (!o || !coupPlausible(c, o, j.id === this.p!.hote ? null : e ?? undefined)) return; this.convoi.noter(k, c, this.p!.horloge.maintenant()); },
         tolesPilotes: (l) => { if (this.avecPilotes) this.convoi.adopter(l); }, donnerToles: (id) => { if (this.avecPilotes) this.p!.donnerToles(this.convoi.toutes(), id); },
-      }, salle);
+      }, salle, undefined, this.a.version);
       if (salle) { this.phase = "partie"; this.proteger(); this.a.entrer(salle); }
     } catch (e) { console.warn("[multi]", e); if (moi === this.essai) { this.phase = "aucune"; this.panne = "Connexion impossible : vérifiez votre accès à internet."; } }
     this.a.rafraichir();
@@ -99,7 +113,7 @@ export class JeuMulti {
     const p = this.p; if (!p || this.phase !== "partie") { p?.tic(null); return; }
     if (this.pose > performance.now() && this.a.vehicule().parking) this.protege = performance.now() + PROTECTION;
     if (this.estProtege) { const v = this.a.vehicule(); for (const j of p.joueurs.values()) { const c = j.distant?.etat && j.distant.corps; if (c && this.protege - performance.now() < 300 && Math.hypot(c.x - v.x, c.z - v.z) < 6 && !j.distant!.absent(p.horloge.maintenant())) this.protege = performance.now() + 300; } }
-    if (performance.now() > this.prochain) { this.prochain = performance.now() + 400; const q = this.a.presentation(), c = JSON.stringify(q); if (c !== this.vehicule) { if (this.vehicule) { p.presenter(q); this.proteger(); } this.vehicule = c; } this.a.rafraichir(); }
+    if (performance.now() > this.prochain) { this.prochain = performance.now() + 400; const q = this.a.presentation(), c = JSON.stringify(q); if (c !== this.vehicule) { if (this.vehicule) { p.presenter(q); this.proteger(this.pose > performance.now()); } this.vehicule = c; } this.a.rafraichir(); }
     const t = arrete ? p.horloge.maintenant() : this.fin - reste * 1000, v = this.a.vehicule(); this.instant = t; this.metres += v.u * dt;
     if (!this.estHote && this.convoi.manque(t)) p.demanderToles();
     // Tôle des autres : une bosse seule paraît aussitôt, une liste rattrapée se répartit sur quelques images.

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Journée au circuit avec son propre véhicule, en mode carrière : assurance à la journée, frais de piste après un accident, ateliers du paddock.
  * L'assurance de la route ne vaut jamais sur un circuit. Logique pure ; l'affichage est dans `main.ts`.
@@ -44,6 +48,7 @@ export const CLOTURE = 6;
 export interface FactureCircuit { metres: number; glissieres: number; autrui: number; total: number; aPayer: number }
 /** Accident en cours : éléments de glissière pliés et dégâts causés aux autres, facturés ensemble une fois terminé. */
 export class AccidentPiste {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private elements = new Set<string>(); private autres = new Map<unknown, number>(); private t = 0;
   get ouvert() { return this.elements.size > 0 || this.autres.size > 0; }
   /** Choc contre une glissière : l'élément touché, et ses voisins si l'on tape fort. */

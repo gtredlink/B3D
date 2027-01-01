@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Places d'une moto et clients qu'on peut y prendre. Tout se déduit de la fiche : aucune liste de modèles.
  * `tests/biplace.test.ts` vérifie sur tout le catalogue que la selle dessinée porte bien un passager là où la règle en annonce un.

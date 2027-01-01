@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Moteurs des autres véhicules : circulation, pilotes et joueurs. Les plus proches ont la vraie voix de leur modèle, la même que si on les conduisait ;
  * plus loin, seul reste le souffle commun de la circulation. Chaque voix est calculée à demi-cadence : deux fois moins de travail, et rien ne se perd
@@ -19,6 +23,7 @@ export function mecaniqueDe(genre: "moto" | "voiture", f: FicheVoisine, demult: 
 
 /** Régime et gaz d'un véhicule dont on ne connaît que l'allure : il passe ses rapports comme un conducteur ordinaire. */
 export class Allure {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   rapport = 1; tours = 0; charge = 0; decel = 0; private vit = NaN; private acc = 0; private coupe = 0;
   pas(m: Mecanique, vit: number, dt: number) {
     if (Number.isNaN(this.vit)) { this.vit = vit; this.tours = m.ralenti; while (this.rapport < m.etages.length && vit * m.etages[this.rapport - 1] > m.ralenti + (m.rupteur - m.ralenti) * 0.4) this.rapport++; }
@@ -76,6 +81,7 @@ export const PART_VOISINS = 0.2;
 export const FLUIDITE = { bas: 35, haut: 38, retire: 2, rend: 8 };
 /** Voix laissées aux autres moteurs selon la fluidité : l'image et la conduite passent d'abord. Il en reste toujours une. */
 export class MargeVoix {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private moins = 0; private t = 0;
   suivre(voulues: number, ips: number, dt: number): number {
     this.moins = Math.min(this.moins, Math.max(0, voulues - 1));
@@ -89,6 +95,7 @@ export const voixPossibles = (voulues: number, cout: number) => Math.min(voulues
 
 interface Voix { noeud: AudioWorkletNode; filtre: BiquadFilterNode; corps: BiquadFilterNode; gain: GainNode; cote: StereoPannerNode; cle: object | null; allure: Allure; profil: ProfilMoteur | null; fin: number; /** Temps restant de son entrée en fondu (s). */ neuf: number }
 export class VoixVoisins {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private voix: Voix[] = []; private cout = 0; private c: AudioContext; private vers: AudioNode;
   /** Nombre de moteurs entendus en ce moment. */ actives = 0; /** Force du souffle commun à cet instant. */ souffle = 0; /** Effet Doppler de ce souffle : celui du véhicule qui y domine. */ pente = 1; private ampleur = 0.5;
   constructor(c: AudioContext, vers: AudioNode) { this.c = c; this.vers = vers; }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Coussins gonflés puis retombés, dans la voiture du joueur : au volant (il tourne avec lui), face au passager, le long des vitres. Rien n'est construit tant qu'aucun n'est parti (`airbags.ts`). */
 import * as THREE from "three";
 import { FRONTAUX, gonflage, POSE, RIDEAU_D, RIDEAU_G } from "./airbags.ts";
@@ -35,6 +39,7 @@ function rideau(carene: Carene, cote: number, z0: number, z1: number) {
 }
 
 export class Airbags {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   partis = 0; private coussins: Coussin[] = []; private ages = new Map<Coussin, number>(); private ou: PlaceAirbags; private parent: THREE.Group;
   constructor(parent: THREE.Group, ou: PlaceAirbags) { this.parent = parent; this.ou = ou; }
   private poser(maille: THREE.Mesh, parent: THREE.Object3D, former: Coussin["former"], rid: boolean, age: number) {

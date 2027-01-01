@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Contrôles mobiles : accéléromètre sans gimbal lock, mode paysage/portrait et commandes tactiles. */
 import { surBureau } from "./qualite.ts";
 import { borne } from "./physique/maths.ts";
@@ -64,6 +68,7 @@ function projeterGravite(ux: number, uy: number, uz: number, ecranAngle: number)
  * La coupure (Hz) part de `repos` et monte de `geste` par degré par seconde de mouvement réel, lui-même lissé.
  */
 export class LisseurMain {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   v = 0; private allure = 0; private brut = 0; private neuf = true; private repos: number; private geste: number;
   constructor(repos: number, geste: number) { this.repos = repos; this.geste = geste; }
   suivre(x: number, dt: number): number {
@@ -160,6 +165,7 @@ export function zoneDesPouces(x: number, y: number): boolean {
 }
 
 export class ControleMobile {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   curseurGaz = false;
   /** Consigne du curseur de direction, ou null quand personne ne le tient. */
   dirCurseur: number | null = null;

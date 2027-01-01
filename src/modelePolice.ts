@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Voitures de police et de gendarmerie, moto de gendarmerie : le modèle léger de leur fiche, une livrée générique posée sur la tôle et des feux bleus. Poste de mesure discret de l'autoroute. */
 import * as THREE from "three";
 import { Gyrophares } from "./gyrophares.ts";
@@ -66,6 +70,7 @@ export interface ModeleService {
 export const creerModele = (f: FichePolice, banalisee = false): ModeleService => (estMoto(f) ? new ModeleMotoPolice(f) : new ModelePolice(f, banalisee));
 
 export class ModelePolice implements ModeleService {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine: THREE.Group; readonly modele: ModeleUsager; private gyro: Gyrophares | null = null; private autocollants: { g: THREE.BufferGeometry; pose: Pose }[] = [];
   readonly dl: number; readonly dL: number; private fiche: FicheVoiture;
   /** `banalisee` : ni livrée ni feux, pour l'équipe qui mesure. */
@@ -96,6 +101,7 @@ export class ModelePolice implements ModeleService {
 }
 /** Moto de gendarmerie : elle penche avec la vraie `Moto`, tombe avec elle, et son motard en descend pour un contrôle. */
 export class ModeleMotoPolice implements ModeleService {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine: THREE.Group; readonly modele: ModeleMotoUsager; readonly dl: number; readonly dL: number;
   private fiche: FicheMoto; private gyro: Gyrophares; private autocollants: { g: THREE.BufferGeometry; pose: Pose }[] = []; private avance: number;
   /** Motard descendu : la moto est sur sa béquille. */ aPied = false;

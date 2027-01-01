@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** HUD : compteur vectoriel, schéma de dégâts, minimap et grande carte. */
 import { GRIP_PILOTES } from "./physique/aides.ts";
 import type { ZoneDanger } from "./voitureRadar.ts";
@@ -191,6 +195,7 @@ const suiviMission = (m: MissionLivraison) => {
 };
 
 export class Hud {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private c: CanvasRenderingContext2D;
   private toile: HTMLCanvasElement;
   zoneMinimap = { x: 0, y: 0, w: 0, h: 0 };

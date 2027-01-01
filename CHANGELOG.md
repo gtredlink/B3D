@@ -2,6 +2,23 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.81 (1 janvier 2027)
+
+- Sans antiblocage, d'origine ou coupé, les roues ne bloquent plus dès les trois quarts de la course du frein : voitures et motos, et l'avant avant l'arrière sur la plupart des voitures.
+- Frein avant d'une moto sur l'angle : un filet de frein se garde sans redresser la moto ni la faire zigzaguer ; un gros freinage la redresse toujours, et sans antiblocage l'avant peut se dérober.
+- Freinage au clavier sans antiblocage : bien plus court, le pilote va chercher ce que tiennent vraiment les pneus.
+- Nouveau curseur « Redressement de la moto », dans les réglages des commandes : la vitesse à laquelle la moto se redresse quand vous lâchez la direction.
+- Bac à sable : un nouveau joueur démarre avec la Boxer Piste 4.0 et, côté moto, la Wolf 1290.
+- Fluides d'accident et traces de pneus restent dix minutes au plus (au lieu de cinq) ; s'il y en a trop, les plus anciens partent d'abord.
+- Jeu installé : la partie se recopie toute seule dans un fichier, Documents/B3D, avec les dix derniers jours joués. Le chemin et un bouton pour ouvrir le dossier sont dans le menu, sous « Sauvegarde ».
+- En bac à sable, un véhicule est toujours pris en bon état. Posé par le jeu, il ne subit aucun dégât pendant trois secondes, et les autres joueurs ne peuvent pas le heurter.
+- Plus de coupures de son au départ d'une partie, surtout sur circuit, et moins de saccades dans les premières secondes.
+- Lien GitHub en haut du menu.
+- Licence GPL v3 et origine du code rappelées dans chaque fichier source et dans le jeu publié.
+- À plusieurs, tout le monde doit avoir la même version, la dernière : le site se recharge tout seul en gardant l'invitation, le jeu installé demande sa mise à jour.
+- Départ canon pour les voitures et les motos qui en ont un d'origine : à l'arrêt, boîte en Sport, frein et accélérateur à fond ensemble, puis lâchez le frein. Sur sol sec, le 0 à 100 km/h y gagne jusqu'à trois dixièmes de seconde. Le mode d'emploi est dans l'onglet Aide.
+- Steam Deck et Linux : un script installe le jeu, l'ajoute à Steam avec ses images et le tient à jour chaque jour.
+
 ## 0.1.80 (1 janvier 2027)
 
 - Adhérence revue voiture par voiture : à pneus égaux, chacune tourne et freine au moins aussi bien que son modèle. Pointes et poids de plusieurs motos recalés sur des mesures.

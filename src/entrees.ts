@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Clavier, manette et mobile (accéléromètre + tactile), vers les commandes du véhicule. */
 import { calmerDirection, ChoixManette, doserFrein, doserTouche, doserGachette, doserStick, GestesMenu, lireReponse, mainStick, poidsStick, REPONSE_CONSEILLEE, tirerStick, type Geste, type Reponse, type Manette } from "./manette.ts";
 import { ControleMobile } from "./mobile.ts";
@@ -39,6 +43,7 @@ export function lireTouches(lu: unknown): Record<Action, string[]> {
 }
 
 export class Entrees {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   touches: Record<Action, string[]>;
   commandes: Commandes = { gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 0, poids: 0 };
   mobile = new ControleMobile();

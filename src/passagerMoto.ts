@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Client du taxi assis derrière le pilote : même corps articulé que lui, tenue neutre et casque sobre. Il monte, se tient à la taille du pilote et descend du côté gauche. */
 import * as THREE from "three";
 import { porterLegere } from "./ombreLegere.ts";
@@ -24,6 +28,7 @@ export function dessusSelle(g: THREE.BufferGeometry, z: number, x = 0.03): numbe
 }
 
 export class PassagerMoto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); readonly veste: number;
   private os: Record<string, THREE.Bone> = {}; private squelette: THREE.Skeleton; private corps: THREE.SkinnedMesh; private G: Gabarit;
   /** Selle : hauteur du bassin et recul ; repose-pieds. */

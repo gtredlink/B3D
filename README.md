@@ -513,7 +513,7 @@ Sur Steam Deck, ajoutez Chrome à Steam comme jeu non Steam, lancez-le depuis St
 À télécharger dans les [versions publiées](https://github.com/gtredlink/B3D/releases/latest) ; elle marche hors ligne.
 
 - **Linux et Steam Deck** : `B3D-linux-x64.AppImage` (Propriétés → autoriser l'exécution), ou `B3D-linux-x64.tar.gz` à décompresser, puis lancer `b3d`.
-- **Steam Deck** : [mode opératoire pas à pas](STEAM_DECK.md), avec une version rapide en une commande.
+- **Steam Deck** : [installation automatique en une commande](STEAM_DECK.md#installation-automatique-conseillée) : le [script](https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh) télécharge le jeu, l'ajoute à Steam avec ses images et le tient à jour. Le [mode opératoire pas à pas](STEAM_DECK.md) reste disponible.
 - **Windows** : `B3D-windows-x64.exe`, sans installation. Il n'est pas signé : Windows affiche un avertissement au premier lancement.
 
 `F11` bascule le plein écran, `Ctrl+Q` quitte, `--fenetre` démarre en fenêtre. Les sauvegardes sont séparées de celles du site. Construction : `npm run build`, puis `npm ci && npm run linux` dans `bureau/` ; un tag `v*` publie une version.
@@ -608,4 +608,4 @@ Les abords (bacs, dalles, rails, pneus, clôtures, haies, voies des stands) sont
 
 ## Licence
 
-Distribué sous licence [GNU GPL v3.0](LICENSE) (`GPL-3.0-only`).
+Distribué sous licence [GNU GPL v3.0](LICENSE) (`GPL-3.0-only`). Vous pouvez l'étudier, le modifier et le redistribuer, à condition de garder la mention d'origine, de publier le code source et de rester sous la même licence. Cela vaut aussi pour une œuvre dérivée produite avec une IA.

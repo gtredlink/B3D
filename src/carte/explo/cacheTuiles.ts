@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Cache local des tuiles converties : taille bornée, les moins récemment utilisées sont effacées. Rien d'autre n'est gardé de la carte. */
 import { saine } from "./controleTuile.ts";
 import type { TuileReelle } from "./tuile.ts";
@@ -13,6 +17,7 @@ export interface Fiche { cle: string; vu: number; ne: number; taille: number; v:
 export interface Magasin { fiches(): Promise<Fiche[]>; lire(cle: string): Promise<string | undefined>; ecrire(f: Fiche, texte?: string): Promise<void>; effacer(cles: string[]): Promise<void> }
 
 export class CacheTuiles {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private m: Magasin; private max: number; private maintenant: () => number; private fiches: Promise<Map<string, Fiche>> | null = null;
   constructor(m: Magasin, max = TAILLE_CACHE, maintenant = () => Date.now()) { this.m = m; this.max = max; this.maintenant = maintenant; }
   private index() { return (this.fiches ??= this.m.fiches().then((l) => new Map(l.map((f) => [f.cle, f])), () => new Map())); }

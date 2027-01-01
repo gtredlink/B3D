@@ -1,9 +1,14 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Multijoueur : horloge commune. Une erreur de 5 ms déplace une voiture de 20 cm à 145 km/h, c'est elle qui fait la précision.
  * Le joueur de référence donne son heure ; on garde les échanges les plus rapides, les seuls dont le trajet est presque symétrique.
  */
 interface Mesure { ecart: number; allerRetour: number; quand: number }
 export class HorlogeCommune {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private mesures: Mesure[] = []; private ecart = 0; private cale = false;
   private locale: () => number;
   constructor(locale: () => number = () => performance.now()) { this.locale = locale; }

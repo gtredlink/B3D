@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Vie du moteur lui-même, à part de la vidange : zone rouge, moteur poussé à froid, vidange en retard et préparation l'usent.
  * Tout prévient longtemps avant la casse : cliquetis, cognement, voyant, message. Un moteur électrique n'est pas concerné.
@@ -26,6 +30,7 @@ export interface InstantMoteur {
 export const usureMoteur = (c: Pick<Carnet, "moteur">) => borne(c.moteur ?? 0, 0, 1);
 
 export class SuiviMoteur {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Secondes de suite au rupteur ; température, de 0 (froid) à 1. */
   tenu = 0; chaud = 0;
   private dit = false;

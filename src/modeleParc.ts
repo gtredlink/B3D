@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Parc d'un vendeur d'occasion : hangar de tôle, fanions, pancarte peinte à la main, pneus empilés. Repère : celui des concessions. */
 import * as THREE from "three";
 import { PARCELLE } from "./concessions.ts";

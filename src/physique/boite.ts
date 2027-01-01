@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Boîte automatique commune aux motos et aux voitures. Elle regarde l'appui sur l'accélérateur et sa rapidité,
  * le freinage, la pente et le virage, comme le calculateur d'une boîte moderne.
@@ -40,6 +44,7 @@ interface Moteur { ralenti: number; rupteur: number; zoneRouge?: number; couple:
   montee?: readonly number[]; typeSon?: string }
 
 export class BoiteAuto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private pied = 0;       // appui filtré : monte vite, redescend lentement
   private lent = 0;       // pédale filtrée sur 0,12 s : mesure la rapidité d'appui, quelle que soit la cadence des commandes
   private fond = 9;       // s depuis le dernier appui à fond

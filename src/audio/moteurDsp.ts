@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Synthèse moteur 4 temps et 2 temps (calcul DSP et AudioWorklet).
  * Combine impulsions d'allumage aux angles réels (720°), ordres harmoniques,
@@ -876,6 +880,7 @@ interface VoixPot {
 
 /** Implémentation DSP pure (utilisée par les tests unitaires Node). */
 export class SyntheMoteur {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private sr: number;
   private profil: ProfilMoteur;
   private phase = 0;

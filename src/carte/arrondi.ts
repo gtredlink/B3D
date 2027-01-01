@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Courbes bien rondes à l'image. Un tronçon est une suite de points tous les 5,5 m : tendu d'un point à l'autre, un virage serré
  * se voit en ligne brisée. Ici la route est lue entre ses points le long d'une courbe qui respecte leurs tangentes, avec d'autant plus

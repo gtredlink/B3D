@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Données brutes IGN + OpenStreetMap -> tuiles de 1 km (format : `src/carte/tuile.ts`). Aucun accès réseau ni disque :
  * le même code sert à l'outil hors ligne (`preparer`, toute une zone) et au jeu en direct (`convertirTuile`, une tuile seule).

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ombre légère d'un modèle détaillé (moto, pilote, roue) : les mêmes sommets, reliés par huit fois moins de triangles.
  * Comme rien n'est recopié, l'ombre se plie, s'articule et perd ses pièces avec le modèle, sans calcul de plus.

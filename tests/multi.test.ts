@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chocs, type InfoImpact } from "../src/chocs.ts";
@@ -20,11 +24,11 @@ const SOL = { hauteur: 0, mu: 1, roulement: 0.012 }, lireSol = () => SOL;
 const P = (nom: string, mobile = false): Presentation => ({ nom, genre: "voiture", vehicule: "gti7", couleur: 0xff0000, mobile });
 /** Un joueur entier : sa voiture, sa partie, et la boucle du jeu à `ips` images par seconde. */
 class Poste {
-  v: Vehicule; p: PartieMulti; cmd: Commandes = { ...COMMANDES_NEUTRES }; recus = 0; vus = 0; reste = 0; instant = 0; casses = 0; hotes: (string | null)[] = []; decale: number; r: Reseau; bosses = 0; repares = 0;
-  constructor(r: Reseau, id: string, hote: boolean, decale: number, mobile = false, v: Vehicule = new Voiture(voitureParId("gti7"))) {
+  v: Vehicule; p: PartieMulti; cmd: Commandes = { ...COMMANDES_NEUTRES }; recus = 0; vus = 0; reste = 0; instant = 0; casses = 0; hotes: (string | null)[] = []; decale: number; r: Reseau; bosses = 0; repares = 0; versions: boolean[] = []; renvois = 0;
+  constructor(r: Reseau, id: string, hote: boolean, decale: number, mobile = false, v: Vehicule = new Voiture(voitureParId("gti7")), version = "") {
     this.v = v; this.r = r; this.decale = decale; const l = r.relier(id);
-    const re: Reaction = { gabarit: (q) => { const w = q.genre === "moto" ? new Moto(motoParId(q.vehicule)) : new Voiture(voitureParId(q.vehicule)), h = w.gabarit; return { m: w.masse, I: h.inertie, dl: h.demiLargeur, dL: h.demiLongueur, coin: h.coin }; }, salle() {}, change: (q) => { if (q === "hote") this.hotes.push(this.p.hote); }, choc: (j, c) => { this.recus++; encaisser(this.v, c, j.distant!.corps); }, bosse: () => { this.bosses++; }, repare: () => { this.repares++; }, casse: () => { this.casses++; } };
-    this.p = new PartieMulti(l, { ...P(id, mobile), genre: v.genre, vehicule: v.fiche.id }, re, hote ? { monde: "reel-eifel", heure: 12, t: 0, cadence: 0, pluie: false } : null, () => r.t + decale); r.entrer(l);
+    const re: Reaction = { gabarit: (q) => { const w = q.genre === "moto" ? new Moto(motoParId(q.vehicule)) : new Voiture(voitureParId(q.vehicule)), h = w.gabarit; return { m: w.masse, I: h.inertie, dl: h.demiLargeur, dL: h.demiLongueur, coin: h.coin }; }, salle() {}, version: (ici) => { this.versions.push(ici); }, renvoye: () => { this.renvois++; }, change: (q) => { if (q === "hote") this.hotes.push(this.p.hote); }, choc: (j, c) => { this.recus++; encaisser(this.v, c, j.distant!.corps); }, bosse: () => { this.bosses++; }, repare: () => { this.repares++; }, casse: () => { this.casses++; } };
+    this.p = new PartieMulti(l, { ...P(id, mobile), genre: v.genre, vehicule: v.fiche.id }, re, hote ? { monde: "reel-eifel", heure: 12, t: 0, cadence: 0, pluie: false } : null, () => r.t + decale, version); r.entrer(l);
   }
   image(dt: number) {
     const fin = this.p.horloge.maintenant(); this.reste += dt; let n = 0;
@@ -176,4 +180,11 @@ test("rejoindre un joueur : derrière lui, jamais sur un autre ni sur un obstacl
 test("rejoindre un joueur garé aux stands : on se pose aux stands, pas sur la piste ; en piste, près de lui", () => {
   const route = { recaler: (_x: number, z: number) => ({ x: 0, z, cap: 0 }) }, departs = [{ id: "stands", x: 40, z: 10 }, { id: "loin", x: 900, z: 0 }];
   assert.equal(lieuPres({ x: 38, y: 0, z: 0 }, route, departs)?.id, "stands"); assert.equal(lieuPres({ x: 2, y: 0, z: 0 }, route, departs), null); assert.equal(lieuPres({ x: 38, y: 0, z: 800 }, route, departs), null);
+});
+
+test("versions : même version, on entre ; invité en retard ou hôte en retard, la partie ne s'ouvre pas et chacun sait qui doit se mettre à jour", () => {
+  const essai = (h: string, i: string) => { const r = new Reseau(1), a = new Poste(r, "aa", true, 0, false, undefined, h), b = new Poste(r, "bb", false, 40, false, undefined, i); jouer(r, [a, b], 1.5); return { a, b }; };
+  const ok = essai("0.1.81", "0.1.81"); assert.ok(ok.b.p.salle); assert.equal(ok.a.p.joueurs.size, 1); assert.equal(ok.a.versions.length + ok.b.versions.length, 0);
+  const vieux = essai("0.1.81", "0.1.80"); assert.equal(vieux.b.p.salle, null); assert.equal(vieux.a.p.joueurs.size, 0); assert.deepEqual(vieux.a.versions, [false]); assert.ok(vieux.b.versions.every((x) => x));
+  const neuf = essai("0.1.81", "0.1.100"); assert.equal(neuf.b.p.salle, null); assert.deepEqual(neuf.a.versions, [true]); assert.ok(neuf.b.versions.every((x) => !x));
 });

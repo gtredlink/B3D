@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Voyageurs des arrêts : ils attendent près de l'abri, montent par l'avant, descendent par le milieu et s'éloignent. Données pures.
  * Ils restent en retrait de la bordure et s'écartent d'un véhicule qui monterait sur le quai : personne n'est jamais renversé.
@@ -17,6 +21,7 @@ export const PORTE_MILIEU = -4.7;
 export const MAX_VISIBLES = 8;
 
 export class VoyageursArret {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly gens: Pieton[] = []; quai: Quai | null = null; private l: Voyageur[] = []; private h: () => number; private sol: (x: number, z: number) => number;
   constructor(sol: (x: number, z: number) => number, h: () => number = Math.random) { this.sol = sol; this.h = h; }
   get attente() { return this.l.filter((v) => v.etat === "attend").length; }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Bruits d'un véhicule usé : chaque organe a le sien, il s'installe avec le retard d'entretien et disparaît à la réparation. Rien sur un véhicule suivi.
  *
@@ -78,6 +82,7 @@ export function bruitsUsure(f: Fatigue, a: Allure) {
 
 /** Guette les bosses et les transferts de charge : un « cloc » de temps en temps, jamais en rafale. */
 export class Clocs {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private avant: number[] = []; private repos = 0;
   /** `comp` : enfoncement de chaque suspension, m. Rend la force du coup, 0 sans bruit. */
   suivre(f: number, comp: readonly number[], dt: number, h: () => number = Math.random): number {
@@ -180,6 +185,7 @@ export const NIVEAUX_USURE = { cliquetis: 0.42, cogne: 0.65, temoin: 0.026, ferr
 
 /** Nœuds sonores. `dehors` : étouffé par la carrosserie ; `caisse` : monte par les trains et s'entend autant assis dedans. */
 export class BruitsUsure {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private readonly c: BaseAudioContext; private readonly caisse: AudioNode; private readonly guet = new Clocs(); private readonly clocs: (moto: boolean) => AudioBuffer[] | null;
   private readonly n: Record<"cliquetis" | "cogne" | "temoin" | "ferraille" | "ronron" | "claque" | "dents" | "frotte" | "tole" | "courroie" | "fuite" | "boite" | "plat" | "racle", GainNode>; private readonly bouffees: OscillatorNode; private readonly dentures: OscillatorNode; private readonly dentures2: OscillatorNode; private readonly battement: OscillatorNode;
   private readonly tics: Coups; private readonly tocs: Coups; private readonly roue: OscillatorNode; private readonly joint: OscillatorNode; private readonly palier: OscillatorNode; private readonly palier2: OscillatorNode;

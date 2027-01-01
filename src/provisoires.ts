@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Usagers dont le vrai modèle n'est pas encore sorti de l'usine : une silhouette à leurs cotes et à leur couleur roule à leur place. */
 import * as THREE from "three";
 import { Atelier } from "./formes.ts";
@@ -15,6 +19,7 @@ const silhouetteMoto = () => (deuxRoues ??= new Atelier().rouleau(0.31, 0.14, [0
   .boite([0.4, 0.56, 0.26], [0, 1.16, 0.12], 0x23272f, [0.3, 0, 0]).bille(0.15, [0, 1.52, -0.04], 0xe9ecee).geometrie());
 
 export class Provisoires {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private l: (THREE.Mesh | null)[] = [];
   /** `o` nul : le vrai modèle est là. À appeler à chaque image pour chaque usager. */
   montrer(i: number, o: Usager | null, x: number, z: number, sol: (x: number, z: number, y?: number) => number) {

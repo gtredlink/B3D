@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Bâtiment des concessions (verre, enseigne, parking, podium) et suivi à l'approche : rien n'existe au loin, un seul objet construit par image. */
 import * as THREE from "three";
 import { deuxFaces } from "./variantes.ts";
@@ -155,6 +159,7 @@ interface Vue { travail?: Etapes<THREE.Group>; c: Concession; bati: THREE.Group 
 const estParc = (c: Concession): c is Parc => "slogan" in c;
 /** Construit et libère les concessions selon la distance du joueur. */
 export class SuiviConcessions {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private vues: Vue[]; private attente = 0; private hote: THREE.Group; private sol: (x: number, z: number) => number;
   constructor(hote: THREE.Group, l: readonly Concession[], sol: (x: number, z: number) => number) {
     this.hote = hote; this.sol = sol;

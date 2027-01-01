@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Averses du mode carrière : rares et courtes au départ, annoncées ; le joueur règle leur fréquence. Le temps ne compte que pendant le jeu. */
 const MIN = 60;
 /** Bornes en secondes : temps sec entre deux averses, durée d'une averse, ciel qui se couvre puis premières gouttes avant l'averse. */
@@ -13,6 +17,7 @@ const attente = (p: number) => (allonge(p) * ((1 - p) / Math.max(p, 0.01))) / ((
 export type Bulletin = "gouttes" | "debut" | "fin" | null;
 
 export class Meteo {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Temps restant avant le prochain changement, s. */
   reste: number;
   averse = false;
@@ -51,6 +56,7 @@ export class Meteo {
  * le ciel se couvre, les gouttes viennent, la chaussée se mouille en une minute, puis sèche en une minute et demie après la dernière goutte : on roule plus vite qu'une journée ne passe.
  */
 export class Temps {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   ciel = 0; pluie = 0; sol = 0;
   /** Secondes pour aller de 0 à 1, puis de 1 à 0. */
   static readonly DUREES = { ciel: [110, 100], pluie: [50, 40], sol: [70, 100] } as const;

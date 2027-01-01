@@ -1,9 +1,14 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Drapeau jaune ou bleu agité au bord de la piste : un commissaire réduit à son mât, son drapeau et son gilet. */
 import * as THREE from "three";
 import type { PointsCircuit } from "./carte/circuit.ts";
 import { Atelier, toon } from "./formes.ts";
 
 export class DrapeauJaune {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private toile: THREE.Mesh; private mat: THREE.MeshStandardMaterial;
   constructor() {
     const a = new Atelier(); a.boite([0.42, 0.62, 0.26], [0, 1.15, 0], 0xf07a1e); a.boite([0.36, 0.84, 0.24], [0, 0.42, 0], 0x2a2f38); a.boite([0.24, 0.26, 0.24], [0, 1.6, 0], 0xf4f3ee); a.boite([0.04, 1.5, 0.04], [0.34, 1.9, 0], 0xd8dce2);

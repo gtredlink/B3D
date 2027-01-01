@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Multijoueur : ce que la partie attend d'une liaison, quelle qu'elle soit (directe entre navigateurs aujourd'hui, par un serveur demain). */
 export interface Liaison {
   readonly moi: string;

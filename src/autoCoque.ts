@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Coque de carrosserie : une surface continue tendue sur des lignes de style (profil de toit, ceinture, ligne de
  * caractère, bas de caisse, vue de dessus, inclinaison des vitres), maillée en demi-coque puis découpée proprement
@@ -69,6 +73,7 @@ export interface Plan {
 
 /** Soupe de triangles non indexée avec matière, nappe, pièce et couleur par triangle, découpable sur place. Sommet = 9 nombres : position, normale, trois paramètres. */
 export class Soupe {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   v = new Float32Array(27 * 4096); nt = 0;
   m = new Uint8Array(4096); n = new Uint8Array(4096); p = new Uint8Array(4096); c = new Uint32Array(4096);
   /** Étiquette de travail des découpes successives. */
@@ -235,6 +240,7 @@ export class Soupe {
 
 /** Surface de la caisse, interrogeable en tout point, et son maillage. */
 export class Carene {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly p: Plan;
   /** Demi-largeur hors ailes. */
   readonly w0: number;

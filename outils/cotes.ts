@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Relit un relevé de prix et écrit `src/cotes.ts`. node outils/cotes.ts prix.json [--ecrire]
  * Neuf `null` : plus produite, ou jamais vendue neuve ici (importation) ; seulement d'occasion dans le jeu. Sans `--ecrire` : contrôle seulement, avec les plus gros écarts face aux prix du jeu. Une fiche refusée garde son prix calculé.

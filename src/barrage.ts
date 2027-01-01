@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Barrage de police : après deux à six minutes de fuite, des voitures vides ferment la route en amont, posées hors de vue. Les agents restent à côté
  * et ne visent que les pneus. Les voitures ont leur vraie masse : les percuter les pousse, et coûte cher. Logique pure, sans rendu.
@@ -26,6 +30,7 @@ const corps = (f: FicheVoiture, a: { x: number; y: number; z: number; cap: numbe
   x: a.x, y: a.y, z: a.z, cap: a.cap, vx: 0, vz: 0, w: 0, m: f.masse, I: (f.masse * (f.longueur ** 2 + f.largeur ** 2)) / 12, dl: f.largeur / 2, dL: f.longueur / 2,
 });
 export class Barrages {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   liste: Barrage[] = []; private attente = 0; /** Fuite avant le premier barrage de cette poursuite ; 0 : pas encore tirée. */ private avant = 0; private alea: () => number;
   constructor(alea: () => number = Math.random) { this.alea = alea; }
   get autos(): AutoBarrage[] { return this.liste.flatMap((b) => b.autos); }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Clients du taxi, assis dans la voiture du joueur : à l'arrière d'abord, puis à côté du conducteur. Un seul maillage par course. */
 import * as THREE from "three";
 import { type Caisse, geometries } from "./autoCaisse.ts";

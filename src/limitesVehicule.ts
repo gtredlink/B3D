@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce qu'une voiture ou une moto du catalogue peut faire, tiré de sa fiche avec les mêmes formules que la conduite du joueur (`physique/`) :
  * couple, rapports, rendement, masse, air, appui, pneus, freins, pluie. Sert aux pilotes de la circulation sur circuit : jamais au-delà.

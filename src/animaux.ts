@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Bêtes et oiseaux de la campagne : troupeaux des enclos, chevreuils et lapins en lisière, vols d'oiseaux.
  * Rien ne vit au-delà de quelques centaines de mètres du joueur. Aucune bête n'est jamais touchée : elles esquivent toujours,
@@ -36,6 +40,7 @@ export type Niveau = "fluide" | "moyen" | "hd" | "ultra";
 const NOMBRES: Record<Niveau, { vue: number; hardes: number; vols: number }> = { fluide: { vue: 120, hardes: 1, vols: 1 }, moyen: { vue: 150, hardes: 1, vols: 2 }, hd: { vue: VUE, hardes: 2, vols: 3 }, ultra: { vue: VUE + 50, hardes: 3, vols: 5 } };
 
 export class Animaux {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly betes: Bete[] = []; readonly oiseaux: Oiseau[] = [];
   readonly troupeaux: Troupeau[] = []; readonly hardes: Harde[] = []; readonly vols: Vol[] = [];
   private c: Campagne; private carte: Carte; private h: () => number; private attente = 0; private neuf = true;

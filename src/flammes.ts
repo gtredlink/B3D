@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Flammes d'échappement : une langue bleue à la base, orange au bout, et un halo ; chaque détonation dure moins d'un dixième de seconde.
  * La nuit, l'éclat déborde : lueur large autour des tubes, reflet sur la face arrière et tache chaude sur la route. Tout est peint en additif :
@@ -7,6 +11,7 @@ import * as THREE from "three";
 
 /** Bout d'un tube d'échappement, noté par qui le dessine : son centre, l'axe du tube et le rayon de son ouverture. La flamme en part, à sa taille. */
 export class Bouche extends THREE.Vector3 {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   axe: THREE.Vector3; rayon: number;
   constructor(x = 0, y = 0, z = 0, rayon = 0.03, axe: THREE.Vector3 = new THREE.Vector3(0, 0, 1)) { super(x, y, z); this.rayon = rayon; this.axe = axe.clone().normalize(); }
 }
@@ -36,6 +41,7 @@ let dehors: THREE.BufferGeometry | null = null, dedans: THREE.BufferGeometry | n
 
 const ARRIERE = new THREE.Vector3(0, 0, 1);
 export class FlammesEchappement {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group(); readonly sorties: readonly Bouche[];
   /** Éclat de nuit : [autour des tubes, sur la route], une matière par voiture pour doser sa force. */
   private nuit: { matiere: THREE.MeshBasicMaterial; lueur: THREE.Mesh; route: THREE.Mesh };

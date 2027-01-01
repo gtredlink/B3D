@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Conducteur de la police : il tient le volant et les pédales d'une vraie `Voiture`, ou le guidon d'une vraie `Moto`, avec les limites de sa fiche, et rien d'autre.
  * Il suit la trace du joueur, freine avant les virages, double les usagers quand la place existe, encaisse les chocs et repart s'il roule encore.
@@ -35,6 +39,7 @@ export interface MondePolice {
 const PAS_TRACE = 2;
 /** Passage de la route que le joueur a prise, prolongé au besoin par la route devant lui. */
 export class Trace {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   points: PointTrace[] = []; suite: PointTrace[] = []; S = 0;
   vider() { this.points.length = this.suite.length = 0; }
   /** Une marche arrière efface le chemin au lieu d'y ajouter un aller-retour. */
@@ -74,6 +79,7 @@ const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export type Manoeuvre = "suit" | "elance" | "double" | "coupe";
 
 export class Poursuivant {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly voiture: Voiture | Moto; readonly degats = creerDegats(); readonly limites: Limites; readonly fiche: FichePolice;
   s = 0; manoeuvre: Manoeuvre = "suit"; freine = false; tour = 0;
   /** Ne sait plus se dégager : coincée pour de bon. */ coincee = false;

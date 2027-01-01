@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce qu'un choc abîme sous la carrosserie quand le véhicule roule encore : la pièce la plus proche du point touché dépasse son échéance d'un coup,
  * ses voisines vieillissent. On l'entend ensuite (`audio/usure.ts`), et la réparation du choc remet tout comme avant (`oublierChoc`).

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décors 3D des points relais colis et balises lumineuses animées des livraisons actives. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
@@ -78,6 +82,7 @@ const MAX_BALISES = 10;
 
 /** Balises 3D lumineuses pour prises de colis (cyan/vert) et livraisons (or/ambre). */
 export class BalisesLivraison {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private slots: SlotBalise[] = [];
   /** Clients qui attendent : les mêmes silhouettes que les passants, habillées d'après la mission. */
   private clients = new ModelePietons(4);

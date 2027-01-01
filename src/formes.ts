@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Petits outils de modélisation : tout est assemblé en un seul maillage à couleurs par sommet. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
@@ -10,6 +14,7 @@ const MATIERE = toon({ vertexColors: true });
 export type P3 = [number, number, number];
 
 export class Atelier {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   protected parts: THREE.BufferGeometry[] = [];
   /** Sommets déjà posés : repère d'une pièce dans la géométrie fusionnée. */
   sommets = 0;
@@ -87,6 +92,7 @@ export class Atelier {
 
 /** Atelier dont les pièces ne sont bâties qu'à la fin, quelques-unes par étape : un gros ouvrage ne fait sauter aucune image. */
 export class AtelierEtale extends Atelier {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private file: (() => void)[] = []; private direct = false;
   private differer(f: () => void) { if (this.direct) f(); else this.file.push(f); return this; }
   override ajouter(g: THREE.BufferGeometry, couleur: number, m?: THREE.Matrix4) { const M = this.direct ? m : m?.clone(); return this.differer(() => super.ajouter(g, couleur, M)); }

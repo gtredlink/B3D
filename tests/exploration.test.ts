@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Exploration réelle : conversion par tuile, zone glissante, cache et registre, sur un petit extrait enregistré. Jamais de réseau.
 import { filesSeules } from "../src/carte/largeurs.ts";
 import { voieMarquee } from "../src/carte/voies.ts";

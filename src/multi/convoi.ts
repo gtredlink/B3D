@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Multijoueur : la circulation, la même pour tous. L'hôte seul la calcule et en envoie l'état ; les autres la prolongent à l'horloge commune, comme les voitures des joueurs.
  * Rien ici ne connaît le circuit : une circulation qui sait se refléter (`Convoi`) suffit.
@@ -60,6 +64,7 @@ export function lireConvoi(b: ArrayBuffer): { t: number; l: PiloteVu[] } | null 
 }
 
 export class ConvoiPartage {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Notre copie suit-elle l'hôte en ce moment ? */ suit = false;
   /** Âge moyen des nouvelles (ms). */ get retard() { return this.vus[0]?.d.retard ?? 0; }
   private c: Convoi | null = null; private vus: { d: VehiculeDistant; chocs: number }[] = []; private dernier = -1e9; private envoi = -1e9; private avant: { vx: number; vz: number; ax: number; az: number; t: number }[] = []; private recus: number[] = [];

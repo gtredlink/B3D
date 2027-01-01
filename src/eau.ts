@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce qui tombe dans la mer (surface à y = 0) : poussée d'Archimède et traînée de l'eau, les mêmes pour tout, seules la densité et la taille changent.
  * Traînée en carré de la vitesse : ½·ρ·Cx·S, rapportée à la masse. Un corps plein coule à vitesse constante, une roue gonflée flotte.

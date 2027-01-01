@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Spectateurs du circuit : terrasse d'entrée, groupes près des maisons et derrière les grillages. Sans DOM. */
 import { reculRails } from "./carte/circuit.ts";
 import { TERRASSE, type AireTouriste } from "./carte/touriste.ts";
@@ -180,6 +184,7 @@ export function spectateursCircuit(carte: Carte, donnees: DonneesMonde): { gens:
 
 /** Gestionnaire des spectateurs autour du joueur, allégé le soir et sous la pluie. */
 export class SpectateursCircuit {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly gens: Pieton[];
   readonly groupes: GroupeSpectateurs[];
   private rangs: Float32Array;

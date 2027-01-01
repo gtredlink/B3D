@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Portugais. Clés : le texte français du jeu ; {0}, {1}… : nombres ou noms repris tels quels.
 const pt: Record<string, string> = {
   "Ouvrir les réglages": "Abrir definições",
@@ -3310,6 +3314,10 @@ const pt: Record<string, string> = {
   "Pleine puissance au bouton": "Potência máxima num botão",
   "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.": "Alguns desportivos elétricos têm um botão OV: 100 % da potência e do binário durante 10 s, mesmo sem carregar a fundo. Depois é preciso esperar 30 s.",
   "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.": "Uma travagem ou um segundo toque corta-a logo. Abaixo de 10 % de bateria deixa de estar disponível.",
+  "Départ canon": "Controlo de arranque",
+  "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.": "Alguns desportivos, carros e motos, têm controlo de arranque. Parado, com a caixa em Sport ou primeira engatada em manual, carregue a fundo no travão e no acelerador ao mesmo tempo.",
+  "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.": "O motor mantém a rotação; quando surgir a mensagem, solte o travão e mantenha o gás a fundo. Levantar o pé anula. São precisos dois pedais: o cursor único do telefone não o permite.",
+  "Départ canon prêt : lâchez le frein": "Controlo de arranque pronto: solte o travão",
   "Rétroviseurs, dans les Réglages, onglet Image et son : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.": "Espelhos, nas Definições, separador Imagem e som: espelhos na vista interior e espelho virtual no topo de todas as vistas. Exigem cálculo; nenhum em Fluido.",
   "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, les circuits s'ouvrent depuis la grande carte.": "A página Mapa e partida regula o trânsito, a hora, a chuva e o mapa. Na carreira, os circuitos abrem-se a partir do mapa grande.",
   "Depuis la carte, cinq circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.": "A partir do mapa, cinco circuitos abrem-se ao seu veículo. O desgaste, a gasolina e os acidentes contam como na estrada.",
@@ -3364,6 +3372,18 @@ const pt: Record<string, string> = {
   "aucune": "nenhuma",
   "Quitter le jeu": "Sair do jogo",
   "Confirmer : quitter le jeu": "Confirmar: sair do jogo",
-  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "O óleo derramado num acidente faz escorregar, cinco minutos no máximo. Um motociclista apenas tocado vacila; acima de 13 km/h de impacto, cai.",
+  "L'huile répandue par un accident fait glisser, dix minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "O óleo derramado num acidente faz escorregar, dez minutos no máximo. Um motociclista apenas tocado vacila; acima de 13 km/h de impacto, cai.",
+  "Ouvrir le dossier": "Abrir a pasta",
+  "Copie sur le disque impossible : {0}": "Não foi possível copiar para o disco: {0}",
+  "Copie automatique sur le disque : {0}": "Cópia automática no disco: {0}",
+  "La version {0} est sortie : mettez le jeu à jour pour jouer à plusieurs (vous avez la {1}).": "Saiu a versão {0}: atualize o jogo para jogar em grupo (tem a {1}).",
+  "Nouvelle version du jeu : la page se recharge…": "Nova versão do jogo: a página está a recarregar…",
+  "L'hôte a une version plus récente : mettez le jeu à jour pour le rejoindre.": "O anfitrião tem uma versão mais recente: atualize o jogo para entrar.",
+  "L'hôte a une version plus récente : rechargez la page dans une minute.": "O anfitrião tem uma versão mais recente: recarregue a página dentro de um minuto.",
+  "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour.": "O anfitrião não tem a última versão do jogo: tem de o atualizar.",
+  "{0} n'a pas la dernière version du jeu : il doit le mettre à jour pour entrer": "{0} não tem a última versão do jogo: tem de o atualizar para entrar",
+  "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "O seu jogo não está atualizado: recarregue-o para receber este jogador",
+  "Redressement de la moto": "Endireitar da moto",
+  "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Velocidade a que a moto se endireita quando larga a direção",
 };
 export default pt;

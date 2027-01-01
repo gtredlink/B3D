@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Glisse sans aucune aide électronique, au niveau Réaliste : elle se provoque, se tient avec des corrections ordinaires, et ne finit en tête-à-queue que si l'on insiste. Mêmes règles pour toutes les propulsions. */
 import assert from "node:assert/strict";
 import { test } from "node:test";

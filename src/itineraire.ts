@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Guidage GPS et routes découvertes, calculés sur le réseau routier du monde actif. */
 import type { TronconRoute } from "./carte/types.ts";
 import { nomTechnique } from "./carte/signalisation.ts";
@@ -26,6 +30,7 @@ const longueurRoute = (r: TronconRoute) => r.points[r.points.length - 1].s - r.p
 
 /** Plus court chemin en temps entre deux points, par les routes ouvertes, dans le sens de circulation. */
 export class Guide {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private routes: readonly TronconRoute[];
   private arcs: Arc[] = [];
   private departs = new Map<number, number[]>();
@@ -156,6 +161,7 @@ export interface RouteEntiere { nom: string; metres: number }
 export const primeRoute = (metres: number) => Math.round((50 + 0.08 * metres) / 10) * 10;
 /** Part du réseau déjà parcourue, par cases de 100 m. */
 export class Decouverte {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private cases = new Map<string, Set<number>>();
   private grille = new Map<string, { id: string; c: number; x: number; z: number; demi: number }[]>();
   private nb = new Map<string, number>();

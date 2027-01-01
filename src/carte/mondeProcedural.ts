@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Générateur procédural de la Grande Île d'Azur (24 × 24 km, plus de 300 km de routes ; autres mondes ~11 × 11 km, ~100 km) :
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,

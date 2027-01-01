@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce qu'un accident laisse sur la route. À l'échelle réelle : du verre trempé en grains, des éclats de plastique
  * de quelques centimètres, quelques vraies pièces (capot, bouclier, aile, rétroviseur, roue) et des étincelles.
@@ -160,6 +164,7 @@ const MAX_PIECES = 30;
 const VIE_PIECE = [90, 120] as const;
 
 export class SystemeDebris {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Une pièce vient de percer la surface de la mer. */
   plouf?: (x: number, z: number, vChute: number, rayon: number) => void;
   /** En qualité « fluide », la moitié des éclats de verre sont émis. */

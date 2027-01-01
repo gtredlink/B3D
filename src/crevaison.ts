@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Pneus qui lâchent : crevaison au hasard, très rare, et éclatement d'un pneu usé jusqu'à la corde ou surchauffé par un burn. On peut continuer
  * à rouler sur le flanc, puis sur la jante : le pneu seul est à remplacer si l'on s'arrête vite, sinon la jante, puis l'aile y passent.
@@ -23,6 +27,7 @@ export interface InstantPneus {
   hasard: boolean;
 }
 export class SuiviPneus {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Secondes de frottement soutenu : la carcasse chauffe. */
   chauffe = 0;
   private h: () => number;

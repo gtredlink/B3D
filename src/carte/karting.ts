@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Abords d'une piste de karting : surfaces annexes et obstacles (barrières, pneus, bâtiments). Sans DOM ni hasard. */
 import type { Obstacle } from "../chocs.ts";
 import type { PointsCircuit } from "./circuit.ts";
@@ -16,6 +20,7 @@ const CASE = 12;
 /** Circuits auto-moto : une bande d'herbe d'un mètre sépare toujours le gravier du bord de piste. */
 export const GARDE_GRAVIER = 1;
 export class SolKarting {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly obstacles: Obstacle[] = [];
   private cases = new Map<number, { g: Genre; r2: number; x0: number; z0: number; dx: number; dz: number; l2: number }[]>();
   private nappes = new Map<number, { g: Genre; l: readonly number[] }[]>();

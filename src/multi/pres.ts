@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Multijoueur : place libre sur la route près d'un autre joueur, derrière lui d'abord. Sans rien de propre à un circuit : vaut aussi pour une grande carte. */
 import { centreObstacle, type Obstacle } from "../chocs.ts";
 

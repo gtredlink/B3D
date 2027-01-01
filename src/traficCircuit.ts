@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Circulation sur le circuit : autos et motos du catalogue à sens unique, pilotées par le cœur commun (`pilotes.ts`).
  * Chacun suit la trajectoire de course à une part de ce que SON véhicule permet (`limitesVehicule.ts`).
@@ -76,6 +80,7 @@ const tronconDe = (s: number) => { let k = 0; while (k < PASSAGE.length - 2 && P
 const allureZone = (s: number) => { const k = tronconDe(s), a = PASSAGE[k], b = PASSAGE[k + 1], u = borne((s - a[0]) / (b[0] - a[0]), 0, 1); return Math.sqrt(a[2] ** 2 + (b[2] ** 2 - a[2] ** 2) * u); };
 
 export class TraficCircuit {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   usagers: Usager[] = []; erreurs = 0; mode: ModeCircuit;
   /** Le joueur fait des appels de phares ou roule pleins phares. */
   appel = false;

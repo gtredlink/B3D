@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Rayures de peinture. Un frottement marque les cases de la caisse qu'il touche : tout le flanc le long d'une glissière, une traînée au passage
  * d'un poteau. Les traits eux-mêmes sont calculés à l'affichage, au pixel, dans la matière commune des voitures : une voiture sans rayure
@@ -18,6 +22,7 @@ const USURE: Record<Frotteur, number> = { lisse: 25, mur: 15, branches: 160 };
 export const A_POLIR = 0.04, A_PEINDRE = 0.3;
 
 export class Rayures {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Usure de 0 à 1 par case : à mi-hauteur, puis sur toute la hauteur. */
   readonly bande = new Float32Array(CASES); readonly plein = new Float32Array(CASES);
   change = false;

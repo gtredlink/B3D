@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Épreuves sur circuit : temps de référence d'une portion et avancée réelle du joueur sur la piste. Sans DOM. */
 import type { PointsCircuit } from "./carte/circuit.ts";
 import { allures, tracer, type Trajectoire } from "./carte/trajectoire.ts";
@@ -27,6 +31,7 @@ export function tempsPiste(c: PointsCircuit, genre: "moto" | "voiture", f: Fiche
 const SAUT = 60;
 /** Suit le joueur le long de la piste. `fait` ne monte qu'en roulant dans le bon sens, sans sauter de portion. */
 export class SuiviPiste {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   fait = 0; hors = false; coupe = false;
   private c: PointsCircuit; private rang: number; private s: number;
   constructor(c: PointsCircuit, de: number) { this.c = c; this.rang = Math.round(de / c.pas) % c.points.length; this.s = de; }

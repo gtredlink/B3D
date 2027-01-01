@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Relevé de conduite pour comprendre un comportement étrange : ce que fait le joueur, ce que fait le véhicule, ce que fait chaque pneu.
  * Arrêté par défaut, gardé en mémoire seulement, jamais envoyé : c'est le joueur qui enregistre le fichier. Lecture : `node outils/telemetrie.ts fichier`.
@@ -20,6 +24,7 @@ export interface Mesure { stick: number; mu: number; ips: number; msPhys: number
 type Lu = Vehicule & { glissade?: number; glisseAr?: number; braquage?: number; butee?: number; stabActive?: number; tempAv?: number; tempAr?: number; roues?: readonly { charge: number }[] };
 
 export class Telemetrie {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   actif = false; private donnees: Float32Array | null = null; private n = 0; private t = 0; private attente = 0; private glisse = false; private retourne = false; private aTerre = false; private vu = "";
   private evenements: Evenement[] = []; private debut = "";
   get duree() { return Math.min(this.t, MINUTES * 60); }

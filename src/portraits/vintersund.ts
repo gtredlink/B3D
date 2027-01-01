@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portraits Vintersund : break carré 5 cyl turbo (1995), coupé 2+2 chromé à ailerons fins (années 60), SUV familial à feux en T couché. */
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";

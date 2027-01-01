@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Forge des motos : surfaces galbées lissées par spline et matière par sommet, pour qu'un ensemble rigide tienne en un seul appel de dessin. */
 import * as THREE from "three";
 import { deuxFaces } from "./variantes.ts";
@@ -47,6 +51,7 @@ export const place = (p: P3, r: P3 = [0, 0, 0], e: P3 = [1, 1, 1]) => new THREE.
   new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...e));
 
 export class Forge {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private cap = 4096; private n = 0;
   private pos = new Float32Array(this.cap * 3); private nor = new Float32Array(this.cap * 3); private col = new Float32Array(this.cap * 3); private mats = new Float32Array(this.cap * 4); private os = new Uint8Array(this.cap);
   private M: Matiere = PLASTIQUE;

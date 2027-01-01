@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Rétroviseurs : une seule vue de l'arrière, calculée à part, sert aux glaces du véhicule (vue intérieure) et au rétroviseur virtuel en haut de l'écran.
  * La caméra regarde derrière depuis la poupe ; chaque glace en montre la part qu'elle renverrait vraiment à l'œil du pilote.
@@ -103,6 +107,7 @@ export interface CadreRetro { x: number; y: number; w: number; h: number }
 type Loin = (cam: THREE.Vector3, portee: number, dessiner: () => void) => void;
 
 export class Retroviseurs {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private cible: THREE.WebGLRenderTarget | null = null; private pour = ""; private dernier = -Infinity;
   readonly cam = new THREE.PerspectiveCamera((2 * Math.atan(OUVRE.y) * 180) / Math.PI, OUVRE.x / OUVRE.y, 0.15, 500);
   private vue = { value: null as THREE.Texture | null };

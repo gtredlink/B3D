@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor 3D des maisons de campagne et des chemins (`habitations.ts`, `chemins.ts`) : bâti étape par étape à l'approche, silhouettes au loin. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";
@@ -128,6 +132,7 @@ export function* etapesChemin(c: Chemin, carte: Carte): Etapes<THREE.Mesh> {
 const VUE_LOIN = 1500;
 /** Volumes simples des habitations au-delà de la distance de détail : deux appels de dessin pour toute l'île. */
 export class Silhouettes {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private boites: THREE.InstancedMesh; private toits: THREE.InstancedMesh; private lots: { x: number; z: number; site: object }[] = []; private M: THREE.Matrix4[] = []; private T: THREE.Matrix4[] = []; private montre: Uint8Array; private suivant = 0;
   constructor(C: Campagne, carte: Carte) {
     const V = (R: Rect, h: number, axe: "u" | "w", hT: number, f: Maison["fond"], murs: number, toit: number, site: object) => {

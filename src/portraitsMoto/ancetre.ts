@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portrait de la grosse monocylindre française des années 1930 : fourche à parallélogramme, arrière sans suspension, réservoir chromé, selle à ressorts. */
 import { ACIER, ALU, CHROME, FONTE, GOMME, NOIRMAT, matiere, place, type Forge, type Matiere, type P3 } from "../motoFormes.ts";
 import type { OutilsMoto, P2, PortraitMoto, Surface, Volume } from "../motoPortraits.ts";

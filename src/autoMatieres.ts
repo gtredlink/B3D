@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Matières des voitures : peinture vernie, verre teinté, chrome, plastiques et gomme, réglées pour la carte d'environnement de la scène. */
 import * as THREE from "three";
 import { rayable } from "./rayures.ts";
@@ -62,6 +66,7 @@ export const PHARE_MORT = new THREE.MeshBasicMaterial({ vertexColors: true, colo
 const VACILLE = 650;
 /** Feux d'un véhicule, un bit par coin (avant gauche 1, avant droit 2, arrière gauche 4, arrière droit 8) : seuls ceux qu'un choc a touchés vacillent puis s'éteignent, jusqu'à la réparation. */
 export class CircuitFeux {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private coupures = [0, 0, 0, 0];
   casses = 0;
   casser(zones: number, t = performance.now()) { for (let i = 0; i < 4; i++) if (zones & (1 << i) && !this.coupures[i]) this.coupures[i] = Math.max(1, t); this.casses |= zones; }

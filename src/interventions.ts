@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Missions de secours : ambulance (aller chercher un blessé, le conduire à l'hôpital en douceur) et pompiers (accident, feu de véhicule, feu urbain, feu de végétation).
  * Données et règles pures. Les lieux sont tirés de la carte elle-même (routes, bâtiments, lieux), jamais d'indices en dur : une carte agrandie
@@ -236,6 +240,7 @@ export interface EtatVehicule { x: number; z: number; vitesse: number; accelerat
 
 /** Déroulement d'une intervention acceptée. Le retard réduit la rémunération, secouer le blessé coûte la prime de douceur ; seul un véhicule détruit la fait échouer (`vieSecours.ts`). */
 export class DeroulementSecours {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   etape: Etape = "route"; temps = 0; confort = 100; balisage = 0;
   readonly m: Intervention; readonly feu: Incendie;
   constructor(m: Intervention) { this.m = m; this.feu = new Incendie(m.feux); }

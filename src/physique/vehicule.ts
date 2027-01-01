@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Ce que le jeu attend d'un véhicule, à deux ou à quatre roues. */
 import type { Lest } from "./chargement.ts";
 import type { Famille } from "../familles.ts";
@@ -5,6 +9,7 @@ import type { Entretien } from "../usure.ts";
 import type { Ennuis } from "../pannes.ts";
 import type { Energie } from "./energie.ts";
 import type { Aides } from "./aides.ts";
+import type { DepartCanon } from "./departCanon.ts";
 import type { Electronique } from "./equipements.ts";
 import type { Effort } from "./pneu.ts";
 
@@ -52,6 +57,11 @@ export const PAS = 0.001;
 export interface Contact { id: number; x: number; z: number; usage: number; sol: Sol; arriere: boolean }
 
 export type TypeSonMoteur = "mono" | "twin" | "vtwin" | "triple" | "i4" | "cp4" | "v4" | "boxer" | "l6" | "flat6" | "v8" | "v8turbo" | "v10" | "elec" | "v6" | "v6etroit" | "l5" | "v12" | "w16" | "diesel" | "boxer2" | "ltwin" | "v8plat" | "mono2t" | "vtwin2t";
+/**
+ * Sans antiblocage : part du couple de frein à cette pédale, quand la pédale à fond doit en donner `reste`. Le début de course mord comme avant, seule la fin s'adoucit :
+ * la voiture freine franchement, et il reste de la course à doser près du blocage.
+ */
+export const adoucirFin = (pedale: number, reste: number) => reste >= 1 ? 1 : 1 - (1 - reste) * Math.max(0, pedale) ** Math.min(3, (0.75 * reste) / (1 - reste));
 export interface SpecTurbo { boost: number; tempsReponse: number; seuilRpm: number
   /** Présence sonore : 1 pour un turbo moderne étouffé ; au-delà de 2, gros turbo d'époque qui souffle, siffle et refoule. */
   voix?: number;
@@ -88,6 +98,8 @@ export interface Vehicule {
   /** Voiture : force de l'intervention de l'antidérapage, 0 à 1. */
   stabActive?: number;
   burn: boolean;
+  /** Départ canon : au repos pour toujours si le modèle n'en a pas. */
+  readonly canon: DepartCanon;
   carburant: number;               // L ou kWh si électrique
   readonly capaciteReservoir: number; // L ou kWh
   consoInst: number;               // L/100 km ou kWh/100 km

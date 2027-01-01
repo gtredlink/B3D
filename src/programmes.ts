@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Programme d'entretien de chaque véhicule : intervalles d'usine selon l'époque, la mécanique et l'usage, puis resserrés par la préparation.
  * Repères : vidange fixe de 15 000 km sur la plupart des essence récentes, 20 000 à 30 000 km sur les diesels et utilitaires, 5 000 à 10 000 km avant 1995 ;

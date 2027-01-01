@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Défi éco d'une mission : la consommation à ne pas dépasser, propre au véhicule en main, à la charge et au relief du trajet. */
 import { consoType } from "./autonomie.ts";
 import type { Vehicule } from "./physique/vehicule.ts";

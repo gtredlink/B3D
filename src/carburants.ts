@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Carburants à la pompe : ce que vend chaque station, ce que boit chaque moteur, et ce qui arrive quand on se trompe.
  * Tout se juge sur la part du mauvais carburant dans le réservoir, la même règle pour tous les véhicules. Logique pure ; le menu est dans `main.ts`.

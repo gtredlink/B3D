@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Matières dédoublées pour la carte graphique. three.js garde un seul programme en place par matière : une vitre dessinée dos puis face, ou la
  * matière d'ombre commune aux objets simples et répétés, lui font chercher le bon programme à chaque dessin. Ici chaque usage a sa variante,

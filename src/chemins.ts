@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Petits chemins de terre : ils relient chaque habitation isolée à la route la plus proche, et quelques-unes entre elles.
  * Données pures. Le tracé suit le relief sur une maille de 5 m : la pente et une légère ondulation du coût le font tourner.
@@ -38,6 +42,7 @@ const aDouble = (r: TronconRoute) => r.niveau === 0 && !r.sensUnique && !r.terre
 const horsRect = (p: Pris, x: number, z: number) => { const q = localDe(p.l, x, z), dx = Math.max(p.rect[0] - q.x, q.x - p.rect[1]), dz = Math.max(p.rect[2] - q.z, q.z - p.rect[3]); return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz); };
 
 export class Reseau {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly chemins: Chemin[] = [];
   private pris = new Map<number, Pris[]>(); private ronds = new Map<number, { x: number; z: number; r: number }[]>(); private routes = new Map<number, { x: number; z: number; r: number }[]>();
   private bouches = new Map<number, Bouche[]>(); private pages = new Map<number, Float32Array>(); private cout = new Float32Array(COTE * COTE); private de = new Int32Array(COTE * COTE); private marque = new Int32Array(COTE * COTE); private tour = 0; private page: Float32Array | null = null; private numero = NaN; private segs = new Map<number, { a: Chemin["pts"][0]; b: Chemin["pts"][0]; c: Chemin }[]>(); private rejoints = new Set<number>();

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor de la piste d'essai : sol, route, vibreurs, arbres, rails, station, montagnes, ciel. */
 import * as THREE from "three";
 import { Atelier, place, toon, type P3 } from "./formes.ts";
@@ -60,6 +64,7 @@ brumeRonde();
 const COULEUR_MOUILLEE = new THREE.Color(0x8a909c), BRUME = new THREE.Color();
 
 export class Monde {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   scene = new THREE.Scene();
   obstacles: Obstacle[] = [];
   private obstaclesPiste: Obstacle[] = [];
@@ -641,19 +646,20 @@ function grains() {
   return m;
 }
 const GOMME = new THREE.Color(0x17181d), EFFACEE = new THREE.Matrix4().makeScale(0, 0, 0);
-/** Une trace de pneu reste cinq minutes au plus, s. */
-export const VIE_TRACE = 300;
+/** Une trace de pneu reste dix minutes au plus, s ; au-delà de `TRACES`, les plus anciennes laissent la place. */
+export const VIE_TRACE = 600, TRACES = 2400;
 
 /** Traces de gomme et de terre, fumée, poussière, mottes. */
 export class Effets {
-  private traces: THREE.InstancedMesh; private iT = 0; private neT = new Float32Array(1400).fill(-1); private vieux = 0; private horloge = 0;
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
+  private traces: THREE.InstancedMesh; private iT = 0; private neT = new Float32Array(TRACES).fill(-1); private vieux = 0; private horloge = 0;
   private points: THREE.Points; private vie: Float32Array; private vit: Float32Array; private iP = 0;
   private N = 420; private derniers: P3[] = [];
   /** Mottes de terre et éclaboussures de boue : grains pleins qui retombent. */
   private mottes: THREE.Points; private M = 260; private iM = 0; private vieM = new Float32Array(260); private vitM = new Float32Array(260 * 3);
   constructor(scene: THREE.Scene) {
     this.traces = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.5).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 1400);
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), TRACES);
     this.traces.frustumCulled = false; this.traces.count = 0; scene.add(this.traces);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.N * 3).fill(-999), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.N * 3), 3));
@@ -667,8 +673,8 @@ export class Effets {
   trace(x: number, y: number, z: number, cap: number, roue: number, couleur = GOMME) {
     const p = this.derniers[roue]; if (p && Math.hypot(p[0] - x, p[2] - z) < 0.3) return; this.derniers[roue] = [x, y, z];
     this.traces.setMatrixAt(this.iT, place([x, y + 0.05, z], [0, -cap, 0])); this.traces.setColorAt(this.iT, couleur); this.traces.instanceColor!.needsUpdate = true;
-    this.neT[this.iT] = this.horloge; if (this.vieux === (this.iT + 1) % 1400) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.vieux = (this.vieux + 1) % 1400; }
-    this.iT = (this.iT + 1) % 1400; this.traces.count = this.iT ? Math.max(this.traces.count, this.iT) : 1400; this.traces.instanceMatrix.needsUpdate = true;
+    this.neT[this.iT] = this.horloge; if (this.vieux === (this.iT + 1) % TRACES) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.vieux = (this.vieux + 1) % TRACES; }
+    this.iT = (this.iT + 1) % TRACES; this.traces.count = this.iT ? Math.max(this.traces.count, this.iT) : TRACES; this.traces.instanceMatrix.needsUpdate = true;
   }
   vider() {
     this.iT = this.vieux = 0; this.neT.fill(-1);
@@ -701,7 +707,7 @@ export class Effets {
   avancer(dt: number, sol: (x: number, z: number) => number) {
     this.retomber(dt, sol); this.horloge += dt;
     // Les traces s'effacent dans l'ordre où elles ont été laissées.
-    while (this.vieux !== this.iT && this.horloge - this.neT[this.vieux] > VIE_TRACE) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.traces.instanceMatrix.needsUpdate = true; this.vieux = (this.vieux + 1) % 1400; }
+    while (this.vieux !== this.iT && this.horloge - this.neT[this.vieux] > VIE_TRACE) { this.traces.setMatrixAt(this.vieux, EFFACEE); this.traces.instanceMatrix.needsUpdate = true; this.vieux = (this.vieux + 1) % TRACES; }
     const p = this.points.geometry.getAttribute("position");
     for (let i = 0; i < this.N; i++) if (this.vie[i] > 0) {
       this.vie[i] -= dt;

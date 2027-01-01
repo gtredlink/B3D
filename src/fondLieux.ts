@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Fond de chaque arrêt de taxi : supermarché et son parking, gare et son quai, école et sa cour…
  * Données pures : plans, placement sur le terrain libre, obstacles et passants. Le décor 3D est dans `modeleFonds.ts`.
@@ -483,6 +487,7 @@ function baigneurs(f: Fond): Passant[] {
 }
 /** Passants des lieux : quelques allers et retours lents et des poses, seulement près du joueur. Ils s'écartent des véhicules. */
 export class Flaneurs {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly gens: Pieton[] = [];
   private suivi: { f: Fond; p: Passant; g: Pieton; k: number; dx: number; dz: number }[] = []; private h: () => number = Math.random;
   private fonds: readonly Fond[]; private carte: Carte; private ici: Fond | null = null; private obs: Obstacle[] = [];

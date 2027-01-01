@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Électronique d'origine : antiblocage, antipatinage, antidérapage et anticabrage que porte le modèle dont la fiche s'inspire, à son millésime,
  * de série ou en option courante sur le marché européen (même règle que `regulateur.ts`). Une fiche inscrite sans aucune aide n'en a réellement pas.
@@ -87,6 +91,22 @@ export const ELECTRONIQUE: { voiture: Record<string, Electronique>; moto: Record
     autour: [2021, MOTO], bourdon: [2021, MOTO], gerfaut: [2021, MOTO], circaete: [2021, MOTO], busard: [2021, MOTO], guepard: [2023, MOTO], triple: [2024, MOTO], hayase900: [2025, MOTO],
   }),
 };
+
+/**
+ * Départ canon d'origine (`departCanon.ts`), même règle : de série ou en option courante du modèle visé, à son millésime et avec sa boîte. Un doute vaut absence. Écartés ainsi :
+ * - `quadri`, `zephyr_r`, `colosse`, `alcyon` : les essais disent qu'il manque ;
+ * - `supercar`, `fleuret430`, `tarn7_gtd`, `farallon_hr`, `arc_perf`, `monolithe`, `kanade`, `hyper950`, `triple` : rien de sûr pour cette version précise ;
+ * - `criquet` : option de course, sur une fiche sans aucune électronique ; `berl2_270k`, `berl2_350k` : voitures de course, procédure inconnue ; `eclair_r2` : pas encore vendue.
+ */
+const DEPART_CANON: { voiture: ReadonlySet<string>; moto: ReadonlySet<string> } = {
+  voiture: new Set(("gt3rs endurance boxer6_sa boxer7_sa boxer7_s2 boxer7_club boxer7_clubt boxer8_c boxer8_s boxer8_gts boxer8_club boxer8_ts " +
+    "altair avant_rs gti gti7 gti7_230 gti7_245 gti7_265 gti7_290 tarn7_xa tarn7_xsw farallon_x farallon_c m4 berline_l6 riviera " +
+    "berlinette250 berl2_252l berl2_252v berl2_292 berl2_292v berl2_300v berl2_300 berl2_300a berl2_300s berl2_300p berl2_300c berl2_300e berl2_345 " +
+    "tempete urus corsaire gransport sirio_v6 sterling bramwell_s belgrave absolue godai kitsune stingray " +
+    "muscle_v8 vipere crotale5 crotale5_piste braise plaid foudre_x nevada").split(" ")), // muscle_v8, vipere et crotale5 : boîte manuelle
+  moto: new Set("sportive r1_cp4 panigale_v4 aspic pelerin gypaete circaete ouragan busard loup1290 autour hayase900 supermotard".split(" ")),
+};
+export const departCanonDe = (genre: "moto" | "voiture", id: string): boolean => DEPART_CANON[genre].has(id);
 export const electroniqueDe = (genre: "moto" | "voiture", id: string): Electronique => ELECTRONIQUE[genre][id] ?? SANS_AIDE;
 
 /** Ce qui manque au modèle, en clair, pour prévenir le joueur ; vide s'il a tout. */

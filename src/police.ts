@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Patrouille de police : postée au bord de la route, elle intercepte un excès de vitesse au volant d'une vraie voiture (`poursuivant.ts`).
  * Sur autoroute, la gendarmerie et deux équipes : l'une mesure, l'autre attend à l'aire suivante et s'élance pour arriver à la hauteur du joueur. Logique pure, sans rendu.
@@ -26,6 +30,7 @@ const REACTION = 3;
 const place = (p: Poste) => ({ x: p.px, y: p.py, z: p.pz, cap: Math.atan2(p.tx, -p.tz) });
 
 export class Patrouille {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   etat: EtatPatrouille = "loin"; poste: Poste | null = null;
   x = 0; y = 0; z = 0; cap = 0; vit = 0; tour = 0; freine = false;
   /** Voiture de l'équipe d'interception, à l'aire puis en chasse ; et celle qui la conduit. */

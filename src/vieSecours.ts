@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Secours à l'écran : véhicule prêté, gyrophares et deux-tons, missions, lance et citerne. Un seul point de branchement pour `main.ts`,
  * qui prête ses services (véhicule, argent, messages) par `HoteSecours`.
@@ -38,6 +42,7 @@ const nomDe = (id: string) => VOITURES.find((f) => f.id === id)!.nom;
 export const secoursDe = (v: Vehicule): Secours | null => (v.genre === "voiture" ? equipementDe(v.fiche as FicheVoiture) : null);
 
 export class VieSecours {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Deux-tons : ils ne vont jamais sans les gyrophares. */
   sirene = false; gyro = false; /** Où la circulation est retenue, ou null. */ private barrage: { x: number; z: number } | null = null; encours: DeroulementSecours | null = null; offres: Intervention[] = [];
   readonly lance = new Lance(); private eaux = new Map<string, number>(); private immobile = 0; private rappel = 0;

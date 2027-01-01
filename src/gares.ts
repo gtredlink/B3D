@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Véhicules garés : devant les lieux, dans les fermes, à côté des garages. Données pures : quel véhicule du catalogue, sa teinte, ses cotes.
  * Le tirage part d'une graine : une place donnée porte toujours le même véhicule. Le modèle 3D est dans `modeleGares.ts`.

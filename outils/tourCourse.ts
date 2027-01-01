@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Pilote de course simulé, avec la physique du joueur aux réglages « Réaliste » : il suit une trajectoire et un profil de vitesse donnés.
  * Il dit si ce que demandent les pilotes de la circulation du circuit est possible : `node outils/tourCourse.ts voiture|moto id [part] [secondes]`.

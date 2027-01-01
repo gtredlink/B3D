@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Rendu d'un circuit : rubans continus (chaussée, cuvettes, vibreurs, accotements, glissières), repères, départ et massifs forestiers. */
 import * as THREE from "three";
 import { balisesFreinage, COURBURE_VIBREUR, creuxPiste, LARGEUR_BASE, LARGEUR_VIBREUR, reculRails, type PointsCircuit, VIBREURS_KART, VIBREURS_PETIT_CIRCUIT } from "./circuit.ts";
@@ -13,6 +17,7 @@ const BLOC = 240, PORTEE_BORD = 1100, PORTEE_PISTE = 2600, MASSIF = 500, PORTEE_
 
 /** Faces colorées par sommet, sans indices : chaque face garde sa teinte franche. */
 export class Faces {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   pos: number[] = []; col: number[] = []; private c = new THREE.Color();
   quad(a: P, b: P, c: P, d: P, coul: number | readonly number[], coul2 = coul) { // a, b au début, c, d plus loin ; vu de dessus a est à gauche
     const t = (k: number | readonly number[]) => (typeof k === "number" ? this.c.set(k).toArray() : k), p = t(coul), q = t(coul2);
@@ -36,6 +41,7 @@ function textureEnrobe(beton: boolean): THREE.CanvasTexture {
 }
 
 export class DecorCircuit {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   private blocs: { x: number; z: number; r: number; portee: number; o: THREE.Object3D }[] = [];
   private dx = Infinity; private dz = Infinity;

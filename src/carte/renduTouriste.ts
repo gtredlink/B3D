@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Dessin de l'entrée des touristes : enrobé, marquages, péage, restaurant, clôtures, drapeaux, panneaux, portique et cônes. Un seul maillage fixe, plus ce qui bouge. */
 import * as THREE from "three";
 import { Atelier, toon } from "../formes.ts";
@@ -39,6 +43,7 @@ function atlas(): THREE.CanvasTexture {
 }
 
 export class DecorTouriste {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private proche = new THREE.Group(); private bras: THREE.Group[] = []; private drapeaux: THREE.Mesh[] = []; private cones: THREE.InstancedMesh; private panneauxTour = new THREE.Group();
   private a: AireTouriste; private motos: { racine: THREE.Group; liberer: () => void }[] = []; private motosPrevues = 0; private attente = 0; private centre: P; private pose = new THREE.Object3D();
 

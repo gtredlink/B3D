@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Permis à points, barème des excès de vitesse et boîtier d'alerte du mode carrière. Logique pure.
  * Barème français de 2026 (service-public.gouv.fr, fiche F19460). Les délais suivent le temps passé à rouler : une journée de jeu (30 min) vaut six mois.

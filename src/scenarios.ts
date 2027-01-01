@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Épreuves courtes sur la Grande Île d'Azur : véhicule prêté, un seul objectif, médaille et prime versée une fois par palier. */
 import { limitesMoto, limitesVoiture, poussee } from "./limitesVehicule.ts";
 import { G } from "./physique/maths.ts";
@@ -146,6 +150,7 @@ export interface Resultat { medaille: 0 | 1 | 2 | 3; valeur: number; raison: str
 
 /** Déroulement d'une épreuve : compte à rebours, mesure, arrivée ou échec. Ne connaît ni l'affichage ni la physique. */
 export class Epreuve {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly s: Scenario; readonly arrivee: Lieu | null;
   /** Seuils réels, en secondes pour les épreuves au temps. */
   readonly seuils: readonly number[];
@@ -229,6 +234,7 @@ export interface Palmares { medaille: number; valeur: number }
 export const CLE_MEDAILLES = "b3d.medailles.v1";
 /** Meilleurs résultats, gardés sur l'appareil. */
 export class Medailles {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private storage: StockageSimple | null; private cle: string; private etat: Record<string, Palmares> = {};
   /** Épreuves que cette version ne connaît pas : réécrites telles quelles. */
   private autres: Record<string, unknown> = {};

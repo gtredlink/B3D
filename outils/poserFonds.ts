@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Range à l'avance, pour les îles fournies, les sites de recharge (src/carte/bornesPosees.ts), les plages de glissières (src/carte/railsPoses.ts), la place
  * des décors d'arrêts de taxi (src/carte/fondsPoses.ts), puis le tracé

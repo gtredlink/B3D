@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import type { ModeBoite } from "./physique/boite.ts";
 
 /**
@@ -10,6 +14,7 @@ const CHOIX: readonly string[] = ["eco", "route", "sport", "manuelle"];
 const estChoix = (x: unknown): x is ChoixBoite => typeof x === "string" && CHOIX.includes(x);
 
 export class MemoireBoite {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Véhicule en cours, réglage des véhicules ordinaires, réglages propres aux voitures à boîte automatique. */
   id = ""; commun: ChoixBoite | null = null; propres: Record<string, ChoixBoite> = {};
 

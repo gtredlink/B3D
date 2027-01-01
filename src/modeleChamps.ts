@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor 3D des champs (`champs.ts`) : une nappe rayée par parcelle, lisible de loin, et des plants instanciés autour du joueur seulement. */
 import * as THREE from "three";
 import type { Etapes } from "./cadence.ts";
@@ -104,6 +108,7 @@ const VUE_ENGIN = 420;
 
 /** Plants, bottes et tracteurs autour du joueur. Les nappes sont bâties avec les autres terrains (`DecorCampagne`). */
 export class DecorChamps {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private C: Champs; private facette: (x: number, z: number) => number;
   private lots = new Map<Culture, { im: THREE.InstancedMesh; x: number; z: number; n: Niveau | null; faces: number }>(); private engins = new Map<Engin, { g: THREE.Group; s: number }>(); private bottes: THREE.InstancedMesh | null = null; private tour = 0; private liste: Culture[];
   constructor(C: Champs, carte: Carte, facette: (x: number, z: number) => number) {

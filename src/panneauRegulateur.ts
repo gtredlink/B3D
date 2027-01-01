@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Boutons du régulateur, à droite, juste au-dessus de ceux de l'énergie. Éteint : un seul bouton, et la vitesse à reprendre s'il y en a une.
  * Actif : la consigne, moins, plus et, pour l'adaptatif, la distance. Rien du tout sur un véhicule qui n'en a pas.
@@ -14,6 +18,7 @@ const CADRAN = `<svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="tru
 const DISTANCE = `<svg viewBox="0 0 30 16" width="30" height="16" aria-hidden="true"><path class="auto" d="M2 12V8l2-4h6l2 4v4z"/><path class="t1" d="M16 5v7"/><path class="t2" d="M21 5v7"/><path class="t3" d="M26 5v7"/></svg>`;
 
 export class PanneauRegulateur {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private sens = 0; private bref = 0;
   /** Bouton + ou − tenu sous le doigt : 1, −1 ou 0. Un appui plus court qu'une image compte quand même. */
   lireSens() { const s = this.sens || this.bref; this.bref = 0; return s; }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Portraits : ce qui rend un modèle reconnaissable et ne se partage pas. Ce fichier est le moteur (types, `Outils`,
  * `portraitDe`) ; les portraits sont dans src/portraits/, un fichier par famille, qui n'importe d'ici que des types.
@@ -205,6 +209,7 @@ function tailler(so: Caisse["so"], t: number, fs: ((k: number) => number)[], fai
 }
 
 export class Outils {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly ca: Caisse; /** Formes posées sur les faces (absentes pour les pièces rapportées). */
   readonly cr: Crayons;
   constructor(ca: Caisse, cr: Crayons | null) {

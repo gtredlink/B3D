@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce que chaque qualité d'image fait calculer. « Fluide » vise les machines modestes : la route, la conduite, les usagers et les lieux restent ;
  * ce qui se voit de loin, la foule et la finesse de l'image passent après. Jamais d'obstacle invisible : un arbre caché est toujours hors de portée.
@@ -98,6 +102,7 @@ export const surBureau = typeof location !== "undefined" && location.protocol ==
  * Ultra n'est essayé d'office que par le jeu installé ; sur le site, c'est un choix du joueur.
  */
 export class QualiteAuto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Cran le plus haut à essayer. */
   plafond: Qualite;
   private attente = 6; private duree = 0; private temps: number[] = []; private lentes = 0; private vives = 0; private essais = 0;

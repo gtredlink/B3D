@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Fourniture des tuiles demandées : cache local, sinon lecture groupée des données publiques puis conversion. Sans DOM : tourne dans un Web Worker. */
 import type { CacheTuiles } from "./cacheTuiles.ts";
 import { convertirTuile } from "./convertir.ts";
@@ -22,6 +26,7 @@ export function regrouper(manquent: readonly string[], cote = 3): Rectangle {
 }
 
 export class TuilesEnDirect {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private lire: Lire; private cache: CacheTuiles | null; private publier: (m: Message) => void; private pause: (ms: number) => Promise<void>;
   private voulues: string[] = []; private faites = new Set<string>(); private actif = false; private echecs = 0; private horizon = ""; private horizonVoulu: [number, number] | null = null;
   /** Suite probable du trajet, demandée quand l'appareil a du temps : rangée dans le cache, jamais envoyée au jeu. */

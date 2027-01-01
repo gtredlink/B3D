@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Italien. Clés : le texte français du jeu ; {0}, {1}… : nombres ou noms repris tels quels.
 const it: Record<string, string> = {
   "Ouvrir les réglages": "Apri impostazioni",
@@ -3310,6 +3314,10 @@ const it: Record<string, string> = {
   "Pleine puissance au bouton": "Piena potenza con un pulsante",
   "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.": "Alcune sportive elettriche hanno un pulsante OV: il 100 % di potenza e coppia per 10 s, anche senza premere a fondo. Poi bisogna aspettare 30 s.",
   "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.": "Una frenata o una seconda pressione la interrompe subito. Sotto il 10 % di batteria non è più disponibile.",
+  "Départ canon": "Partenza lanciata",
+  "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.": "Alcune sportive, auto e moto, hanno la partenza lanciata. Da fermi, cambio in Sport o prima inserita in manuale, premete a fondo freno e acceleratore insieme.",
+  "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.": "Il motore tiene il regime; al messaggio, lasciate il freno tenendo il gas a fondo. Alzare il piede annulla. Servono due pedali: il cursore unico del telefono non lo permette.",
+  "Départ canon prêt : lâchez le frein": "Partenza lanciata pronta: lasciate il freno",
   "Rétroviseurs, dans les Réglages, onglet Image et son : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.": "Specchietti, nelle Impostazioni, scheda Immagine e suono: specchi nella vista interna e specchietto virtuale in alto in tutte le viste. Richiedono calcolo; nessuno in Fluido.",
   "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, les circuits s'ouvrent depuis la grande carte.": "La pagina Mappa e partenza regola il traffico, l'ora, la pioggia e la mappa. In carriera i circuiti si aprono dalla mappa grande.",
   "Depuis la carte, cinq circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.": "Dalla mappa, cinque circuiti si aprono al vostro veicolo. Usura, benzina e incidenti contano come su strada.",
@@ -3364,6 +3372,18 @@ const it: Record<string, string> = {
   "aucune": "nessuna",
   "Quitter le jeu": "Esci dal gioco",
   "Confirmer : quitter le jeu": "Conferma: esci dal gioco",
-  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "L'olio versato in un incidente fa scivolare, per cinque minuti al massimo. Un motociclista appena sfiorato vacilla; oltre 13 km/h d'impatto, cade.",
+  "L'huile répandue par un accident fait glisser, dix minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "L'olio versato in un incidente fa scivolare, per dieci minuti al massimo. Un motociclista appena sfiorato vacilla; oltre 13 km/h d'impatto, cade.",
+  "Ouvrir le dossier": "Apri la cartella",
+  "Copie sur le disque impossible : {0}": "Copia su disco non riuscita: {0}",
+  "Copie automatique sur le disque : {0}": "Copia automatica su disco: {0}",
+  "La version {0} est sortie : mettez le jeu à jour pour jouer à plusieurs (vous avez la {1}).": "È uscita la versione {0}: aggiorna il gioco per giocare in gruppo (hai la {1}).",
+  "Nouvelle version du jeu : la page se recharge…": "Nuova versione del gioco: la pagina si ricarica…",
+  "L'hôte a une version plus récente : mettez le jeu à jour pour le rejoindre.": "L'host ha una versione più recente: aggiorna il gioco per unirti.",
+  "L'hôte a une version plus récente : rechargez la page dans une minute.": "L'host ha una versione più recente: ricarica la pagina tra un minuto.",
+  "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour.": "L'host non ha l'ultima versione del gioco: deve aggiornarlo.",
+  "{0} n'a pas la dernière version du jeu : il doit le mettre à jour pour entrer": "{0} non ha l'ultima versione del gioco: deve aggiornarlo per entrare",
+  "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Il tuo gioco non è aggiornato: ricaricalo per accogliere questo giocatore",
+  "Redressement de la moto": "Raddrizzamento della moto",
+  "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Velocità con cui la moto si raddrizza quando si lascia lo sterzo",
 };
 export default it;

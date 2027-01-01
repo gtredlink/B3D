@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Exploration : là où deux chaussées réelles se recouvrent (bretelle qui longe l'autoroute, voies qui se rejoignent), seule la principale garde ses lignes. */
 import type { TronconRoute } from "../types.ts";
 
@@ -9,6 +13,7 @@ const rang = (r: TronconRoute) => (r.terrePlein ? 0 : 100) + (r.bretelle ? 50 : 
 export const prioritaire = (q: TronconRoute, r: TronconRoute) => { const d = rang(q) - rang(r); return d < 0 || (d === 0 && q.id < r.id); };
 
 export class MarquesNettes {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private grille = new Map<number, Point[]>();
   private cle(x: number, z: number) { return (Math.floor(x / MAILLE) + 5000) * 10_000 + Math.floor(z / MAILLE) + 5000; }
   constructor(routes: readonly TronconRoute[]) { for (const r of routes) r.points.forEach((p, i) => { const k = this.cle(p.x, p.z), l = this.grille.get(k); if (l) l.push({ r, i }); else this.grille.set(k, [{ r, i }]); }); }

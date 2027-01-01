@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Bêtes et oiseaux dessinés par pièces instanciées : quatre appels de dessin par espèce présente, deux pour tous les oiseaux. Avant = −z. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -68,6 +72,7 @@ const TEINTES: Record<SorteOiseau, number> = { mouette: 0xf4f5f6, corbeau: 0x1d1
 
 type Lot = Record<"corps" | "tete" | "patte", THREE.InstancedMesh>;
 export class ModeleAnimaux {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group(); private lots: Partial<Record<Animal, Lot>> = {}; private oiseau: THREE.InstancedMesh; private aile: THREE.InstancedMesh; private ombres: THREE.InstancedMesh;
   private mat = toon({ vertexColors: true, roughness: 0.86, metalness: 0 }); private matAile = toon({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
   private c = new THREE.Color(); private o = new THREE.Object3D(); private A = new THREE.Matrix4(); private B = new THREE.Matrix4();
@@ -116,6 +121,7 @@ export class ModeleAnimaux {
 
 /** Yeux d'une bête qui renvoient les phares : points d'une taille fixe à l'écran, visibles de très loin, hors brouillard. */
 export class YeuxGibier {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly points: THREE.Points; private l: number[] = [];
   constructor(max = 12) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(max * 3), 3));

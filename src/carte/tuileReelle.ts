@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Format des cartes réelles : `index.json`, une tuile `est_nord.json` par kilomètre (coin sud-ouest, en km, UTM 32 nord) et le tracé
  * `circuit.json`. Repère du jeu : x = est − origine.e, z = origine.n − nord, en mètres ; l'origine est au centre du cadre carré.

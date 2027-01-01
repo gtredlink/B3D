@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Terres lointaines de la Grande Île d'Azur, au-delà des terres de l'Est, du massif du Nord et de l'île aux Mouettes :
  * Grand Sud (Belrive), Salines, Mesas, Landes du Couchant (Montorage) et Bois-Noir, reliés par les autoroutes A2 et A3.

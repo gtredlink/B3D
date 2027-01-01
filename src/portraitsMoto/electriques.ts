@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portraits de six électriques : néo-rétro à moteur-roue, sportive dépouillée, petit café racer, roadster trapu, flat-track et roadster au profil effilé. */
 import { ALU, CHROME, NOIRMAT, anodise, matiere, type Matiere, type P3 } from "../motoFormes.ts";
 import type { OutilsMoto, PortraitMoto } from "../motoPortraits.ts";

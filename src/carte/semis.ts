@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Arbres, rochers et ombres au sol des tuiles de terrain, réunis. Chaque tuile garde la place de ses plantes ; celles que l'image peut
  * montrer sont recopiées dans quelques maillages répétés communs, au lieu d'un dessin par tuile et par espèce.
@@ -29,6 +33,7 @@ class Nappe {
 }
 
 export class Semis {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   private nappes: Nappe[][]; private vues: TuilePlantee[] = []; private bandes: number[] = [];
   /** `creer(espece, max)` : maillage répété vide d'une espèce ; la dernière porte les ombres au sol. */

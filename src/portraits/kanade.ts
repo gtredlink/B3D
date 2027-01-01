@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Coupé à dix cylindres avant-central : nez en coin, optiques en crochet, ouïes derrière la roue avant, grandes prises devant les hanches,
  * trois sorties en triangle dans un panneau ajouré et aileron mobile, remplacé par un aileron fixe sur la série de circuit.

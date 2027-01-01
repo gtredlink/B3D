@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Boutique de pneus des voitures : huit types, trois gammes, et ce que chacun change à la conduite, à la consommation, à la durée et au prix.
  * Tout est rapporté au pneu route de milieu de gamme (1). Ordres de grandeur des essais comparatifs et de l'étiquette européenne ; le détail et

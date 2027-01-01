@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor propre aux cartes réelles : bâtiments en tuiles compactes et arbres posés un par un. */
 import * as THREE from "three";
 import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../ombres.ts";
@@ -21,6 +25,7 @@ class Lot {
 }
 
 export class DecorReel {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   private tuiles: { x: number; z: number; bati: THREE.Object3D[]; arbres: THREE.Object3D[] }[] = [];
   private dx = Infinity; private dz = Infinity;

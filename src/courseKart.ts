@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Course de karts : départ arrêté, feux, tours comptés, classement tenu mètre par mètre. Sans DOM. */
 export const TOURS_COURSE = [3, 5, 10] as const;
 /** Secondes de feux avant le départ. */
@@ -5,6 +9,7 @@ export const FEUX = 4;
 
 export interface Coureur { nom: number; progres: number; arrivee: number }
 export class CourseKart {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly tours: number; readonly longueur: number; compte = FEUX; temps = 0; finie = false;
   /** Joueur : tours bouclés (−1 derrière la ligne de départ), dernière abscisse et temps d'arrivée. */
   private faits = -1; private prec = -1; private depuis = 0; arrivee = 0;

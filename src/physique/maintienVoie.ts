@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Maintien de voie : une caméra lit le marquage, le volant reçoit un petit couple borné. Deux familles, selon le modèle :
  * « bord » ne pousse que près de la ligne, pour ramener dans la voie ; « centrage » suit le milieu. Le conducteur a toujours le dernier
@@ -36,6 +40,7 @@ export const VOIE = {
 } as const;
 
 export class MaintienVoie {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly type: TypeVoie | null;
   /** Coupé ou non par le conducteur. */
   voulu = true;

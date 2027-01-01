@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Frôlements : passer vite et tout près d'un autre véhicule sans le toucher rapporte de l'argent. */
 import { borne } from "./physique/maths.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
@@ -14,6 +18,7 @@ const REPOS_USAGER = 10;                 // s avant de pouvoir refrôler le mêm
 interface Passage { ecart: number; relative: number; touche: boolean }
 
 export class Frolements {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private enCours = new Map<Usager, Passage>();
   private repos = new WeakMap<Usager, number>();
   private serie = 0;

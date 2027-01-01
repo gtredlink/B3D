@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Combiné numérique vivant : barregraphe de régime dont les segments s'allument l'un après l'autre, vitesse en gros chiffres et jauge de carburant.
  * Pas d'aiguille. Un seul maillage : à chaque changement, l'index ne garde que les segments allumés.
@@ -28,6 +32,7 @@ export function allumes(p: PlanNumerique, tours: number, kmh: number, plein: num
 const MATIERE = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false });
 
 export class CompteurNumerique {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly mesh: THREE.Mesh; private plan: PlanNumerique; private cle = ""; private vitesse = 0; private lu = -1;
   constructor(plan: PlanNumerique) {
     this.plan = plan; const l = [...plan.regime, ...plan.chiffres.flat(), ...plan.carburant], pos: number[] = [], cou: number[] = [], c = new THREE.Color();

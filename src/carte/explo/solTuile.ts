@@ -1,9 +1,14 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Terrain d'une tuile de lieu réel : 4 × 4 carrés de 250 m, mailles de 5 m près du joueur et de 21 m au loin. */
 import * as THREE from "three";
 import { borne } from "../../physique/maths.ts";
 import type { Carte, DonneesMonde } from "../types.ts";
 
 export class SolTuile {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private carres: { fin: THREE.Mesh | null; loin: THREE.Mesh | null }[] = Array.from({ length: 16 }, () => ({ fin: null, loin: null }));
   private donnees: DonneesMonde; private carte: Carte; private matiere: THREE.Material; private groupe: THREE.Group;
   constructor(donnees: DonneesMonde, carte: Carte, matiere: THREE.Material, groupe: THREE.Group) { this.donnees = donnees; this.carte = carte; this.matiere = matiere; this.groupe = groupe; }

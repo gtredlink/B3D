@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Fautes de conduite du joueur, hors vitesse : feu, priorités, ligne continue, contresens, distances. Logique pure.
  * On ne relève que ce qui est net et que le joueur pouvait éviter : pas de clignotant (il n'en a pas), pas de faute sans gêne réelle pour une priorité.
@@ -30,6 +34,7 @@ export interface Releve { faute: Faute; noeud?: number; route: string }
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class CodeRoute {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private noeuds: readonly NoeudMonde[]; private marques: (r: TronconRoute) => readonly MarquageRoute[]; private bras = new Map<number, TronconRoute[]>(); private cedants = new Map<number, Set<string>>();
   private route = ""; private reste = Infinity; private feu: EtatFeu | null = null; private rouge = 0; private cote = 0; private lignes = 0; private agauche = 0; private inverse = 0; private colle = 0; private t = 0;
   private repos = new Map<Faute, number>(); private genes: { o: Autre; vit: number; t: number; r: Releve }[] = [];

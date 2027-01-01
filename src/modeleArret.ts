@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Arrêts de bus : abri, banc, poteau et plaque de ligne, corbeille, arbre ou massif, quai et zigzag jaune sur la chaussée.
  * Quatre allures d'abri selon l'endroit. Mêmes cotes que les obstacles de `lignesBus.ts`. Trois ou quatre maillages par arrêt, construits à l'approche.
@@ -75,6 +79,7 @@ export function construireArret({ quai: q, lignes }: Desserte, carte: Carte): TH
 const VUE = 380, OUBLI = 460;
 /** Arrêts d'un monde : un par image au plus, le plus proche d'abord ; libérés au loin. */
 export class DecorArrets {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group(); private faits = new Map<Desserte, THREE.Group>(); private carte: Carte | null = null; private l: readonly Desserte[] = [];
   installer(carte: Carte | null, l: readonly Desserte[]) { for (const d of [...this.faits.keys()]) this.liberer(d); this.carte = carte; this.l = l; }
   suivre(x: number, z: number) {

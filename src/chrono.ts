@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Tour chronométré : ligne, secteurs, validité, et meilleur tour de chaque véhicule sur chaque circuit. Sans DOM. */
 import type { PointsCircuit } from "./carte/circuit.ts";
 
@@ -28,6 +32,7 @@ export type EvenementTour =
 export const TOLERANCE_BORD = 1.6;
 
 export class ChronoCircuit {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   enTour = false; temps = 0; valide = true; meilleur: TourRange | null = null;
   passages: number[] = [];
   /** Temps de passage du tour fini juste avant, valable ou non, et écart (s) avec lui au dernier passage : c'est lui qu'on affiche. */

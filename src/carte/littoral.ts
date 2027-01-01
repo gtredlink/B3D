@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Routes de bord de mer de la Grande Île d'Azur : Port-Mimosa, station balnéaire de la côte sud, et la côte sauvage du massif du Nord.
  * Tracées et équipées après tout le reste (`mondeProcedural.ts`), donc sans rien déplacer de ce qui existait.

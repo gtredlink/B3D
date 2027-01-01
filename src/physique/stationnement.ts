@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Frein de stationnement du joueur : tenu trois secondes à l'arrêt, il reste serré et la boîte passe au point mort (P sur une automatique). */
 import type { Commandes, Vehicule } from "./vehicule.ts";
 
@@ -9,6 +13,7 @@ export const sansLevier = (v: Vehicule): boolean => {
 };
 
 export class Stationnement {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private t = 0;
   private de: Vehicule | null = null;
   /** Commande relâchée depuis que le frein est serré : un nouvel appui le desserre, en boîte manuelle. */
@@ -30,7 +35,7 @@ export class Stationnement {
     if ((v.fiche as { kart?: unknown }).kart) return cmd;
     const appui = (v.genre === "moto" ? cmd.freinArriere : cmd.freinMain) > 0.5;
     if (!v.parking) {
-      this.t = appui && v.vitesse < 0.3 && !v.chute && cmd.gaz < 0.05 ? this.t + dt : 0;
+      this.t = appui && v.vitesse < 0.3 && !v.chute && cmd.gaz < 0.05 && !v.canon.tenu ? this.t + dt : 0;
       if (this.t < TENUE) return cmd;
       v.parking = this.vient = true; this.lache = this.pose = false; this.t = 0; v.rapport = 0; if (v.recul) v.recul = false;
     }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Mode bus à l'écran : arrêts et voyageurs, service en cours, horaire, guidage. Un seul point de branchement pour `main.ts`,
  * qui prête ses services (véhicule, argent, messages) par `HoteBus`. Les règles sont dans `lignesBus.ts`.
@@ -35,6 +39,7 @@ const placesDe = (v: Vehicule) => (v.genre === "voiture" ? (v.fiche as FicheVoit
 const BUDGET = 2;
 
 export class VieBus {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   encours: DeroulementBus | null = null; lignes: Ligne[] = []; dessertes: Desserte[] = []; private hote: HoteBus; private carte: Carte | null = null; private res: ReseauBus | null = null; private calcul: Generator<void, Ligne[]> | null = null;
   private decor = new DecorArrets(); private voyageurs: VoyageursArret | null = null; private obstacles = new Map<string, Obstacle[]>(); private service = 0; private hud: HTMLElement | null = null; private champs: Record<"titre" | "horaire" | "detail", HTMLElement> | null = null; private saut: HTMLButtonElement | null = null; private prochainHud = 0; private dernier: EtatBus | null = null;
   constructor(scene: THREE.Object3D, hote: HoteBus) { scene.add(this.decor.racine); this.hote = hote; }

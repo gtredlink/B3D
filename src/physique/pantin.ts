@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Pantin articulé du motard éjecté : 13 points reliés par des barres rigides (intégration de Verlet).
  * Il garde la vitesse d'avant le choc, comme le veut l'inertie, puis vole, rebondit, frotte et s'arrête.
@@ -59,6 +63,7 @@ export interface Milieu {
 }
 
 export class Pantin {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   actif = false;
   temps = 0;
   /** Positions des points, trois valeurs chacun. */

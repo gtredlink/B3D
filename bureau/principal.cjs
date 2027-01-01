@@ -1,7 +1,13 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // B3D sur ordinateur : ouvre la version web, embarquée dans l'application, en plein écran.
 // Options : --fenetre (fenêtré), --essai=image.png (démarre, photographie le jeu, rend 0 si tout va bien).
-const { app, BrowserWindow, Menu, net, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } = require("electron");
 const fs = require("node:fs"), path = require("node:path"), { pathToFileURL } = require("node:url");
+
+const { Dossier } = require("./sauvegarde.cjs");
 
 const JEU = app.isPackaged ? path.join(process.resourcesPath, "jeu") : path.join(__dirname, "..", "dist");
 const ORIGINE = "b3d://jeu";
@@ -24,7 +30,7 @@ function ouvrir() {
     title: "B3D", width: 1280, height: 800, backgroundColor: "#12161f", autoHideMenuBar: true,
     icon: path.join(__dirname, "icone.png"),
     fullscreen: !essai && !process.argv.includes("--fenetre"),
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: !essai },
+    webPreferences: { preload: path.join(__dirname, "pont.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: !essai },
   });
   const page = fenetre.webContents;
   // Rien ne sort du jeu : les liens s'ouvrent dans le navigateur de l'ordinateur.
@@ -40,6 +46,16 @@ function ouvrir() {
   return fenetre;
 }
 
+/** Copie de la partie dans « Documents/B3D ». Seule la page du jeu peut l'écrire. */
+function garderSurDisque() {
+  const dossier = new Dossier(path.join(app.getPath(essai ? "userData" : "documents"), "B3D")), deNous = (e) => e.senderFrame?.url.startsWith(ORIGINE + "/") === true;
+  ipcMain.handle("sauvegarde:chemin", (e) => (deNous(e) ? dossier.fichier : ""));
+  ipcMain.handle("sauvegarde:ecrire", (e, texte) => (deNous(e) ? dossier.ecrire(texte) : "refusé"));
+  ipcMain.on("sauvegarde:vite", (e, texte) => { e.returnValue = deNous(e) ? dossier.ecrire(texte) : "refusé"; });
+  ipcMain.handle("sauvegarde:ouvrir", async (e) => { if (!deNous(e)) return; fs.mkdirSync(dossier.chemin, { recursive: true }); await shell.openPath(dossier.chemin); });
+  return dossier;
+}
+
 function essayer(page) {
   const erreurs = [];
   page.on("console-message", (e) => { if (e.level === "error") erreurs.push(e.message); });
@@ -47,6 +63,7 @@ function essayer(page) {
   setTimeout(() => { console.error("essai : délai dépassé", erreurs); app.exit(1); }, 90_000);
   page.once("did-finish-load", () => setTimeout(async () => {
     const etat = await page.executeJavaScript(`({ secure: isSecureContext, manette: typeof navigator.getGamepads, son: typeof AudioWorkletNode, plein: document.fullscreenEnabled, stockage: (localStorage.setItem("essai", "1"), localStorage.getItem("essai")), toile: document.querySelector("#jeu canvas")?.width ?? 0, quitter: document.getElementById("plein-menu")?.textContent, image: document.querySelector("#styles button")?.textContent, carte: (() => { const g = document.createElement("canvas").getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : null; })() })`);
+    etat.copie = await page.executeJavaScript(`document.getElementById("copie-info").textContent`); etat.disque = fs.existsSync(path.join(app.getPath("userData"), "B3D", "b3d-partie.json"));
     fs.writeFileSync(essai, (await page.capturePage()).toPNG());
     console.log(JSON.stringify({ etat, erreurs }));
     app.exit(erreurs.length || !etat.toile || !etat.secure || etat.stockage !== "1" ? 1 : 0);
@@ -60,7 +77,7 @@ else {
   app.on("window-all-closed", () => app.quit());
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
-    protocol.handle("b3d", servir);
+    protocol.handle("b3d", servir); garderSurDisque();
     // Seules autorisations utiles au jeu : plein écran, écran allumé.
     const permis = new Set(["fullscreen", "screen-wake-lock"]);
     session.defaultSession.setPermissionRequestHandler((_p, droit, rendre) => rendre(permis.has(droit)));

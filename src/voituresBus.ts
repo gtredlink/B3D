@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Autobus urbain et car scolaire conduisibles. Cotes, masses à pleine charge, moteurs, freins et braquage relevés sur des fiches de constructeurs ;
  * la masse à vide du car, que la fiche ne donne pas, est estimée. Les voyageurs s'ajoutent en jeu (`masseCargaison`).

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Badges BD, tracés à la main dans un cadre centré de 400 de large : carré rouge à bord chromé, ou ancien badge bleu à coins coupés. Servent aux enseignes peintes comme aux logos en triangles des fourgons. */
 type P = [number, number];
 export interface Forme { contour: readonly P[]; trous?: readonly (readonly P[])[] }

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Rendu 3D par tuiles pour la Grande Île d'Azur (terrain, routes, ville, décor et végétation). */
 import { ANGLE_COUPE, coupesLisses, lireTable, pointLisse, tourne } from "./arrondi.ts";
 import { PAS_PELOUSE } from "./pelouse.ts";
@@ -897,6 +901,7 @@ const SECTEURS_DEMARRAGE = 1200, SECTEURS_IMMEDIATS = 250;
 const FEU_VIF = [0xff2a1c, 0xffa31a, 0x2dff86].map((c) => new THREE.Color(c)), FEU_ETEINT = [0x3a0c0a, 0x3a260a, 0x0a3018].map((c) => new THREE.Color(c));
 
 export class DecorProcedural {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   private donnees: DonneesMonde;
   /** Carte réelle : bâtiments, eaux et arbres à part ; terrain à mailles de 5 m. */

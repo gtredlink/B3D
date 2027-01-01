@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Multijoueur : les voitures et motos des autres à l'image, leur nom au-dessus. */
 import * as THREE from "three";
 import type { FicheMoto } from "../motos.ts";
@@ -32,6 +36,7 @@ function etiquette(texte: string): THREE.Sprite {
 export interface AccesVue { scene: THREE.Scene; fiche(j: Joueur): FicheVoiture | FicheMoto | null; retirer(o: THREE.Object3D): void; sol(x: number, z: number, y: number): number }
 
 export class VueMulti {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Noms affichés au-dessus des véhicules. */ noms = true;
   private vus = new Map<string, Vu>(); private a: AccesVue;
   constructor(a: AccesVue) { this.a = a; }

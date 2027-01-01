@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Arrêts brutaux (navigateur ou carte graphique à bout, surtout sur téléphone) : un témoin reste posé tant que le jeu est à l'écran.
  * S'il est encore là au lancement suivant, la partie précédente s'est arrêtée sans prévenir : on repart en image allégée, pour cette fois seulement.
@@ -7,6 +11,7 @@ export const CLE_TEMOIN = "b3d-temoin";
 type Stockage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export class Temoin {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** La partie précédente s'est arrêtée brutalement. */
   readonly brutal: boolean;
   private s: Stockage | null;

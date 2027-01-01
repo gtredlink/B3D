@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portraits Ashdown : sportif 2 places à capot ajouré, becquet et 4 sorties (bramwell_s), et grand coupé 2+2 à interminable capot et feux arrière fins séparés (belgrave). */
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";

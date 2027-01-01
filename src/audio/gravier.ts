@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Pneus sur un chemin de gravier : des milliers de petits cailloux qui roulent et se tassent, jamais un souffle continu. */
 import { borne, lisse } from "../physique/maths.ts";
 
@@ -25,6 +29,7 @@ export function niveauGravier(vitesse: number, part: number): { lent: number; vi
 }
 /** Joue les deux boucles, fondues l'une dans l'autre. */
 export class BruitGravier {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private readonly voix: { s: AudioBufferSourceNode; g: GainNode; a: Allure }[];
   constructor(c: BaseAudioContext, vers: AudioNode) {
     this.voix = (["lent", "vite"] as const).map((a) => { const d = synthetiserGravier(c.sampleRate, a), b = c.createBuffer(1, d.length, c.sampleRate), s = c.createBufferSource(), g = c.createGain(); b.copyToChannel(d, 0); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(vers); s.start(); return { s, g, a }; });

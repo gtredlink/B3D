@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Volume d'ombre d'un véhicule : une coque fermée de quelques centaines de triangles, tendue sur des coupes mesurées dans la vraie géométrie.
  * Elle porte l'ombre à la place de la tôle, des vitres et de l'habitacle : l'ombre au sol est pleine par construction, et cent fois moins chère.
@@ -176,6 +180,7 @@ export function mailleOmbre(g: THREE.BufferGeometry): THREE.Mesh { const m = new
 
 /** Ombre d'un véhicule qui peut se plier et perdre des pièces : le volume est mesuré à nouveau, dans le second fil, chaque fois que la tôle a pris sa forme. */
 export class OmbrePleine {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly maille: THREE.Mesh;
   private neuf: THREE.BufferGeometry; private vu = 0; private attente = false; private assis = false;
   private sources: () => readonly THREE.Mesh[]; private roues?: () => readonly RoueOmbre[];

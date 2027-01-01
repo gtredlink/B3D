@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Écrit une sauvegarde figée avec le code d'une version du jeu, pour tests/sauvegardes.test.ts.
 // node outils/figerSauvegarde.ts 0.1.22            avec le code de ce dossier : à lancer à chaque publication
 // node outils/figerSauvegarde.ts 0.1.5 <dossier>   avec le code d'une ancienne version (git archive v0.1.5 src | tar x -C <dossier>)

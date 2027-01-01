@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Kart de location : châssis ceinturé de pare-chocs, pilote casqué, volant et bras qui suivent les roues avant. Avant vers −z, sol en y = 0. */
 import * as THREE from "three";
 import type { FlammesEchappement } from "./flammes.ts";
@@ -128,6 +132,7 @@ export function geoKartRepos(rang: number): THREE.BufferGeometry {
 export interface PoseKart { braquage: number; tour: number; freine: boolean; interieur: boolean }
 /** Kart complet et articulé. */
 export class CorpsKart {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   private buste: THREE.Mesh; private roues: { pivot: THREE.Group; roue: THREE.Mesh; avant: boolean }[] = []; private volant = new THREE.Group(); private feu: THREE.Mesh;
   private bras: { c: number; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh }[] = []; private angle = NaN; private m = new THREE.Matrix4(); private rang: number; private course: boolean; private leger = false;
@@ -168,6 +173,7 @@ export class CorpsKart {
 
 /** Kart du joueur : même interface que `ModeleVoiture`. Ses pare-chocs encaissent tout, rien ne plie ni ne se détache. */
 export class ModeleKart implements ModeleAuto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   temps = 0; readonly airbags = null;
   racine = new THREE.Group(); repereCaisse = new THREE.Group(); corpsMesh: THREE.Mesh; flammes: FlammesEchappement | null = null; gyrophares = null; lance = null; feuxVivants = 15; occupants: THREE.Object3D[] = [];
   private corps: CorpsKart;
@@ -186,6 +192,7 @@ export class ModeleKart implements ModeleAuto {
 
 /** Les autres karts : un modèle par pilote, construit à raison d'un par image. */
 export class VueKarts {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private l: { k: CorpsKart; livree: number }[] = []; private scene: THREE.Scene;
   constructor(scene: THREE.Scene) { this.scene = scene; }
   vider() { for (const q of this.l) this.scene.remove(q.k.groupe); this.l.length = 0; }

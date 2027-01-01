@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Supersports des années 2020 : une prise centrale qui porte le projecteur, deux sourcils de feux, carène pleine et échappement sous le moteur. */
 import { NOIRMAT, matiere, type P3 } from "../motoFormes.ts";
 import type { OutilsMoto, P2, PortraitMoto } from "../motoPortraits.ts";

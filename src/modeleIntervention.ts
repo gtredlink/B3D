@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Scène d'une intervention : véhicules accidentés, flammes, fumée, jet d'eau, cônes et borne incendie.
  * Flammes, fumée et gouttes sont trois maillages instanciés de quelques triangles par élément, sans lumière dynamique ni texture : trois appels de rendu en tout.
@@ -28,6 +32,7 @@ const instances = (g: THREE.BufferGeometry, m: THREE.Material, n: number, ordre:
 const bruit = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 export class ModeleIntervention {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group();
   private flammes = instances(geoFlamme(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, toneMapped: false, depthWrite: false }), MAX_FOYERS * LANGUES_FEU, 3);
   private fumee = instances(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0x55534f, transparent: true, opacity: 0.34, depthWrite: false }), MAX_FOYERS * BOUFFEES, 2);

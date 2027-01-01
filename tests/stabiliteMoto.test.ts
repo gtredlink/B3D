@@ -1,13 +1,17 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { Camera } from "../src/camera.ts";
-import { MOTOS } from "../src/motos.ts";
+import { motoParId, MOTOS } from "../src/motos.ts";
 import { NIVEAUX } from "../src/physique/aides.ts";
 import { Moto } from "../src/physique/moto.ts";
 import { appliquerImpactDegats, creerDegats } from "../src/degats.ts";
 import { horsService } from "../src/valeur.ts";
-import type { LecteurSol } from "../src/physique/vehicule.ts";
+import { COMMANDES_NEUTRES, type LecteurSol } from "../src/physique/vehicule.ts";
 
 Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 });
 const DT = 1 / 240, sol = (() => ({ hauteur: 0, mu: 1, roulement: 0.012 })) as unknown as LecteurSol, LEGERE = "mono125", LOURDE = "mammouth";
@@ -53,4 +57,13 @@ test("moto : à petite allure elle se referme franchement dans les virages serr�
     for (let i = 0; i < 5000; i++) { m.pas({ gaz: Math.max(0, Math.min(0.8, (u - m.vitesse) * 0.5 + 0.12)), freinAvant: 0, freinArriere: 0, freinMain: 0, embrayage: 0, direction: 1, poids: 0 }, sol); if (i > 3500) { r += m.vitesse / Math.abs(m.lacet); n++; } }
     assert.ok(!m.chute && r / n < max, `${id} : ${m.chute ? m.raisonChute : (r / n).toFixed(1) + " m"}`);
   }
+});
+
+test("redressement réglable : plus lent ou plus vif au choix, sans passer de l'autre côté, et inchangé à 100 %", () => {
+  const essai = (retour: number) => {
+    const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 }), m = new Moto(motoParId("roadster")); m.placer(0, 0, 0, sol, 20); m.tempAv = m.tempAr = 70; assert.equal(m.retour, 1); m.retour = retour; let d = 0, a = 0, t = 0, autre = 0;
+    for (let i = 0; i < 5000; i++) { d += Math.max(-0.012, Math.min(0.012, (i < 2000 ? 0.6 : 0) - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: 0.25 }, sol); if (i === 2000) a = m.roulis; if (i > 2000) { if (!t && Math.abs(m.roulis) < Math.abs(a) * 0.2) t = i - 2000; autre = Math.max(autre, -m.roulis * Math.sign(a)); } }
+    assert.ok(!m.chute && t > 0 && autre < 0.04, `${retour} : ${t} ms, ${autre.toFixed(3)}`); return t;
+  };
+  const [lent, normal, vif] = [0.3, 1, 2].map(essai); assert.ok(lent > normal * 1.2 && vif < normal * 0.85, `${lent}, ${normal}, ${vif}`);
 });

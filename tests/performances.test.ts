@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Voitures repères mesurées par la vraie physique, aides « route », contre les essais de presse de leurs modèles.
  * Tolérances : 0 à 100 ±7 %, vitesse maximale ±4 %, freinage 100 à 0 entre 8 % plus court et 2 % plus long, tenue latérale de −1,5 à +13 % :

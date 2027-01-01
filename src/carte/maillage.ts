@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Maillage de la grande carte : petites routes entre celles qui existent (départementales, routes de campagne étroites,
  * chemins de gravier et de terre), avec un carrefour de hameau au cœur de chaque vide. Les tracés sont calculés d'avance

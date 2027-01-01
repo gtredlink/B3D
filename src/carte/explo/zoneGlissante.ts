@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Zone glissante d'une carte réelle : décide quelles tuiles lire, construire et retirer selon la position et la vitesse, et étale tout
  * le travail d'affichage sur les images. Le réseau, le cache et la conversion sont dans `tuilesEnDirect.ts` (Web Worker).
@@ -65,6 +69,7 @@ class DecorGlissant extends DecorProcedural {
 export interface Mesures { conversions: number[]; cache: number; tranche: number; tuiles: number[]; glissements: number[]; octets: number; requetes: number }
 
 export class ZoneGlissante {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly carte: CarteGlissante; readonly decor: DecorGlissant;
   readonly mesures: Mesures = { conversions: [], cache: 0, tranche: 0, tuiles: [], glissements: [], octets: 0, requetes: 0 };
   /** Le réseau routier a changé (tuile ajoutée ou retirée). */

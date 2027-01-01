@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Onglet Aide : ce qu'on peut faire dans le jeu et comment. Textes courts, traduits comme le reste (`langues/`) ; les commandes viennent des touches du joueur. */
 import type { Action } from "./entrees.ts";
 
@@ -126,6 +130,10 @@ export const AIDE: readonly Rubrique[] = [
     "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.",
     "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.",
   ] },
+  { titre: "Départ canon", actions: ["gaz", "frein", "boite"], texte: [
+    "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.",
+    "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.",
+  ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage BD annonce ses prix.",
     "L'assurance, dans Partie, paie une part des réparations ; un accident responsable monte le malus. Sans elle, vous payez aussi les dégâts des autres, et 750 € au premier contrôle.",
@@ -172,7 +180,7 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "À moto", actions: ["freinAr"], texte: [
     "Freinez avant le virage, puis penchez. Le frein arrière seul stabilise à basse vitesse.",
-    "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.",
+    "L'huile répandue par un accident fait glisser, dix minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.",
     "Pour reculer : à l'arrêt, relâchez le frein puis appuyez de nouveau.",
   ] },
   { titre: "Vues, phares et circulation", actions: ["camera", "recentrer", "phares"], texte: [

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Système de livraisons : prise de colis, livraison, capacité d'emport
  * par véhicule, fragilité aux chocs et calcul des récompenses.
@@ -211,6 +215,7 @@ export const PLAFONDS = { poidsKg: 2000, recompenseBase: 20_000 };
 export type MissionSauvee = Omit<MissionLivraison, "depart" | "arrivee"> & { depart: string; arrivee: string; suivie?: boolean };
 
 export class GestionnaireLivraisons {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   offres: MissionLivraison[] = [];
   taxis: MissionLivraison[] = [];
   /** Un vrai taxi facture ses courses plus cher. */

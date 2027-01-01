@@ -1,3 +1,7 @@
+# B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+# SPDX-FileCopyrightText: 2026-2027 gtredlink
+# SPDX-License-Identifier: GPL-3.0-only
+# Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 name: Desktop app
 
 # Applications Linux (Steam Deck) et Windows. Un tag v* publie en plus une version téléchargeable.
@@ -52,6 +56,11 @@ jobs:
         if: matrix.cible == 'linux'
         working-directory: bureau
         run: xvfb-run -a ./sortie/linux-unpacked/b3d --enable-unsafe-swiftshader --essai=sortie/essai.png
+      - name: Steam installer
+        if: matrix.cible == 'linux'
+        run: |
+          mkdir -p images && cp bureau/steam/*.jpg bureau/steam/logo.png bureau/icone.png images/
+          tar -czf bureau/sortie/B3D-steam.tar.gz images && cp bureau/steam/B3D-installer.sh bureau/sortie/
       - name: Save app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

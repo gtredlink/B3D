@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor 3D de la campagne (`campagne.ts`) : fermes, enclos et forêts, construits à l'approche et cachés au loin. */
 import * as THREE from "three";
 import { type Etapes, finir, libre, mener } from "./cadence.ts";
@@ -165,6 +169,7 @@ export const VUE_CHAMP: Record<Niveau, number> = { fluide: 700, moyen: 1100, hd:
 type Site = Ferme | Enclos | Maison | Chemin | Parcelle;
 /** Campagne d'un monde : une construction à la fois, par étapes, la plus proche d'abord. */
 export class DecorCampagne {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private c: Campagne | null; private carte: Carte; private sites = new Map<Site, THREE.Object3D>(); private bois = new Map<Massif, Bois>(); private tic = 0;
   private loin: Silhouettes | null = null; private champs: DecorChamps | null = null; private couchees = new Map<number, Float32Array>(); private gares: Gares | null; private chantier: { site: Site; etapes: Etapes<THREE.Object3D> } | null = null;
   constructor(carte: Carte, gares: Gares | null = null) { this.carte = carte; this.gares = gares; this.c = campagneDe(carte); if (this.c) { this.loin = new Silhouettes(this.c, carte); this.groupe.add(this.loin.groupe); this.champs = new DecorChamps(this.c.champs, carte, this.c.facette); this.groupe.add(this.champs.groupe); } }

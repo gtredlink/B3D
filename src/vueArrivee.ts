@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Vue d'arrivée devant un garage ou une concession : caméra libre reculée qui montre ensemble le véhicule et l'enseigne, puis retour exact à la vue
  * d'avant dès que le joueur repart. Logique pure, sans rendu.
@@ -134,6 +138,7 @@ export interface CameraCadrable { vue: number; cadrage: Cadrage | null; lireEtat
 export const DEPART = 3;
 
 export class VueArrivee {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private avant: EtatVue | null = null; private x = 0; private z = 0; private relache = false;
   get active() { return this.avant !== null; }
   private vus = new Set<string>();

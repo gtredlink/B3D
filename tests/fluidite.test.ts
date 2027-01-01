@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Garde-fou contre les à-coups : budget commun par image, étapes courtes, rien de manquant devant soi à 250 km/h, véhicules bâtis dans un second fil. */
 import assert from "node:assert/strict";
 import test from "node:test";

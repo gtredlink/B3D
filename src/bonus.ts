@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Bonus à trouver du mode carrière : semés sur l'accotement des petites routes, absents de la carte. Un seul objet affiché, le plus proche. */
 import * as THREE from "three";
 import type { Carte } from "./carte/types.ts";
@@ -21,6 +25,7 @@ export function bonusDe(carte: Carte): readonly Bonus[] {
 }
 
 export class ChasseBonus {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private objet: THREE.Mesh | null = null; private t = 0; private scene: THREE.Scene;
   constructor(scene: THREE.Scene) { this.scene = scene; }
   /** Rend le bonus ramassé à cet instant. */

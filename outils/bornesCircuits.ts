@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Place des bornes de recharge au parking des circuits : rangée sur l'enrobé, à l'écart de la piste, des bâtiments, des pompes et de l'atelier. node outils/bornesCircuits.ts [--ecrire] */
 import { readFileSync, writeFileSync } from "node:fs";
 import { construireCarteMonde } from "../src/carte/mondeProcedural.ts";

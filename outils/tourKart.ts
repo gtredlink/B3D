@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Pilote simulé sur la piste de karting : `node outils/tourKart.ts [talent 0,7 à 1] [tours]`. Donne les temps au tour et les chiffres du kart.
  * Même conduite que les karts de la circulation, mais au pas de calcul du joueur (1 ms) et avec le vrai sol de la carte.

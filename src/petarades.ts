@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Retours de flamme, autos et motos. Du mélange imbrûlé arrive dans un échappement brûlant et s'y allume. Trois occasions, et rien d'autre :
  * - le lever de pied à haut régime, après avoir vraiment tiré sur le moteur (moteurs qui ne coupent pas l'essence papillon fermé) ;
@@ -89,6 +93,7 @@ export const flammeShifter = (force: number, chaleur: number, alea: number) => f
 export const SEUILS_PETARADES = { charge: 0.55, lever: 0.5, fin: 0.36, butee: 0.975 } as const;
 
 export class Petarades {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Chaleur de l'échappement, 0 à 1. */
   chaleur = 0;
   /** La dernière détonation se voit-elle au bout du tube ? */

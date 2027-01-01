@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Karts qui tournent avec le joueur : même fiche et même calcul que le sien, pilotés par le cœur commun (`pilotes.ts`).
  * Chacun suit la trajectoire de course à la vitesse que permet son kart. Aucun klaxon sur circuit. Sans DOM.
@@ -38,6 +42,7 @@ const LARGEUR = KART_LOCATION.largeur, LONGUEUR = KART_LOCATION.longueur, borne 
 
 /** Tour idéal d'un kart sur cette piste, selon l'adhérence du moment. */
 export class Piste {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly c: PointsCircuit; readonly ligne: number; readonly t: Trajectoire; v: Float64Array; mu = 0; readonly L: number;
   constructor(c: PointsCircuit, ligne: number) { this.c = c; this.ligne = ligne; this.L = c.points.length * c.pas; this.t = tracerLigne(c, LARGEUR / 2 + 0.12); this.v = new Float64Array(c.points.length); this.regler(1); }
   /** `mu` : adhérence des pneus et du sol réunis, 1 sur le sec sans aide. */
@@ -49,6 +54,7 @@ export class Piste {
 export interface Voisin { i: number; d: number; u: number; tours?: number; estJoueur?: boolean }
 /** Un pilote : regarde sa piste et ses voisins via `pilotes.ts`, rend des commandes. */
 export class PiloteKart {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly v: Voiture; talent: number; audace: number; rang: number;
   temperament: Temperament; ia: EtatPilote;
   i = -1; d = 0; tours = 0; arrive = 0; temps = 0;
@@ -158,6 +164,7 @@ export class PiloteKart {
 }
 
 export class TraficKarts {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   usagers: Usager[] = []; pilotes: PiloteKart[] = [];
   readonly piste: Piste; private sol: LecteurSol; private autour: (x: number, z: number) => Obstacle[];
   private alea: () => number; private reste = 0; private depuisMesure = 9; private solVu: Sol = { hauteur: 0, mu: 1, roulement: 0.015 };

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Trois roadsters moyens que leur silhouette commune confondait : le bicylindre à treillis et masque ramassé, le quatre-cylindres à pot haut, le quatre-cylindres air-huile à berceau rouge. */
 import { ACIER, ALU, CHROME, NOIRMAT, PLASTIQUE, anodise, matiere, type Matiere, type P3 } from "../motoFormes.ts";
 import type { OutilsMoto, P2, PortraitMoto, Surface } from "../motoPortraits.ts";

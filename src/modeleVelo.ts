@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Cycliste de la circulation : vélo de route et son cavalier, jambes qui pédalent. Même contrat que `ModeleMotoUsager`. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -33,6 +37,7 @@ export const TENUE_VELO = { peau: PEAU, cuissard: NOIR, chaussures: 0xe8e9ea, ca
 interface Jambe { cuisse: THREE.Mesh; tibia: THREE.Mesh; pied: THREE.Mesh; manivelle: THREE.Mesh; s: number }
 
 export class ModeleVelo {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
   readonly av = AV; readonly ar = AR; readonly couleur: number; readonly veste: number; readonly casque: number; readonly moto = true;
   endommage = false; fume = false;

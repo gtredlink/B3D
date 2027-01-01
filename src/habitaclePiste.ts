@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Poste de conduite d'une sportive de piste à moteur arrière, des années 2020 : grand compte-tours central entre deux écrans plats, casquette fine,
  * planche basse et horizontale, écran central affleurant, montre chronomètre, volant à quatre molettes, baquets carbone d'une pièce et arceau.

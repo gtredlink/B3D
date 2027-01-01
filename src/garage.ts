@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Gestion des garages : pièces performance, personnalisation visuelle,
  * application immuable sur FicheMoto / FicheVoiture, crédits et persistance.
@@ -475,6 +479,7 @@ function stockageNavigateur(): StockageSimple | null {
 export interface Reprise { genre: GenreVehicule; id: string; prix: number }
 
 export class GestionnaireGarage {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private storage: StockageSimple | null;
   private cle: string;
   private etat: EtatGarageStocke = { credits: CREDITS_DEPART, preparations: {}, possedes: [] };

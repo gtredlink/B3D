@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Chargement : où pèse ce que le véhicule transporte, et ce que cela déplace. Colis au-dessus de l'essieu arrière, passagers sur les sièges arrière,
  * eau et marchandises d'un lourd au milieu du plateau. Même calcul pour tout le parc, d'après les cotes de la fiche ; à vide, rien ne change.

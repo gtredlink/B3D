@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Corps 3D du motard ou du cycliste éjecté, posé sur les points du pantin. */
 import * as THREE from "three";
 import { toon } from "./formes.ts";
@@ -13,6 +17,7 @@ const SEGMENTS: [PointPantin, PointPantin, number, "veste" | "pantalon"][] = [
 ];
 
 export class ModelePantin {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group();
   private veste = toon({ color: 0x2d4f7f });
   private membres: { m: THREE.Mesh; a: number; b: number }[] = [];

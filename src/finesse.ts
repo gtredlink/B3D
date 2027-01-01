@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Soixante images par seconde : quand l'appareil n'y arrive plus, l'image est calculée un peu moins fine, puis retrouve sa finesse dès que possible.
  * Seule la résolution bouge ; le décor, les ombres et la circulation restent ceux de la qualité choisie.
@@ -5,6 +9,7 @@
 const FENETRE = 80, PAS = 0.09, PLANCHER = 0.73, REMONTEE = 14, REPOS = 60;
 
 export class Finesse {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Part de la résolution de la qualité choisie, de `PLANCHER` à 1. */
   facteur = 1;
   private temps: number[] = []; private avant = 0; private ratees = 0; private bonnes = 0; private repos = 0; private plafond = 1;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Portraits Montaldi : grand coupé GT 4 places à calandre ovale et trois ouïes d'aile (tirreno_s), et supercar lisse à portes en élytre et sorties hautes (sirio_v6). */
 import * as THREE from "three";
 import { M, P } from "../autoCoque.ts";

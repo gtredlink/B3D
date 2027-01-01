@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Freins de chaque moto calés sur les distances d'arrêt mesurées de 100 à 0 km/h (essais de presse, machine identique ou très proche) : couple des disques rapporté à la fiche.
  * Les autres gardent leur fiche, contrôlée par les fourchettes de leur famille (`tests/freinage100.test.ts`). Recalage : `node .reprise/banc-frein.mts moto`.

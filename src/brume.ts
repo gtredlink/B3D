@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Brume mesurée depuis l'œil, en tout sens. Celle de three.js suit la profondeur de l'image : au bord de l'écran une route restait nette bien après
  * l'endroit où, au centre, tout est fondu ; le décor sortait et rentrait de la brume quand la vue tournait.

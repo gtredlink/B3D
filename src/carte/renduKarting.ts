@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor d'une piste de karting : blocs plastiques et piles de pneus, surfaces annexes, grille, stands, bâtiments. Peu de faces, tout ce qui se répète est instancié. */
 import * as THREE from "three";
 import { geoKartRepos } from "../modeleKart.ts";
@@ -28,6 +32,7 @@ const RANGS = ["gravier", "peint", "asphalte", "beton", "dalle"];
 const POSE = { gravier: 0.02, peint: 0.02, asphalte: 0.026, beton: 0.034, dalle: 0.044 } as const;
 
 export class DecorKarting {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group();
   constructor(trace: TraceCircuit, c: PointsCircuit, carte: Carte) {
     const estKart = Boolean(trace.karting), k = (trace.karting ?? trace.abords)!, sol = (x: number, z: number) => carte.hauteurSol(x, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAUT = new THREE.Vector3(0, 1, 0), UN = new THREE.Vector3(1, 1, 1);

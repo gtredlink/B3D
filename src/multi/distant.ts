@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Multijoueur : voiture d'un autre joueur, prolongée jusqu'à maintenant, et ses chocs avec la nôtre. */
 import type { Corps } from "../physique/collisions.ts";
 import { CONFIANCE, DRAPEAUX, prolonger, type EtatVehicule } from "./etat.ts";
@@ -10,6 +14,7 @@ const SOURD = 90;
 const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class VehiculeDistant {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly corps: Corps & { y: number };
   etat: EtatVehicule | null = null;
   /** Trajet d'un état (ms), moyenne glissante. */ retard = 0;

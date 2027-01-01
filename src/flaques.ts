@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Fluides répandus par un gros choc : huile, liquide de refroidissement, essence. Chaque flaque s'étale doucement, suit la pente du sol et finit par disparaître.
  * Taille tirée du volume : une nappe d'un litre, épaisse d'un millimètre, couvre un mètre carré.
@@ -11,8 +15,8 @@ const FLUIDES: Record<Fluide, { couleur: number; use?: number; etale: number; /*
 };
 /** Rayon final, m, pour `litres` répandus. */
 export const rayonFlaque = (litres: number) => Math.sqrt(litres / Math.PI);
-/** Une flaque reste à l'image, et glisse, cinq minutes au plus. */
-export const VIE_FLAQUE = 300;
+/** Une flaque reste à l'image, et glisse, dix minutes au plus ; au-delà de `NOMBRE`, la plus ancienne laisse la place. */
+export const VIE_FLAQUE = 600;
 const NOMBRE = 24, VIE = VIE_FLAQUE, FIN = 12;
 interface Flaque { x: number; y: number; z: number; n: THREE.Vector3; cap: number; rayon: number; long: number; age: number; etale: number; reste: number; tenue: number; r: number }
 
@@ -24,6 +28,7 @@ function contour() {
 }
 
 export class Flaques {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private mesh: THREE.InstancedMesh; private liste: (Flaque | null)[] = Array(NOMBRE).fill(null); private k = 0; private actives = 0;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3(); private haut = new THREE.Vector3(0, 1, 0);
   constructor(scene: THREE.Scene) {
@@ -76,6 +81,7 @@ export function fluidesPerdus(vn: number, moto: boolean, electrique: boolean, mo
 
 /** Fuites en cours : des gouttes pendant la glissade, la nappe une fois arrêté. */
 export class Fuites {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private liste: Fuite[] = []; private flaques: Flaques;
   constructor(flaques: Flaques) { this.flaques = flaques; }
   ouvrir(corps: () => Blesse, avant: number, fluides: [Fluide, number][]) { if (fluides.length && this.liste.length < 6) this.liste.push({ corps, avant, fluides, age: 0, goutte: 0, use: 0.15 + 0.85 * Math.random() }); }

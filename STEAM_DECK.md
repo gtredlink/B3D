@@ -4,19 +4,24 @@ Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et 
 
 **Pour essayer tout de suite sans rien installer** : <https://gtredlink.github.io/b3d/> dans un navigateur (téléphone, ordinateur ou Deck en mode Bureau).
 
-## Version rapide
+## Installation automatique (conseillée)
 
 1. Bouton **Steam** → **Alimentation** → **Passer au Bureau**.
 2. Ouvrez **Konsole** (menu en bas à gauche → Système), collez ceci, puis Entrée :
 
    ```sh
-   mkdir -p ~/Documents/Jeux && cd ~/Documents/Jeux && curl -fL -o B3D-linux-x64.AppImage https://github.com/gtredlink/B3D/releases/latest/download/B3D-linux-x64.AppImage && chmod +x B3D-linux-x64.AppImage && ./B3D-linux-x64.AppImage
+   curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh
    ```
 
-   Le jeu se télécharge et s'ouvre. Fermez-le avec `Ctrl+Q`.
-3. Continuez à l'étape [« L'ajouter à Steam »](#3-lajouter-à-steam), puis [« Régler la manette »](#4-régler-la-manette).
+3. Double-cliquez sur **Retour au mode Jeu**, puis [réglez la manette](#4-régler-la-manette) au premier lancement.
 
-Pas de clavier branché ? **Steam + X** affiche celui de l'écran. Pour tout faire à la souris, suivez les étapes ci-dessous.
+Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
+
+- **Sans mise à jour automatique** : `bash /tmp/B3D-installer.sh --sans-maj`
+- **Mettre à jour tout de suite** : `bash ~/.local/share/B3D/B3D-installer.sh --maj`
+- **Désinstaller**, en gardant les sauvegardes : `bash ~/.local/share/B3D/B3D-installer.sh --desinstaller`
+
+Pas de clavier branché ? **Steam + X** affiche celui de l'écran. Pour tout faire à la main, suivez les étapes ci-dessous.
 
 ## 1. Télécharger
 
@@ -63,7 +68,7 @@ N'activez pas Proton : c'est une application Linux.
 
 ## Mettre à jour
 
-Téléchargez la nouvelle version et remplacez l'ancien fichier, avec **le même nom et au même endroit**, puis refaites l'étape 2. Le raccourci Steam et la sauvegarde sont conservés. Depuis Konsole, en adaptant le dossier :
+Après l'installation automatique, il n'y a rien à faire. Sinon, téléchargez la nouvelle version et remplacez l'ancien fichier, avec **le même nom et au même endroit**, puis refaites l'étape 2. Le raccourci Steam et la sauvegarde sont conservés. Depuis Konsole, en adaptant le dossier :
 
 ```sh
 cd ~/Documents/Jeux

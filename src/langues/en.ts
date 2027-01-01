@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Anglais. Clés : le texte français du jeu ; {0}, {1}… : nombres ou noms repris tels quels.
 const en: Record<string, string> = {
   "Ouvrir les réglages": "Open settings",
@@ -3310,6 +3314,10 @@ const en: Record<string, string> = {
   "Pleine puissance au bouton": "Full power on a button",
   "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.": "Some electric sports cars have an OV button: 100% of power and torque for 10 s, even without flooring it. Then wait 30 s.",
   "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.": "Braking or a second press cuts it at once. Below 10% battery it is no longer available.",
+  "Départ canon": "Launch control",
+  "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.": "Some sporty cars and bikes have launch control. At a standstill, gearbox in Sport or first gear engaged in manual, press the brake and the accelerator fully together.",
+  "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.": "The engine holds its revs; when the message appears, release the brake and keep full throttle. Lifting off cancels it. It needs two pedals: the phone's single slider cannot do it.",
+  "Départ canon prêt : lâchez le frein": "Launch control ready: release the brake",
   "Rétroviseurs, dans les Réglages, onglet Image et son : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.": "Mirrors, in Settings, Picture and sound tab: real mirrors in the interior view, and a virtual mirror at the top of every view. They cost computing power; none in Smooth.",
   "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, les circuits s'ouvrent depuis la grande carte.": "The Map and start page sets traffic, time, rain and the map. In career mode, circuits open from the large map.",
   "Depuis la carte, cinq circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.": "From the map, five circuits are open to your vehicle. Wear, fuel and accidents count there as on the road.",
@@ -3364,6 +3372,18 @@ const en: Record<string, string> = {
   "aucune": "none",
   "Quitter le jeu": "Quit game",
   "Confirmer : quitter le jeu": "Confirm: quit game",
-  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Oil spilled in a crash is slippery, for five minutes at most. A rider barely brushed wobbles; above 13 km/h of impact, they fall.",
+  "L'huile répandue par un accident fait glisser, dix minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Oil spilled in a crash is slippery, for ten minutes at most. A rider barely brushed wobbles; above 13 km/h of impact, they fall.",
+  "Ouvrir le dossier": "Open folder",
+  "Copie sur le disque impossible : {0}": "Could not copy to disk: {0}",
+  "Copie automatique sur le disque : {0}": "Automatic copy on disk: {0}",
+  "La version {0} est sortie : mettez le jeu à jour pour jouer à plusieurs (vous avez la {1}).": "Version {0} is out: update the game to play together (you have {1}).",
+  "Nouvelle version du jeu : la page se recharge…": "New game version: the page is reloading…",
+  "L'hôte a une version plus récente : mettez le jeu à jour pour le rejoindre.": "The host has a newer version: update the game to join.",
+  "L'hôte a une version plus récente : rechargez la page dans une minute.": "The host has a newer version: reload the page in a minute.",
+  "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour.": "The host does not have the latest version of the game and must update it.",
+  "{0} n'a pas la dernière version du jeu : il doit le mettre à jour pour entrer": "{0} does not have the latest version of the game and must update it to join",
+  "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Your game is out of date: reload it to let this player in",
+  "Redressement de la moto": "Bike self-righting",
+  "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "How fast the bike straightens up when you release the steering",
 };
 export default en;

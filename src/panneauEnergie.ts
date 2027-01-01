@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Petits boutons des hybrides et des électriques, à droite de l'écran, au-dessus du compteur ou des pédales : mode de conduite, position B ou
  * niveau de récupération, une pédale, et un schéma discret de l'énergie. Rien pour les autres véhicules. Réglages mémorisés par véhicule.
@@ -41,6 +45,7 @@ export type BoutonEnergie = "boost" | "source" | "mode" | "retenue";
 const SCHEMA = `<svg viewBox="0 0 92 22" width="92" height="22" aria-hidden="true"><g class="ess"><path class="lien" d="M20 11h15"/><path class="fleche" d="M27 7.5l4 3.5-4 3.5"/><path class="ico" d="M10 3c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z"/></g><g class="bat"><path class="lien" d="M57 11h11"/><path class="fleche sort" d="M65 7.5l-4 3.5 4 3.5"/><path class="fleche entre" d="M60 7.5l4 3.5-4 3.5"/><rect class="ico" x="71" y="5.5" width="17" height="11" rx="2.5"/><rect class="borne" x="88.5" y="9" width="2" height="4" rx="1"/><rect class="niveau" x="73" y="7.5" width="13" height="7" rx="1"/></g><circle class="roue" cx="46" cy="11" r="7"/><circle class="moyeu" cx="46" cy="11" r="2.2"/></svg>`;
 
 export class PanneauEnergie {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private el: HTMLElement;
   private boutons: Record<BoutonEnergie, HTMLButtonElement>;
   private schema: HTMLElement;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Signatures de feu arrière : chaque moto moderne a sa forme de lampe, et les roadsters leur coque, leur bavette de plaque et leurs clignotants.
  * La lampe reste une seule géométrie (une matière : position, stop, nuit, casse et froissage s'en occupent comme avant) posée là où l'habillage

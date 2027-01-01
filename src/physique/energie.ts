@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Réglages d'énergie des hybrides et des électriques, comme sur les vraies : modes de conduite, position B, niveaux de
  * récupération au lever de pied, conduite à une pédale. Chaque fiche dit ce que son modèle propose (`energie`) ; sans ce champ, rien ne
@@ -100,6 +104,7 @@ export interface ReglageEnergie { mode: ModeEnergie; niveau: number; pedale: boo
 const CHARGE_BOOST = 0.1;
 
 export class Energie {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly options: OptionsEnergie;
   mode: ModeEnergie = "normal";
   niveau: number;

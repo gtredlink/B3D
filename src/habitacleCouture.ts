@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Poste d'une sportive classique refaite à la main (`facade: "couture"`) : planche droite gainée de cuir, panneau tressé côté passager,
  * poste de radio d'époque, levier haut à soufflet, baquets à appuie-tête intégré et milieux tressés, sangles de porte.

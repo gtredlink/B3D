@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Musique du menu : nappes chaudes, piano électrique feutré et notes éparses, composées à mesure (rien à télécharger, jamais deux fois la même boucle).
  * Elle a son propre contexte audio, endormi dès qu'on roule : aucune musique et aucun calcul en jeu.
@@ -50,6 +54,7 @@ export async function rendreMusique(mesures: number, graine = 7, taux = 44100): 
 }
 
 export class MusiqueMenu {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Réglage du joueur, 0 à 1 ; 0 : pas de musique. */ volume = 0.5;
   private c?: AudioContext; private sortie?: GainNode; private entree?: AudioNode; private mesure = 0; private suivante = 0; private h = hasard(Date.now()); private etat = { degre: 2 }; private cible = -1; private arret = 0; private geste = false;
   constructor(libre = false) {

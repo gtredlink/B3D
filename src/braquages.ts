@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Diamètre de braquage entre trottoirs (m), relevé sur des fiches de constructeurs et de la presse pour les modèles dont chaque voiture s'inspire.
  * L'angle des roues au bout du volant s'en déduit (empattement, voie) : une seule règle pour toutes, contrôlée par `tests/braquages.test.ts`.

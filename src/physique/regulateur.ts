@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Régulateur de vitesse, simple ou adaptatif. `EQUIPEMENT` dit, fiche par fiche, ce que porte le modèle dont elle s'inspire, à son millésime,
  * de série ou en option courante. Une fiche absente n'en a pas. Le conducteur électronique passe par les mêmes pédales que le joueur :
@@ -158,6 +162,7 @@ export function autoriteFrein(v: Vehicule): number {
 const ELAN_MONTEE = 2.6, RESERVE = 2.5;
 
 export class Regulateur {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly equipement: Equipement;
   actif = false;
   /** Vitesse demandée, km/h ; gardée en mémoire après une coupure, 0 si aucune. */
@@ -410,6 +415,7 @@ export class Regulateur {
 
 /** Bouton + ou − : un appui bref vaut 5 km/h, un appui tenu défile de 1 en 1. */
 export class AppuiLong {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private sens = 0; private t = 0; private defile = false;
   suivre(sens: number, dt: number): number {
     if (sens !== this.sens) {

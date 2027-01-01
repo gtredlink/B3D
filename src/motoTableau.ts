@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Tableaux de bord des motos : une petite fiche par modèle (famille, puis surcharges par identifiant), la forme de l'écran et le dessin de la toile.
  *  Le décor fixe (graduations, zone rouge, libellés) est peint une seule fois ; à chaque mise à jour on ne redessine que les aiguilles, barres et chiffres. */
 import * as THREE from "three";
@@ -228,6 +232,7 @@ function texte(c: Ctx, s: string, x: number, y: number, h: number, coul: string,
 
 /** Dessine et tient à jour la toile d'un tableau de bord. */
 export class ToileTableau {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly toile: HTMLCanvasElement;
   private c: Ctx | null;
   private fixe: HTMLCanvasElement;

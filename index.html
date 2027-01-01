@@ -1,4 +1,10 @@
 <!doctype html>
+<!--
+  B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+  SPDX-FileCopyrightText: 2026-2027 gtredlink
+  SPDX-License-Identifier: GPL-3.0-only
+  Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
+-->
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
@@ -232,7 +238,7 @@
   </div>
   <section id="menu" aria-label="Menu">
     <div class="panneau">
-      <header><h1><img class="logo" src="./logo.svg" alt="B3D" width="594" height="338" /> <small id="version" style="font-size:.45em;font-weight:500;opacity:.65"></small> <a id="soutien" href="https://ko-fi.com/damienc91" target="_blank" rel="noopener">☕ Soutenir</a></h1><p id="moto"></p></header>
+      <header><h1><img class="logo" src="./logo.svg" alt="B3D" width="594" height="338" /> <small id="version" style="font-size:.45em;font-weight:500;opacity:.65"></small> <a id="soutien" class="lien-titre" href="https://ko-fi.com/damienc91" target="_blank" rel="noopener">☕ Soutenir</a> <a id="depot" class="lien-titre" href="https://github.com/gtredlink/B3D" target="_blank" rel="noopener">GitHub</a></h1><p id="moto"></p></header>
       <div class="actions-menu">
         <button id="menu-retour" type="button" hidden>‹ Menu principal</button>
         <button id="rouler" class="principal">Rouler</button>
@@ -319,6 +325,7 @@
           <p class="info-discret">La partie se garde toute seule sur cet appareil, dans ce navigateur ou cette application. Un fichier permet de la mettre à l'abri ou de la reprendre ailleurs.</p>
           <div class="choix"><button id="sauver-fichier" type="button">Enregistrer dans un fichier</button><button id="ouvrir-fichier" type="button">Reprendre un fichier</button><button id="partie-avant" type="button" hidden>Revenir à la partie d'avant</button></div>
           <input id="fichier-partie" type="file" accept=".json,application/json" hidden />
+          <div id="copie-disque" hidden><p id="copie-info" class="info-discret"></p><div class="choix"><button id="copie-ouvrir" type="button">Ouvrir le dossier</button></div></div>
           <p id="sauvegarde-info" class="info-discret" role="status"></p>
           <div class="choix"><button id="effacer-partie" type="button">Effacer la partie en cours</button><button id="effacer-non" type="button" hidden>Ne rien effacer</button></div>
           <p id="effacer-info" class="info-discret" role="status"></p>
@@ -371,6 +378,7 @@
           <label class="curseur"><span>Sensibilité du stick</span><input id="rep-stick" type="range" min="0.5" max="1.6" step="0.1" /><output id="rep-stick-val"></output></label>
           <label class="curseur"><span>Douceur des gaz</span><input id="rep-gaz" type="range" min="0" max="2" step="0.1" /><output id="rep-gaz-val"></output></label>
           <label class="curseur"><span>Douceur du frein</span><input id="rep-frein" type="range" min="0" max="2" step="0.1" /><output id="rep-frein-val"></output></label>
+          <label class="curseur"><span>Redressement de la moto</span><input id="rep-retour" type="range" min="0.3" max="2" step="0.1" title="Vitesse à laquelle la moto se redresse quand vous lâchez la direction" /><output id="rep-retour-val"></output></label>
           <svg id="rep-courbes" viewBox="0 0 200 104" role="img" aria-label="Courbes de réponse"></svg>
           <button id="rep-origine" type="button">Réponse conseillée</button>
           </details>

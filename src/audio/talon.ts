@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Coup de gaz au rétrogradage : le conducteur (talon-pointe) ou la boîte relance le moteur pour accorder son régime au rapport inférieur.
  * C'est ce qui fait chanter un grand moteur au freinage : sans lui, gaz coupés, la voix s'étouffe juste au moment où le régime bondit.
@@ -5,6 +9,7 @@
  */
 const MONTEE = 0.16, TENUE = 0.32;
 export class Talon {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private t = Infinity; private force = 0; private duree = 0.3;
   /** Un rapport descend. `force` : tempérament du moteur, 0 à 1 ; `regime` en part du rupteur : discret bas dans les tours, plein au-delà des deux tiers ; `duree` (s) : brève avec un double embrayage, ample au talon-pointe. */
   declencher(force: number, regime: number, duree = 0.3) {

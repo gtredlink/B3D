@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Radars fixes, contrôles de police et boîtier d'alerte dans le monde ouvert. Un seul point de branchement pour `main.ts`. */
 import { type ZoneDanger, zoneRadar } from "./voitureRadar.ts";
 import { forceSirene } from "./audio/sirene.ts";
@@ -57,6 +61,7 @@ const dessinPanneau = () => toile(256, 256, (c) => {
 const tenue = (s: Service): Tenue => { const { haut, bas, dos } = TENUES[s]; return { ...tirerTenue(Math.random, { age: "adulte", milieu: "travail" }), haut, col: haut, rayures: null, manches: "longues", dessus: 0xd6e02a, dessusManches: false, bande: 0xeef1f3, jambes: "pantalon", bas, couvre: "casquette", teinteCouvre: bas, chaussures: 0x15171b, pieds: "fermes", sac: "aucun", canne: false, averse: "rien", dos }; };
 
 export class ViePolice {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Densité des radars, `DENSITES`. */ densite = 1;
   radars: Radar[] = []; patrouille = new Patrouille(); readonly barrages = new Barrages(); private hommes = new WeakMap<AgentBarrage, Pieton>(); private enTravers = new Map<AutoBarrage, ModeleService>(); private reserve: { id: string; m: ModeleService }[] = []; private ficheBarrage = patrouilleur(Math.random);
   private carte: Carte | null = null; private scene: THREE.Object3D; private c: Contexte; private decor: THREE.Group | null = null;

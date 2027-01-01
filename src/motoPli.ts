@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Fourche pliée : une charnière sous le té inférieur, puis des tubes droits jusqu'à l'axe. Un seul calcul place les tubes,
  * les fourreaux, la roue, l'étrier et le garde-boue : rien ne peut se séparer. Sert à la moto du joueur et à la circulation.
@@ -30,6 +34,7 @@ export function reculRoue(e: number, jeu: number): { recul: number; appui: numbe
 }
 
 export class PliFourche {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Angle des tubes sous le té, torsion et inclinaison de côté, rad. */
   angle = 0; tors = 0; cote = 0;
   /** Rentrée des fourreaux, m. */

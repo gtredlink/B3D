@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Pannes et ratés d'un véhicule fatigué. Rares, toujours annoncés par un voyant, et jamais au pire moment : une aide ne lâche
  * ni en plein freinage ni en virage, et le véhicule peut toujours rejoindre un garage. Rien n'arrive à un véhicule entretenu.
@@ -124,6 +128,7 @@ const entre = (a: number, b: number, h: () => number) => a + (b - a) * h();
 
 /** Déroulement des ratés dans le temps, pour le véhicule conduit. */
 export class Pannes {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly ennuis: Ennuis = { ...SANS_ENNUI };
   /** Vrai pendant l'image où la boîte vient de craquer. */
   craque = false;

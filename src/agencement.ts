@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Rangement des informations à l'écran : un élément mobile prend la première place libre parmi celles qu'on lui propose, et n'en bouge que si
  * quelque chose vient l'occuper. Logique pure, en pixels CSS.

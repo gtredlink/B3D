@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Place des objets dans le monde, avant chaque image. three.js recompose et remultiplie les matrices de toute la scène à chaque fois,
  * décor fixe et objets cachés compris ; ici, seul ce qui a bougé depuis l'image précédente est recalculé. Le résultat est le même.

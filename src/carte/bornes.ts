@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Bornes de recharge le long des routes, posées en tout dernier : rien d'existant ne bouge. Les sites des îles fournies sont rangés d'avance (`bornesPosees.ts`), à l'écart
  * des maisons, fermes et enclos : la campagne est tirée ensuite, et un site trop près déplacerait des maisons déjà vendues au joueur (`tests/recharge.test.ts`).

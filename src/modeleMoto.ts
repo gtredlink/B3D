@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Modèle 3D d'une moto et de son pilote : onze appels de dessin au plus, matière par sommet (voir motoFormes.ts). */
 import * as THREE from "three";
 import { porterLegere } from "./ombreLegere.ts";
@@ -54,6 +58,7 @@ function foyers(g: THREE.BufferGeometry): THREE.Vector3[] {
 const RECUL_GUIDON = 0.16;
 
 export class ModeleMoto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
   tete = new THREE.Object3D();
   private roulis = new THREE.Group();

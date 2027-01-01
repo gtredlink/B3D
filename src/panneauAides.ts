@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Aides à la conduite sans passer par le menu : un petit bouton sous la mini-carte qui se déplie en une rangée d'interrupteurs.
  * Il lit et écrit les mêmes réglages que le menu (`Aides`), et se referme seul.
@@ -27,6 +31,7 @@ const BOUTONS: Record<AidePanneau, { mot: string; dessin: string }> = {
 };
 
 export class PanneauAides {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private el: HTMLElement;
   private tete: HTMLButtonElement;
   private boutons = {} as Record<AidePanneau, HTMLButtonElement>;

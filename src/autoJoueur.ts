@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Voiture du joueur : caisse dessinée par ses lignes de style, roues suspendues, habitacle, feux, dégâts et pièces détachables. */
 import * as THREE from "three";
 import { mailleOmbre, OmbrePleine, volumeOmbre, volumeRoue } from "./volumeOmbre.ts";
@@ -94,6 +98,7 @@ if (d < 0.1) continue;
 }
 
 export class ModeleVoiture {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
   /** Temps de jeu (s), posé par la boucle : les airbags se vident au même rythme que l'action, ralenti compris. */ temps = 0;
   repereCaisse = new THREE.Group();

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Calage de chaque voiture sur les mesures de la presse : 0 à 100, vitesse maximale, freinage de 100 à 0, tenue latérale.
  * Les fiches de voitures.ts et voituresPlus.ts donnent le caractère et le gabarit ; ici, seulement les chiffres de performance.

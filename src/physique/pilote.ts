@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Le « pilote » de l'aide à l'équilibre.
  *
@@ -15,7 +19,12 @@ type Mat = number[][];
 // État : v, lacet, roulis, vitesse de roulis, guidon, vitesse de guidon, dérive avant, dérive arrière
 const N = 8;
 const VITESSES = [3.5, 5, 7, 9, 12, 16, 21, 27, 34, 42, 51, 61, 72, 85];
-const mul = (a: Mat, b: Mat): Mat => a.map((l) => b[0].map((_, j) => l.reduce((s, x, k) => s + x * b[k][j], 0)));
+/** Boucles simples : appelé des dizaines de milliers de fois à la création d'une moto. */
+function mul(a: Mat, b: Mat): Mat {
+  const n = b.length, p = b[0].length, r: Mat = new Array(a.length);
+  for (let i = 0; i < a.length; i++) { const l = a[i], o: number[] = new Array(p); for (let j = 0; j < p; j++) { let s = 0; for (let k = 0; k < n; k++) s += l[k] * b[k][j]; o[j] = s; } r[i] = o; }
+  return r;
+}
 const transpose = (a: Mat): Mat => a[0].map((_, j) => a.map((l) => l[j]));
 
 function resoudre(a: Mat, y: number[]): number[] {
@@ -79,7 +88,9 @@ function regler(f: FicheMoto, u: number, effort: number): Reglage {
   for (let it = 0; it < 900; it++) {
     const PA = mul(P, Ad), BtPA = mul(Bt, PA)[0], s = R + mul(Bt, mul(P, Bd))[0][0];
     K = BtPA.map((x) => x / s);
-    P = mul(At, PA).map((l, i) => l.map((x, j) => x - BtPA[i] * K[j] + (i === j ? poids[i] : 0)));
+    const Q = mul(At, PA); let bouge = false;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = Q[i][j] - BtPA[i] * K[j] + (i === j ? poids[i] : 0); if (x !== P[i][j]) bouge = true; Q[i][j] = x; }
+    P = Q; if (!bouge) break; // plus rien ne change : les tours suivants rendraient le même résultat
   }
   // Régime établi pour un roulis de 1 : inconnues v, lacet, guidon, dérives, couple.
   const inc = [0, 1, 4, 6, 7], eq = [0, 1, 3, 5, 6, 7];
@@ -90,11 +101,14 @@ function regler(f: FicheMoto, u: number, effort: number): Reglage {
 }
 
 export class Pilote {
-  private reglages: Reglage[];
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
+  /** Calculés à la première conduite : une moto exposée ou croisée n'en a pas besoin. */ private calcules: Reglage[] | null = null;
+  private fiche: FicheMoto;
   private cumul = 0;
   private tenu = 0;
   private style: Style;
-  constructor(fiche: FicheMoto, style = PRECIS) { this.style = style; this.reglages = VITESSES.map((v) => regler(fiche, v, style.effort)); }
+  constructor(fiche: FicheMoto, style = PRECIS) { this.style = style; this.fiche = fiche; }
+  private get reglages(): Reglage[] { return (this.calcules ??= VITESSES.map((v) => regler(this.fiche, v, this.style.effort))); }
   oublier() { this.cumul = this.tenu = 0; }
 
   /** Couple au guidon pour rejoindre l'angle voulu. `bouge` (0 à 1) : la moto se redresse d'elle-même, l'écart du moment n'est pas une erreur à corriger ; la retenir ferait passer de l'autre côté. */
@@ -103,7 +117,7 @@ export class Pilote {
     let i = 0;
     while (i < VITESSES.length - 2 && x > VITESSES[i + 1]) i++;
     const t = (x - VITESSES[i]) / (VITESSES[i + 1] - VITESSES[i]);
-    const A = this.reglages[i], B = this.reglages[i + 1];
+    const l = this.reglages, A = l[i], B = l[i + 1];
     const mix = (p: number, q: number) => p + (q - p) * t;
     const tan = Math.tan(voulu), cos = Math.cos(voulu);
     const ecart = etat[2] - voulu;

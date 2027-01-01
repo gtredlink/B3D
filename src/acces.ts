@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Se rendre à un lieu depuis la carte : accrochage de l'appui, listes par distance, point d'arrivée dégagé. Logique pure. */
 import type { Obstacle } from "./chocs.ts";
 import { enseigneDe, garagesPour } from "./enseignes.ts";

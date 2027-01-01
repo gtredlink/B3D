@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { facetter, toon } from "./formes.ts";
@@ -156,6 +160,7 @@ const auSol = (p: Pieton) => p.vit < 0.3 && (p.pose === "assis" || p.pose === "a
 export interface OmbresFoule { lire(x: number, y: number, z: number): { proche: boolean; loin: boolean; d: number } }
 
 export class ModelePietons {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly racine = new THREE.Group();
   private pieces = {} as Record<Piece, THREE.InstancedMesh>;
   private mat = matiere();

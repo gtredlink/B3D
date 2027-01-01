@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Habitations de la campagne : maisons seules au bout d'un chemin, fermes en retrait, hameaux le long des routes et lotissements en lisière de bourg.
  * Données pures ; le décor est dans `modeleHabitations.ts`. Tirages à part : fermes, prés et forêts déjà semés ne bougent pas.

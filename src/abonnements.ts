@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Abonnements de recharge (mode carrière) : cartes d'un réseau, ou carte multi-réseaux. Sans carte, on paie à la borne, au prix affiché.
  * Modèles relevés en France fin 2026 : application gratuite d'une enseigne, 0,29 € au lieu de 0,39 € ; réseaux rapides, 0,39 € pour 6 € par mois ou 0,31 à 0,43 € pour 12 € ;

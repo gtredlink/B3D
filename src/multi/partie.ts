@@ -1,7 +1,12 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Multijoueur (bêta) : une partie entre quelques joueurs, sans serveur. Chacun est maître de sa voiture ; l'hôte ne tient que l'horloge et les réglages communs.
  * Le rôle d'hôte est un jeton numéroté : le plus grand numéro l'emporte, donc jamais deux hôtes longtemps, même après une coupure.
  */
+import { plusRecente } from "../sauvegarde.ts";
 import { lireGomme } from "./gomme.ts";
 import { DRAPEAUX, ecrireEtat, lireEtat, type EtatVehicule } from "./etat.ts";
 import { HorlogeCommune } from "./horloge.ts";
@@ -31,6 +36,7 @@ export interface Reaction {
   choc(j: Joueur, c: ChocRecu): void;
   bosse(j: Joueur, b: Bosse): void; repare(j: Joueur): void; casse(c: Casse): void;
   /** L'hôte nous a sortis de la partie. */ renvoye?(): void;
+  /** Versions différentes : la partie ne s'ouvre pas. `moi` : c'est notre jeu qui est en retard ; `j` : le joueur en cause. */ version?(moi: boolean, j: Joueur): void;
   /** Circulation reçue de l'hôte, et choc d'un joueur avec l'un des pilotes. */ convoi?(b: ArrayBuffer): void; chocPilote?(j: Joueur, c: ChocPilote): void;
   /** Tôle des pilotes : une bosse de plus, la liste entière venue de l'hôte, ou quelqu'un qui la demande. */ tolePilote?(j: Joueur, k: number, c: Coup): void; tolesPilotes?(l: Coup[][]): void; donnerToles?(id: string): void;
 }
@@ -59,12 +65,15 @@ const JETONS = 150, REGAIN = 40, LOURDS = 5, REGAIN_LOURD = 0.5, COUTEUX = new S
 const SAUT_JETON = 5, JETON_MAX = 1e6, /* onze heures d'abus pour y arriver, et loin du plafond */ JETON_ENTREE = 1e5, CASSES_MAX = 400;
 
 export class PartieMulti {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly joueurs = new Map<string, Joueur>(); readonly horloge: HorlogeCommune;
   hote: string | null; numero = 0; salle: Salle | null = null;
+  /** Version du jeu, vide dans les essais qui ne la comparent pas. */ private version: string;
   private l: Liaison; private r: Reaction; private moi: Presentation; private locale: () => number;
   private casses: Casse[] = []; private bosses: Bosse[] = []; private meilleur = 0; private tours = 0; private dernier = 0;
   private exclus = new Set<string>(); /** Partis d'eux-mêmes : muets jusqu'à une nouvelle liaison, sinon un aller-retour leur rendrait du débit. */ private partis = new Set<string>(); private pings: number[] = []; private etat: EtatVehicule | null = null; private absent = false; private dernierPing = -1e9; private rappel = -1e9; private dernierLent = -1e9; private dernierEnvoi = -1e9; private dernierTic = Infinity; private vuHote: number; private finie = false;
-  constructor(l: Liaison, moi: Presentation, r: Reaction, salle: Salle | null, locale: () => number = () => performance.now()) {
+  constructor(l: Liaison, moi: Presentation, r: Reaction, salle: Salle | null, locale: () => number = () => performance.now(), version = "") {
+    this.version = version;
     this.l = l; this.r = r; this.moi = moi; this.locale = locale; this.horloge = new HorlogeCommune(locale); this.salle = salle; this.hote = salle ? l.moi : null; this.numero = salle ? 1 : 0; this.vuHote = locale();
     if (salle) this.horloge.devenirReference();
     l.arrivee = (id) => this.arriver(id); l.depart = (id) => this.couper(id); l.recuFiable = (id, o) => this.lire(id, o); l.recuRapide = (id, b) => this.lireRapide(id, b); l.echec = () => this.r.change("echec", null);
@@ -78,10 +87,15 @@ export class PartieMulti {
     this.partis.delete(id);
     if (!this.accepter(id)) return;
     const j = this.joueur(id); if (j.coupe) { j.coupe = false; j.vu = this.locale(); this.r.change("retour", j); }
-    this.l.fiable({ g: "moi", p: this.moi, bosses: this.bosses, meilleur: this.meilleur, dernier: this.dernier, tours: this.tours }, id);
+    this.l.fiable({ g: "moi", v: this.version, p: this.moi, bosses: this.bosses, meilleur: this.meilleur, dernier: this.dernier, tours: this.tours }, id);
     if (this.estHote) this.donnerSalle(id);
   }
-  private donnerSalle(id: string) { this.l.fiable({ g: "salle", n: this.numero, s: this.salle, casses: this.casses }, id); }
+  private donnerSalle(id: string) { this.l.fiable({ g: "salle", v: this.version, n: this.numero, s: this.salle, casses: this.casses }, id); }
+  /** Même version chez tous : la physique et les messages en dépendent. Un jeu d'avant la 0.1.81 ne dit pas la sienne, il est en retard. */
+  private memeVersion(v: unknown, j: Joueur): boolean {
+    if (!this.version || v === this.version) return true; const sienne = typeof v === "string" && /^\d{1,3}(\.\d{1,4}){2}$/.test(v) ? v : "0.0.0";
+    this.r.version?.(plusRecente(sienne, this.version), j); return false;
+  }
   /** Liaison perdue : chacun continue chez soi, sa place et ses temps l'attendent jusqu'à `RETRAIT`. */
   private couper(id: string) { const j = this.joueurs.get(id); if (!j) return; if (!j.p) { this.joueurs.delete(id); return; } j.coupe = true; this.r.change("coupure", j); }
   /** Une place, quitte à céder celle du plus ancien des absents. */
@@ -130,12 +144,15 @@ export class PartieMulti {
   }
   private traiter(id: string, j: Joueur, m: Record<string, unknown>) {
     if (m.g === "moi") {
+      // L'hôte tient la porte ; un invité a déjà comparé avec lui.
+      if (this.estHote && !j.p && !this.memeVersion(m.v, j)) { this.renvoyer(id); return; }
       const p = lirePresentation(m.p), g = p && this.r.gabarit(p); if (!p || !g) return; const nouveau = !j.p, etat = j.distant?.etat ?? null;
       j.p = p; j.distant = new VehiculeDistant(g); j.distant.etat = etat; const autre = nouveau || JSON.stringify(p) !== JSON.stringify(j.vuP); j.vuP = p; if (autre) j.bosses = [];
       if (nouveau) { j.meilleur = Math.abs(nb(m.meilleur, 1e5)); j.dernier = Math.abs(nb(m.dernier, 1e5)); j.tours = Math.abs(nb(m.tours, 1e4)); }
       this.r.change(nouveau ? "arrivee" : "vehicule", j); this.accorder(j, lireBosses(m.bosses));
     } else if (m.g === "salle") {
       const s = lireSalle(m.s), n = nb(m.n, 1e12); if (!s || n < this.numero || n > (this.salle ? Math.min(JETON_MAX, this.numero + SAUT_JETON) : JETON_ENTREE) || (n === this.numero && this.hote !== null && id !== this.hote && id > this.hote)) return;
+      if (this.salle === null && !this.memeVersion(m.v, j)) return;
       const premiere = this.salle === null || this.salle.monde !== s.monde; this.numero = n; if (premiere) this.casses = []; this.salle = s; this.prendre(id); this.r.salle(s, premiere);
       if (Array.isArray(m.casses)) for (const q of m.casses.slice(-200)) { const c = lireCasse(q); if (c) this.briser(c); }
     } else if (m.g === "salle?") { if (this.estHote) this.donnerSalle(id);

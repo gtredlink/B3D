@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Moto accidentée : la fourche plie sous le té, la roue avant recule jusqu'au moteur et se voile, l'habillage s'enfonce, et de vraies pièces
  * du modèle (rétroviseurs, clignotants, bulle, garde-boue, flancs) s'en détachent.
@@ -57,6 +61,7 @@ function dure(c: Coque, P: Float32Array) {
 }
 
 export class FroissageMoto {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Fourche pliée sous le té. */
   readonly pliure: PliFourche;
   /** Roue avant serrée contre le moteur, 0..1. À 1 elle ne tourne plus. */

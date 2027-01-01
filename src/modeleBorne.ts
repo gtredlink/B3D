@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Bornes de recharge : places peintes, bornes, auvent et totem des grands sites. Quelques centaines de triangles par site. */
 import * as THREE from "three";
 import { type Etapes, finir } from "./cadence.ts";

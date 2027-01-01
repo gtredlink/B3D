@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Tableaux de véhicules du README, tirés du catalogue. `node outils/readme.ts --ecrire` les met à jour ; sans option, code 1 s'ils sont périmés (vérifié aussi par tests/readme.test.ts). */
 import { readFileSync, writeFileSync } from "node:fs";
 import { MOTOS } from "../src/motos.ts";

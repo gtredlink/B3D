@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import * as THREE from "three";
 import { COUCHES } from "./retroviseurs.ts";
 import { hauteurSol } from "./piste.ts";
@@ -21,6 +25,7 @@ function poursuivre(x: number, v: number, cible: number, w: number, dt: number):
 function voirTout<C extends THREE.Camera>(c: C): C { for (const k of COUCHES) c.layers.enable(k); return c; }
 
 export class Camera {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   cam = voirTout(new THREE.PerspectiveCamera(60, 16 / 9, 0.12, 7000));
   vue = 0;
   private cap = 0; private y = 0; private recul = 0; private roulis = 0; private neuf = true;

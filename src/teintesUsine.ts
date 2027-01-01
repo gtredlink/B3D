@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Peintures et jantes proposées d'usine à l'achat d'un véhicule neuf ou restauré : gratuites, puis gardées comme une préparation (garage.ts).
  * Noms inventés, teintes approchées. La teinte et les jantes de la fiche restent toujours le choix « d'origine ».

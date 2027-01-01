@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Consommation moyenne et autonomie restante du véhicule en main, thermique, électrique ou hybride (l'essence seule pour une hybride ; batterie et essence, comptées à part, pour une rechargeable). */
 import { borne } from "./physique/maths.ts";
 import { debitCarburant, profilConso, type FicheConso } from "./physique/consommation.ts";
@@ -23,6 +27,7 @@ export function consoType(v: Vehicule, electrique = v.electrique): number {
 }
 
 export class Trajet {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private de = "";
   private dernier = 0;
   private m = 0; private e = 0;

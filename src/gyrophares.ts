@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Feux bleus des véhicules de secours : dômes éteints ou en double éclat, halos additifs. Aucune lumière dynamique : le coût reste celui de quelques triangles. */
 import * as THREE from "three";
 import type { Gyro } from "./modeleSecours.ts";
@@ -17,6 +21,7 @@ const halos = () => (halo ??= new THREE.SpriteMaterial({ map: lueur(), color: 0x
 export const eclat = (t: number, pair: boolean) => { const p = ((t * 1.9 + (pair ? 0.5 : 0)) % 1 + 1) % 1; return p < 0.09 || (p > 0.17 && p < 0.28); };
 
 export class Gyrophares {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
   private feux: { dome: THREE.Mesh; halo: THREE.Sprite; pair: boolean }[] = [];
   constructor(gyros: readonly Gyro[]) {

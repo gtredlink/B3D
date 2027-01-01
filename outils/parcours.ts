@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Consommation d'une voiture sur un parcours type (ville, route, autoroute), conduite par un pilote simulé au volant de la vraie physique.
  * Usage : `node outils/parcours.ts id…`. Sert aussi aux tests : une hybride se juge sur un trajet, pas à allure constante.

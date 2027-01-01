@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Registre des lieux de jeu rencontrés sur les cartes réelles (garages, stations, relais), en coordonnées géographiques.
  * Séparé du cache de tuiles : effacer le cache, changer de téléphone par la sauvegarde ou voir la carte officielle évoluer ne
@@ -23,6 +27,7 @@ function pointsDe(r: TuileReelle["routes"][number]): [number, number][] {
 }
 
 export class RegistreLieux {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private lieux: LieuConnu[] = []; private place: DernierePlace | null = null; private stockage: StockageSimple | null; private cle: string;
   constructor(stockage: StockageSimple | null, cle: string = CLE_REGISTRE) {
     this.stockage = stockage; this.cle = cle;

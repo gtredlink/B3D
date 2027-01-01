@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor 3D du fond des lieux (`fondLieux.ts`) : bâtiments, parkings, enseignes (véhicules garés : `modeleGares.ts`). Trois maillages par lieu, construits à l'approche. */
 import { foyers, moment } from "./rythmeLieux.ts";
 import { coinsDePlage } from "./carte/rivages.ts";
@@ -27,6 +31,7 @@ interface Panneau { texte: string; fond: string; encre: string; picto?: GenreLie
 
 /** Outils de construction dans le repère du plan : u vers le fond, w le long de la route, y au-dessus du plancher courant. */
 export class Chantier {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly a = new AtelierEtale(); readonly s = new AtelierEtale(); readonly v = new AtelierEtale();
   readonly panneaux: Panneau[] = []; readonly posPan: number[][] = [];
   /** Plancher courant. */
@@ -182,6 +187,7 @@ function geoKart(pilote: boolean): THREE.BufferGeometry {
 
 /** Karts qui tournent : un seul appel de dessin, des positions lues dans une table. Rien ne se calcule quand le joueur est loin. */
 export class Karts {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   static readonly NB = 5; static readonly VUE = 190;
   readonly groupe = new THREE.Group(); readonly maille: THREE.InstancedMesh; private f: Fond; private T: { x: number; y: number; z: number; t: number; dx: number; dy: number; dz: number }[]; private tour: number; private M = new THREE.Matrix4(); private av = new THREE.Vector3(); private dr = new THREE.Vector3(); private ha = new THREE.Vector3(); private i: number[] = [];
   constructor(f: Fond, carte: Carte) {
@@ -532,6 +538,7 @@ function lumieresDe(g: THREE.Group): Lumieres {
 const VUE = 520, OUBLI = 640;
 /** Fonds d'un monde : construits un à la fois, par étapes, le plus proche d'abord, cachés au loin. */
 export class DecorFonds {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly groupe = new THREE.Group(); private faits = new Map<Fond, readonly [THREE.Group, THREE.Group]>(); private carte: Carte; private gares: Gares;
   constructor(carte: Carte, gares: Gares) { this.carte = carte; this.gares = gares; preparer(fondsDe(carte).flatMap((f) => autosFond(f).map((v) => ({ genre: "silhouette", v }) as const))); } // silhouettes demandées d'avance
   private karts = new Map<Fond, Karts>(); private chantier: { f: Fond; etapes: Etapes<THREE.Group> } | null = null;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Mode carrière : objectifs libres. Tous ouverts dès le départ, dans n'importe quel ordre, sans histoire, sans délai et sans rien d'imposé ; chacun verse une prime une seule fois.
  * Logique pure : ce qui compte est relevé par `main.ts`.

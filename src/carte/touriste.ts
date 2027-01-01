@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Accès des tours touristes, le long de la grande ligne droite : parking, trois couloirs de barrière, voie d'accès, voie de sortie.
  * Tout est repéré par (s, d) : abscisse dans le tour et mètres à droite de l'axe. Le sol prolonge celui de la piste, donc sans marche.
@@ -70,6 +74,7 @@ export interface Cone { s: number; d: number; x: number; z: number; y: number; x
 interface Mobile { x: number; z: number; vitesse: number; u: number; v: number; cap: number; gabarit: { demiLongueur: number; demiLargeur: number } }
 
 export class AireTouriste {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly c: PointsCircuit; readonly obstacles: Obstacle[] = []; readonly bras: Bras[]; readonly cones: Cone[];
   readonly garees: (VehiculeGare & { x: number; z: number; cap: number })[] = []; readonly motos: { id: string; x: number; z: number; cap: number }[] = [];
   /** Tour touriste choisi : les cônes sont posés. Un tour complet garde toute la piste. */

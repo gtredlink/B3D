@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Circulation : piste d'essai (Trafic) et vraies cartes (TraficReseau). */
 import { filesSeules, estRueUrbaine, voieLente, voiesParSens } from "./carte/largeurs.ts";
 import { type Obstacle, testerObstacle } from "./chocs.ts";
@@ -277,6 +281,7 @@ function epaveEnlevee(o: Usager, loin: number, vue: boolean, tous: readonly Usag
 }
 
 export class Trafic {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private silence = 0;
   usagers: Usager[] = [];
   private graine = 11;
@@ -552,6 +557,7 @@ const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * freine avant les virages, cède le passage aux carrefours, double sur autoroute et contourne un obstacle arrêté.
  */
 export class TraficReseau {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private silence = 0;
   /** Part des usagers réellement en route, selon l'heure (`affluence`, heure.ts). Les autres s'en vont une fois hors de vue. */
   part = 1;

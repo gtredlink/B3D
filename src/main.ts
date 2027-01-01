@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import { MusiqueMenu } from "./audio/musique.ts";
 import { GOMME_COMMUNE, VerrouGomme } from "./multi/gomme.ts";
 import { actualiserPannes } from "./modeleBorne.ts";
@@ -7,7 +11,7 @@ import { regrouper } from "./familles.ts";
 import { paletteUsine } from "./teintesUsine.ts";
 import { elementLogo } from "./logos.ts";
 import { paysDe } from "./pays.ts";
-import { chargerDerniereVersion, nouvelleVersion } from "./miseAJour.ts";
+import { chargerDerniereVersion, nouvelleVersion, rechargerPour, versionPubliee } from "./miseAJour.ts";
 import { surveillerContexte, Temoin as TemoinArret, veiller } from "./secoursDemarrage.ts";
 import { accueilAffiche, accueilErreur, accueilImage, jeuFige } from "./accueil.ts";
 import { airbagsPour, declencher, declencherTonneau } from "./airbags.ts";
@@ -58,6 +62,7 @@ import {
 import { Frolements } from "./frolements.ts";
 import { cadrerVue, dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
 import { avancerItineraire, Decouverte, Guide, poserRepere, primeRoute, RAYON_ARRIVEE_REPERE, type Itineraire, type Repere } from "./itineraire.ts";
+import { CopieDisque, pont } from "./copieDisque.ts";
 import { effacerPartie, exporterPartie, importerPartie, lireObjet, lirePartie, mettreDeCote, nomFichier, partieDeCote, plusRecente, reprendreDeCote, separerModes, stockageEcrit, type Suffixe } from "./sauvegarde.ts";
 import { CATEGORIES, CLE_MEDAILLES, Epreuve, lieu, Medailles, MONDE_SCENARIOS, NOMS_MEDAILLES, SCENARIOS, tempsReference, texteMesure, texteSeuil, texteTemps, type Categorie, type Scenario } from "./scenarios.ts";
 import { GENRES, type LieuTaxi, profilDe, PROFILS } from "./lieux.ts";
@@ -674,7 +679,7 @@ function suivrePneus(dt: number, m: number) {
   if (dt > 0.2 || v.chute) return; const c = garageStore.carnet(v.genre, v.fiche.id), aile = c.creve?.aile ?? 0, terre = lireVu(v.x, v.z).roulement > 0.03;
   const e = suiviPneus.pas(dt, c, { genre: v.genre, metres: m, vitesse: v.vitesse, lateral: v.accelLat, frein: Math.max(pedales.freinAvant, pedales.freinArriere), frotte: frotteGomme * (terre ? 0.2 : 1), arriere: v === moto || voiture.fiche.transmission !== "traction", terre, hasard: calable() && !carteActive.circuit });
   annoncerPneu(e, c);
-  for (const t of v.bordures.splice(0)) annoncerPneu(heurterBordure(c, t), c);
+  for (const t of v.bordures.splice(0)) if (!vientDePoser()) annoncerPneu(heurterBordure(c, t), c);
   if (e === "jante") dire("Vous roulez sur la jante : arrêtez-vous avant d'abîmer la carrosserie", 5);
   // Lambeaux et bas de caisse : la carrosserie du côté de la roue s'abîme à son tour, sans jamais immobiliser.
   if (c.creve && c.creve.aile > aile) { const d = degatsActifs(), x = (c.creve.aile - aile) * 0.22; if (v === moto) d.arriere = Math.min(0.3, d.arriere + x); else if (c.creve.roue % 2) d.droite = Math.max(d.droite, Math.min(0.3, d.droite + x)); else d.gauche = Math.max(d.gauche, Math.min(0.3, d.gauche + x)); d.total = Math.min(1, d.total + x); }
@@ -1051,6 +1056,13 @@ const multi: JeuMulti = new JeuMulti({
   fiche: (genre, id) => (genre === "moto" ? MOTOS.find((m) => m.id === id) : [...VOITURES, ...KARTS].find((f) => f.id === id)) ?? null,
   gabarit: (genre, f) => { const q = genre === "moto" ? new Moto(f as typeof moto.fiche) : new Voiture(f as typeof voiture.fiche), g = q.gabarit; return { m: q.masse, I: g.inertie, dl: g.demiLargeur, dL: g.demiLongueur, coin: g.coin }; },
   lent: () => ({ pneus: garageStore.possede(v.genre, v.fiche.id) && !pret ? Math.max(0, 1 - garageStore.carnet(v.genre, v.fiche.id).use.pneus) : 1, energie: v.carburant / Math.max(0.1, v.capaciteReservoir), degats: Math.min(1, degatsActifs().total) }),
+  version: __VERSION__,
+  // À plusieurs, tout le monde joue avec la dernière version : le site se recharge seul, le jeu installé dit quoi faire.
+  aJour: async (code) => {
+    if (surBureau) { const n = await versionPubliee(); return n && plusRecente(n, __VERSION__) ? `La version ${n} est sortie : mettez le jeu à jour pour jouer à plusieurs (vous avez la ${__VERSION__}).` : ""; }
+    return (await nouvelleVersion()) && rechargerPour(code) ? "Nouvelle version du jeu : la page se recharge…" : "";
+  },
+  mettreAJour: (code) => (rechargerPour(code) ? "Nouvelle version du jeu : la page se recharge…" : surBureau ? "L'hôte a une version plus récente : mettez le jeu à jour pour le rejoindre." : "L'hôte a une version plus récente : rechargez la page dans une minute."),
   presentation: () => ({ nom: nomMulti(), genre: v.genre, vehicule: v.fiche.id, couleur: auKart() ? reglageKarts.livree : v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur, mobile: matchMedia("(pointer: coarse)").matches }),
   entrer: (s) => {
     if (!avantMulti) avantMulti = { modeHeure, heure, pluie: voulue };
@@ -1334,7 +1346,7 @@ function quitterVehicule(w: Vehicule): string {
   effacerDegats(w); return "";
 }
 /** Les dégâts du véhicule que l'on prend, relus au carnet. */
-const retrouverDegats = (w: Vehicule) => { if (degatsRepris && gardeSesDegats(w)) rendreDegats(w); };
+const retrouverDegats = (w: Vehicule) => { if (garageStore.illimite) garageStore.remettreEtat(w.genre, w.fiche.id); /* bac à sable : toujours pris en bon état, même quitté abîmé à la dernière visite */ if (degatsRepris && gardeSesDegats(w)) rendreDegats(w); };
 /** Véhicule replacé ailleurs : réparé au bac à sable, laissé en l'état en carrière. */
 const replacer = (w: Vehicule) => { if (!gardeSesDegats(w) || !depanneuse()) return reparerVehicule(w); blesse = false; return ""; };
 
@@ -2040,11 +2052,14 @@ function lireSec(x: number, z: number, y = etageVu(x, z)) {
 }
 
 /** `y` : altitude de la chaussée visée. Sans elle, la plus haute : l'étage du véhicule avant le saut ne dit rien de l'arrivée. */
+/** Véhicule posé par le jeu : trois secondes sans dégât ni crevaison, le temps qu'il se cale sur ses roues. */
+const REPIT_POSE = 3; let poseQuand = -Infinity; const vientDePoser = () => temps - poseQuand < REPIT_POSE;
 function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number, garderTour = false) {
   if ("fairePlace" in traficActif) traficActif.fairePlace(x, z, cap); else traficActif.degager(x, z);
   pilotesPiste?.fairePlace(x, z, cap);
   v.altitudeBase = carteActive.altitudeBase;
   v.placer(x, z, cap, (a, b) => carteActive.lireSol(a, b, y === undefined ? undefined : y + 0.5), vitesse);
+  if (!epreuve) poseQuand = temps; if (multi.actif) multi.proteger(true);
   if (!vitesse && !epreuve) stationnement.garer(v); // garage, stand, départ, dépannage : rien ne roule tout seul
   rangerPantin();
   // Posé dans un garage ou sur le parking d'une concession : on y est déjà, ni vue d'arrivée ni menu ne partent d'eux-mêmes.
@@ -2385,7 +2400,7 @@ function changerVehicule(w: Vehicule) {
     return;
   }
   const x = v.x, z = v.z, y = v.y;
-  v = w;
+  v = w; if (garageStore.illimite) reparerVehicule(w);
   v.altitudeBase = carteActive.altitudeBase;
   syncCargaison();
   if (carteActive.estPiste) placer(projeter(x, z)?.index ?? 0);
@@ -2563,6 +2578,8 @@ function placerMessage() {
   placeMessage = q;
   m.style.left = `${Math.round(h.left + placeMessage.x)}px`; m.style.top = `${Math.round(h.top + placeMessage.y)}px`;
 }
+/** Départ canon annoncé prêt : dit une fois par départ. */
+let canonDit = false, finCanon = 0;
 function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
   const m = $("message");
   ecrireMessage(m, t, temoin, niveau); m.style.maxWidth = ""; placerMessage();
@@ -3955,6 +3972,8 @@ const MODES: Record<Mode, [string, string]> = {
   carriere: ["Mode carrière", "Livraisons, taxi et épreuves rapportent de l'argent pour acheter et préparer vos véhicules. Les accidents coûtent."],
   bac: ["Bac à sable", "Tous les véhicules sont débloqués, les pièces et peintures sont offertes, les accidents ne coûtent rien et rien ne se gagne. Votre carrière reste intacte."],
 };
+/** Véhicules qui attendent le joueur à sa première visite du bac à sable ; ensuite, il retrouve les siens. */
+const PREMIERS_BAC = { moto: "loup1290", voiture: "gt3rs" };
 function changerMode(m: Mode) {
   if (m === mode) return;
   multi.quitter();
@@ -3964,6 +3983,7 @@ function changerMode(m: Mode) {
   const ici = memoire.parId(carteActive.id);
   finirAverse(); mode = m; cleTour = "";
   memoire = new MemoireMondes(stockage, CLE_MEMOIRE_MONDES + suffixe()); if (ici) memoire.enregistrer(ici);
+  const decouvre = m === "bac" && stockage?.getItem(CLE_GARAGE + suffixe()) === null;
   garageStore.utiliser(CLE_GARAGE + suffixe(), m === "bac");
   habillerGarages(carteActive.garages, m === "bac"); decorActif?.revetirGarages?.();
   medailles = new Medailles(stockage, CLE_MEDAILLES + suffixe());
@@ -3975,6 +3995,7 @@ function changerMode(m: Mode) {
   garder(); dire(MODES[m][0], 1.8);
   if (garageStore.ancienne) garageStore.convertir([["moto", moto.fiche.id], ["voiture", voiture.fiche.id]]);
   assurerVehicule(); rendreDegats(v);
+  if (decouvre) { selectionnerMoto(PREMIERS_BAC.moto); selectionnerVoiture(PREMIERS_BAC.voiture); }
   // Les cartes bonus sont réservées au bac à sable : le mode carrière reprend sur la grande carte.
   if (m !== "bac" && (chargement || enExploration || exploration?.attend || mondeReel(carteActive.id))) reprendreGrandeCarte();
 }
@@ -4111,6 +4132,14 @@ $("sauver-fichier").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(u), 10_000);
   $("sauvegarde-info").textContent = `Fichier ${nomFichier()} enregistré dans les téléchargements.`;
 };
+// Jeu installé : copie automatique sur le disque, et son chemin dans le menu.
+const liaisonBureau = pont(); let cheminCopie = "";
+const copie = liaisonBureau && stockage ? new CopieDisque(liaisonBureau, () => exporterPartie(stockage!, __VERSION__), () => direCopie()) : null;
+function direCopie() {
+  if (!copie) return; $("copie-disque").hidden = false;
+  $("copie-info").textContent = copie.erreur ? `Copie sur le disque impossible : ${copie.erreur}` : `Copie automatique sur le disque : ${cheminCopie}${copie.faite ? ` (${new Date(copie.faite).toLocaleTimeString()})` : ""}`;
+}
+if (copie) { void liaisonBureau!.chemin().then((c) => { cheminCopie = c; direCopie(); void copie.copier(); }); $("copie-ouvrir").onclick = () => void liaisonBureau!.ouvrir(); }
 /** Tout ce qui attend encore d'être écrit, avant un export ou la fermeture. */
 function garderTout() {
   garderRoute(); garder();
@@ -4488,8 +4517,8 @@ function mettrePause(val: boolean) {
   if (val && taxi) ouvrirEpave();
 }
 {
-  // Réponse des commandes analogiques : trois curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
-  const champs = (["stick", "gaz", "frein"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
+  // Réponse des commandes analogiques, et redressement de la moto : quatre curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
+  const champs = (["stick", "gaz", "frein", "retour"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
   const trace = (f: (x: number) => number, x0: number, classe: string, nom: string) => `<g transform="translate(${x0} 4)"><rect width="60" height="80" /><path class="${classe}" d="${Array.from({ length: 31 }, (_, i) => `${i ? "L" : "M"}${i * 2} ${(80 - 80 * f(i / 30)).toFixed(1)}`).join("")}" /><text x="30" y="95">${nom}</text></g>`;
   const dire = () => {
     for (const [n, c] of champs) { c.value = String(entrees.reponse[n]); $(`rep-${n}-val`).textContent = `${Math.round(entrees.reponse[n] * 100)} %`; }
@@ -4549,6 +4578,8 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("pagehide", garderRoute);
 addEventListener("beforeunload", garderRoute);
 addEventListener("pagehide", mettreEnSuspens);
+// Après les écritures ci-dessus : la copie contient la position et l'argent du moment.
+if (copie) addEventListener("pagehide", () => copie.fermer());
 addEventListener("pageshow", leverSuspens);
 
 function agir(a: Action) {
@@ -4925,6 +4956,7 @@ let pedales: Commandes = entrees.commandes;
 const stationnement = new Stationnement(); let auMenu = false;
 function avancer(dt: number) {
   entrees.enMenu = panneauOuvert() !== null; entrees.enSession = session.ouvert;
+  moto.retour = entrees.reponse.retour;
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null, v.vitesse * (v === voiture && voiture.fiche.kart ? 1.8 : 1)); // un kart est vif à 60 km/h comme une auto à 110
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette();
@@ -4938,6 +4970,7 @@ function avancer(dt: number) {
   entrees.mobile.synchroniserUi(pause, aides.boiteAuto);
   if (!epreuve || epreuve.lancee) cmd = stationnement.suivre(v, cmd, dt);
   if (stationnement.vient) dire(sansLevier(v) ? v === moto ? "Point mort, frein serré : accélérez pour repartir" : "Parking (P), frein serré : accélérez pour repartir" : "Point mort, frein serré : passez un rapport pour repartir", 3);
+  if (v.canon.arme !== canonDit) { canonDit = v.canon.arme; if (canonDit) { dire("Départ canon prêt : lâchez le frein", 3); finCanon = finMessage; } else if (finMessage === finCanon) finMessage = 1; } // parti ou annulé : le mot s'efface
   // Compte à rebours : on peut faire chauffer le moteur, pas partir.
   if (epreuve && !epreuve.lancee) cmd = v === moto ? { ...cmd, gaz: 0, freinAvant: 1, freinArriere: 1 } : { ...cmd, gaz: 0, freinAvant: 0, freinArriere: 0, freinMain: 1 }; // pas le frein : à l'arrêt, il passe la marche arrière
 
@@ -5001,6 +5034,7 @@ function avancer(dt: number) {
       const vnDebris = roulerDebris(); if (vnDebris > fort) fort = vnDebris;
       let vnBete = 0;
       const surImpact = (info: InfoImpact, bete?: ChocGibier) => {
+        if (vientDePoser()) return;
         if (info.vn > 2) boiteNoire.noter("choc", Math.round(info.vn * 3.6));
         // Kart : la ceinture de pare-chocs encaisse, sans tôle à plier ni pièce à perdre.
         if (auKart()) { if (info.vn > 1.5) camera.secouer(borne(info.vn / 9, 0.08, 0.9)); return; }
@@ -5368,7 +5402,7 @@ function image(t: number) {
   suitesGlissement.shift()?.();
   if (invitation && mondePose && !chargement) { const c = invitation; invitation = null; ouvrirMulti(c); }
   if (!degatsRepris && mondePose && !chargement) { degatsRepris = true; for (const w of [moto, voiture]) retrouverDegats(w); }
-  const brut = (t - dernier) / 1000; dernier = t; ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
+  const brut = (t - dernier) / 1000; dernier = t; copie?.avancer(Math.min(brut, 5)); ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
   const dt = Math.min(Math.max(brut, 0), multi.actif ? 0.2 : 0.05); // à plusieurs, une image lente ne doit pas retarder notre voiture sur l'heure commune
   pedales = entrees.commandes; avancer(dt); const cmd = pedales;
   const modele = v === moto ? modeleMoto : modeleVoiture;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Conducteur assis au volant : le joueur en casque intégral blanc à écran bleu irisé, bras qui suivent le volant ; dans la circulation, des gens tête nue, fondus dans la caisse. */
 import * as THREE from "three";
 import type { Caisse } from "./autoCaisse.ts";
@@ -97,6 +101,7 @@ function jambe(F: Forge, h: Habitacle, hanche: P3, c: number) {
 }
 
 export class Conducteur {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
   private cache = new THREE.Group();
   private bras: { epaule: THREE.Vector3; haut: THREE.Mesh; bas: THREE.Mesh; main: THREE.Mesh; cote: number }[] = [];

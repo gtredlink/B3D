@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Second fil des quartiers : tout le calcul d'un secteur de 1 500 m (chaussées, talus, mobilier, maisons) s'y fait, et le fil du jeu ne
  * garde que la pose. Il refait la même carte à partir de la graine, puis rend les tampons par transfert, sans copie. Tant qu'il n'est

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Voitures-radars : des voitures ordinaires, conduites par un civil, qui mesurent en roulant ce qui les croise et ce qui les double. Aucun flash visible : seul le courrier le dit. */
 import { TYPES, type Usager } from "./trafic.ts";
 
@@ -19,6 +23,7 @@ export function zoneRadar(o: { x: number; z: number }, temps: number): ZoneDange
 
 export interface Mesure { voiture: Usager; /** Photographié de face (croisé) ou de dos (il double). */ face: boolean }
 export class MesureEnRoulant {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private avant = new Map<Usager, { a: number; repos: number }>();
   oublier() { this.avant.clear(); }
   /** Le joueur vient-il de passer devant l'appareil d'une voiture en marche ? */

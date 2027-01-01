@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Adhérence commune d'une partie à plusieurs : bloquée par défaut, pour que personne ne gagne par un réglage. Le reste du réalisme (aides, boîte) et le type de pneus montés
  * restent à chacun. Le réglage personnel est mis de côté, enregistré tel quel, et rendu en quittant la partie.
@@ -10,6 +14,7 @@ export const GOMME_COMMUNE = Math.round((NIVEAUX.sport.aides.adherence / GRIP) *
 export const lireGomme = (x: unknown): number | undefined => (typeof x === "number" && Number.isFinite(x) ? Math.max(0.8, Math.min(2, x)) : undefined);
 
 export class VerrouGomme {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private mienne: number | null = null; private posee = 0;
   get bloquee() { return this.mienne !== null; }
   /** Réglage personnel, bloqué ou non. */

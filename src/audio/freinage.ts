@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Bruit des pneus et de l'antiblocage, déduit de ce que font vraiment les roues. Sans antiblocage, une roue bloquée crisse, d'une voix basse et tenue.
  * Avec, elle ne se bloque pas : on entend la pompe et les électrovannes battre dans la caisse (`cadenceAbs`), et la gomme crier brièvement entre deux coups, une fois sur deux ou trois.
@@ -46,6 +50,7 @@ export const prochainCri = (h: () => number = Math.random) => (h() < 0.5 ? 2 : 3
 
 /** Nœuds sonores du battement : corps grave, bruit d'eau étouffé et gémissement discret de la gomme, tous hachés à la même cadence. */
 export class BattementAbs {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private readonly rythme: OscillatorNode; private readonly niveau: GainNode;
   private readonly cri: GainNode; private readonly choix: GainNode; private readonly voix: BiquadFilterNode[] = []; private suivant = 0;
   constructor(c: BaseAudioContext, bruit: () => AudioNode, sortie: AudioNode) {

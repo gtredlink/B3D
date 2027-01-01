@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce que la manette fait sentir de l'adhérence, déduit des pneus et des aides. La gâchette gauche parle du frein, la droite des gaz ; sur une manette
  * sans moteurs de gâchettes, les deux moteurs du corps disent la même chose. Une aide qui agit bat par coups séparés ; un pneu qui lâche sans aide gronde en continu.

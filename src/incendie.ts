@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Feu et lance à incendie, en données pures : des foyers qui reculent sous l'eau, reprennent s'ils sont délaissés et gagnent leurs voisins secs.
  * Un feu ne sort jamais de ses foyers de départ : on peut manquer d'eau ou viser à côté, jamais perdre.
@@ -19,6 +23,7 @@ export const NOYE = 45, PORTEE_VOISIN = 8;
 export const REMPLISSAGE = 260;
 
 export class Incendie {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly foyers: Foyer[];
   constructor(points: readonly PointFeu[]) { this.foyers = points.map((p) => ({ ...p, force: 1, sec: 0 })); }
   get actifs() { return this.foyers.filter((f) => f.force > 0).length; }
@@ -52,6 +57,7 @@ export const VITESSE_LANCE = 0.95, ACCROCHE = 0.17, ALLONGE = 20, ALLONGE_MIN = 
 
 /** Tourelle du camion : la direction vise, l'accélérateur ouvre l'eau, la distance se règle seule sur le foyer visé. */
 export class Lance {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   ouverte = false;
   /** Cap du jet dans le monde (rad), distance d'impact (m), et 0..1 : ouverture de l'eau. */
   cap = 0; distance = ALLONGE; jet = 0;

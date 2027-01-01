@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Lignes de bus : arrêts, parcours et déroulement d'un service. Données pures ; le décor est dans `modeleArret.ts`, le jeu dans `vieBus.ts`.
  *
@@ -89,6 +93,7 @@ export interface Trajet { bouts: Bout[]; longueur: number; /** Durée (s) à all
 /** Tronçon pris dans un sens, coût pour l'atteindre (s) et tronçon d'avant. */
 interface Etat { route: number; sens: Sens; cout: number; de: Etat | null }
 export class ReseauBus {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly routes: readonly TronconRoute[]; private rang = new Map<string, number>(); private depuis = new Map<number, { route: number; sens: Sens }[]>();
   constructor(routes: readonly TronconRoute[]) {
     this.routes = routes;
@@ -289,6 +294,7 @@ export type EvenementBus =
 
 /** Un service, du premier arrêt au terminus. Rien ne le fait échouer : retard, secousses ou arrêt sauté ne coûtent que des primes ou sa part. */
 export class DeroulementBus {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly ligne: Ligne; readonly echanges: Echange[]; i = 0; etape: "route" | "quai" | "fini" = "route"; confort = 100; bord = 0; total = 0; servis = 0;
   /** Temps depuis le dernier départ, et temps prévu jusqu'au prochain arrêt (tolérance comprise). */
   chrono = 0; prevu = Infinity; reste = 0; private pause = 0; private courant: { parfait: boolean; ponctuel: boolean } | null = null; private part: number;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Menu de session : sur un circuit, tout ce qu'on change entre deux tours, ouvert en haut de l'écran pendant que le jeu continue.
  * Seul ou à plusieurs : véhicule, retour aux stands, tour à recommencer, joueurs et temps, code de la partie, réglages de l'hôte.
@@ -22,6 +26,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(n: K, texte = "", c = "") => 
 const bouton = (texte: string, f: () => void, c = "") => { const b = el("button", texte, c); b.type = "button"; b.onclick = f; return b; };
 
 export class MenuSession {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly el: HTMLElement; private a: AccesSession; private vu = ""; private prochain = 0; private aExclure = "";
   constructor(parent: HTMLElement, a: AccesSession) {
     this.a = a; this.el = el("div"); this.el.id = "session"; this.el.hidden = true; this.el.setAttribute("role", "dialog"); this.el.setAttribute("aria-label", "Menu de session");

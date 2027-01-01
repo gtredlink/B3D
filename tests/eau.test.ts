@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Mer, fluides et retours de manette : lois simples, vérifiées sans image. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -43,9 +47,9 @@ test("fluides d'un choc : l'huile domine sur tout véhicule thermique, jamais su
   }
 });
 
-test("flaques d'accident : elles glissent tant qu'on les voit, cinq minutes au plus ; les traces de pneus ne durent pas davantage", () => {
+test("flaques d'accident : elles glissent tant qu'on les voit, dix minutes au plus ; les traces de pneus ne durent pas davantage", () => {
   const f = new Flaques(new THREE.Scene()), plat = () => 0; assert.equal(f.tenue(0, 0), 1);
   f.repandre(0, 0, plat, "huile", 4); for (let t = 0; t < 30; t++) f.avancer(1);
   assert.ok(f.tenue(0, 0) < 0.5); assert.equal(f.tenue(4, 0), 1); f.repandre(0.2, 0, plat, "essence", 4); f.avancer(1); assert.ok(f.tenue(0, 0) < 0.4, "la plus glissante l'emporte");
-  for (let t = 0; t < VIE_FLAQUE; t++) f.avancer(1); assert.equal(f.tenue(0, 0), 1); assert.ok(VIE_FLAQUE <= 300 && VIE_TRACE <= 300);
+  for (let t = 0; t < VIE_FLAQUE; t++) f.avancer(1); assert.equal(f.tenue(0, 0), 1); assert.ok(VIE_FLAQUE <= 600 && VIE_TRACE <= 600);
 });

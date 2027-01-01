@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Manettes : disposition ramenée au standard, choix de celle qu'on tient, et navigation dans les menus. */
 
 export interface Manette { id: string; standard: boolean; reconnue: boolean; axes: readonly number[]; boutons: readonly number[]; source: Gamepad }
@@ -8,10 +12,10 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 /** Début doux et fin posée : un même geste du doigt change peu la dose aux deux bouts de la course, là où se jouent le filet de gaz et la limite du pneu. `p` : douceur du début. */
 const courbe = (x: number, p: number, d = 1) => { const c = 0.5 * x ** p + 0.5 * x * x * (3 - 2 * x); return d <= 1 ? x + (c - x) * d : c ** (1 + 0.7 * (d - 1)); };
 /** Progressivité choisie par le joueur : 0 proportionnelle au doigt, 1 conseillée, 2 très douce au début. */
-export interface Reponse { gaz: number; frein: number; stick: number }
-export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1 };
+export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché. */ retour: number }
+export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1 };
 /** Garde des valeurs utilisables, quoi que contienne le stockage. */
-export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : 1); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6) }; };
+export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : 1); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0.3, 2) }; };
 /** Course de gâchette vers dose de gaz : petite zone morte, puis début doux, fond avant la butée. */
 export const doserGachette = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.9), 1.6, d));
 /** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */
@@ -70,6 +74,7 @@ const active = (m: Manette) => m.boutons.some((v) => v > 0.4) || m.axes.slice(0,
 
 /** Garde la manette tenue en main : SteamOS en expose souvent plusieurs, dont une muette. */
 export class ChoixManette {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private index = -1;
   private vues = new Map<number, Set<number>>();
   lire(liste: readonly (Gamepad | null)[]): Manette | null {
@@ -93,6 +98,7 @@ export interface Geste { dx: number; dy: number; valider: boolean; retour: boole
 
 /** Croix ou stick gauche pour se déplacer, avec répétition si on maintient ; A valide, B revient, stick droit défile. */
 export class GestesMenu {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private attente = 0; private sens = ""; private avant = [false, false, false, false];
   lire(m: Manette, dt: number): Geste {
     const x = m.axes[0] ?? 0, y = m.axes[1] ?? 0, b = m.boutons;

@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Réglages passés en revue au début d'une carrière, un écran à la fois. `blocs` : morceaux du menu montrés à cette étape, les mêmes que l'on retrouve ensuite en jeu. */
 export interface Etape { titre: string; texte: string; blocs: readonly string[]; /** Seulement si la difficulté prévoit une assurance. */ assurance?: true; /** Seulement si des radars ou la police sont activés. */ controles?: true }
 export const ETAPES: readonly Etape[] = [

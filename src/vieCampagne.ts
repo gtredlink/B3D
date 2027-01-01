@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Vie de la campagne à l'écran : bêtes, oiseaux et gens des fermes. Un seul point de branchement pour `main.ts`. */
 import type { Object3D } from "three";
 import { Animaux, type Niveau } from "./animaux.ts";
@@ -11,6 +15,7 @@ import { QUALITE } from "./modeleCampagne.ts";
 import type { Menace, Pieton } from "./pietons.ts";
 
 export class VieCampagne {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private c: Campagne | null = null; animaux: Animaux | null = null; private fermiers: Flaneurs | null = null; private modele = new ModeleAnimaux(); gibier: Gibier | null = null; private yeux = new YeuxGibier();
   constructor(scene: Object3D) { scene.add(this.modele.racine, this.yeux.points); }
   /** Change de monde ; `null` ou carte sans campagne : plus rien. */

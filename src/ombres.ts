@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ombres de contact réalistes (ambient occlusion + taches sombres sous chaque pneu)
  * pour ancrer visuellement la moto, la voiture et la circulation sur le sol.
@@ -125,6 +129,7 @@ export function rayonCouronne(g: THREE.BufferGeometry): number {
 }
 
 export class OmbreContact {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private baseL = 1;
   private baseP = 1;

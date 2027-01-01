@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /**
  * Ce que la caméra peut voir, vu de dessus : le secteur du sol balayé par l'image, quelle que soit l'altitude.
  * Sert à ne pas poser ni habiller ce qui est hors champ. Jamais à changer un comportement : seulement ce qui est dessiné.
@@ -5,6 +9,7 @@
 import * as THREE from "three";
 
 export class Champ {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   /** Autour du joueur, tout reste posé : ombres portées et rétroviseurs montrent aussi ce qui est derrière (m). */
   pres = 40;
   private x = 0; private z = 0; private jx = 0; private jz = 0; private large = true;

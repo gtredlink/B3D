@@ -1,3 +1,7 @@
+// B3D, a motorcycle and car driving game. Original source: https://github.com/gtredlink/B3D
+// SPDX-FileCopyrightText: 2026-2027 gtredlink
+// SPDX-License-Identifier: GPL-3.0-only
+// Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 // Allemand. Clés : le texte français du jeu ; {0}, {1}… : nombres ou noms repris tels quels.
 const de: Record<string, string> = {
   "Ouvrir les réglages": "Einstellungen öffnen",
@@ -3310,6 +3314,10 @@ const de: Record<string, string> = {
   "Pleine puissance au bouton": "Volle Leistung auf Knopfdruck",
   "Certaines sportives électriques ont un bouton OV : 100 % de la puissance et du couple pendant 10 s, même sans appuyer à fond. Il faut ensuite attendre 30 s.": "Manche Elektrosportler haben einen OV-Knopf: 100 % Leistung und Drehmoment für 10 s, auch ohne Vollgas. Danach 30 s warten.",
   "Un coup de frein ou un second appui la coupe aussitôt. Sous 10 % de batterie, elle n'est plus disponible.": "Bremsen oder ein zweiter Druck beendet sie sofort. Unter 10 % Ladung steht sie nicht mehr bereit.",
+  "Départ canon": "Launch Control",
+  "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.": "Manche Sportwagen und Motorräder haben eine Launch Control. Im Stand, Getriebe in Sport oder erster Gang eingelegt, Bremse und Gas zusammen voll durchtreten.",
+  "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.": "Der Motor hält seine Drehzahl; bei der Meldung Bremse lösen und Vollgas halten. Gas wegnehmen bricht ab. Es braucht zwei Pedale: Mit dem einen Regler am Telefon geht es nicht.",
+  "Départ canon prêt : lâchez le frein": "Launch Control bereit: Bremse lösen",
   "Rétroviseurs, dans les Réglages, onglet Image et son : glaces en vue intérieure, et rétroviseur virtuel en haut de toutes les vues. Ils demandent du calcul ; aucun en Fluide.": "Spiegel, in den Einstellungen, Reiter Bild und Ton: echte Spiegel in der Innenansicht und ein virtueller Spiegel oben in jeder Ansicht. Sie kosten Rechenleistung; keine in Flüssig.",
   "La page Carte et départ règle la circulation, l'heure, la pluie et la carte. En carrière, les circuits s'ouvrent depuis la grande carte.": "Die Seite Karte und Start regelt Verkehr, Uhrzeit, Regen und Karte. In der Karriere öffnen sich die Rennstrecken über die große Karte.",
   "Depuis la carte, cinq circuits s'ouvrent à votre véhicule. L'usure, l'essence et les accidents y comptent comme sur la route.": "Über die Karte stehen Ihrem Fahrzeug fünf Rennstrecken offen. Verschleiß, Sprit und Unfälle zählen dort wie auf der Straße.",
@@ -3364,6 +3372,18 @@ const de: Record<string, string> = {
   "aucune": "keine",
   "Quitter le jeu": "Spiel beenden",
   "Confirmer : quitter le jeu": "Bestätigen: Spiel beenden",
-  "L'huile répandue par un accident fait glisser, cinq minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Öl von einem Unfall ist rutschig, höchstens fünf Minuten lang. Ein nur gestreifter Motorradfahrer wankt; ab 13 km/h Aufprall stürzt er.",
+  "L'huile répandue par un accident fait glisser, dix minutes au plus. Un motard à peine effleuré vacille ; au-delà de 13 km/h d'impact, il tombe.": "Öl von einem Unfall ist rutschig, höchstens zehn Minuten lang. Ein nur gestreifter Motorradfahrer wankt; ab 13 km/h Aufprall stürzt er.",
+  "Ouvrir le dossier": "Ordner öffnen",
+  "Copie sur le disque impossible : {0}": "Kopie auf die Festplatte nicht möglich: {0}",
+  "Copie automatique sur le disque : {0}": "Automatische Kopie auf der Festplatte: {0}",
+  "La version {0} est sortie : mettez le jeu à jour pour jouer à plusieurs (vous avez la {1}).": "Version {0} ist erschienen: Aktualisieren Sie das Spiel, um gemeinsam zu spielen (Sie haben {1}).",
+  "Nouvelle version du jeu : la page se recharge…": "Neue Spielversion: Die Seite wird neu geladen…",
+  "L'hôte a une version plus récente : mettez le jeu à jour pour le rejoindre.": "Der Gastgeber hat eine neuere Version: Aktualisieren Sie das Spiel, um beizutreten.",
+  "L'hôte a une version plus récente : rechargez la page dans une minute.": "Der Gastgeber hat eine neuere Version: Laden Sie die Seite in einer Minute neu.",
+  "L'hôte n'a pas la dernière version du jeu : il doit le mettre à jour.": "Der Gastgeber hat nicht die neueste Version des Spiels und muss es aktualisieren.",
+  "{0} n'a pas la dernière version du jeu : il doit le mettre à jour pour entrer": "{0} hat nicht die neueste Version des Spiels und muss es aktualisieren, um beizutreten",
+  "Votre jeu n'est pas à jour : rechargez-le pour accueillir ce joueur": "Ihr Spiel ist nicht aktuell: Laden Sie es neu, um diesen Spieler aufzunehmen",
+  "Redressement de la moto": "Aufrichten des Motorrads",
+  "Vitesse à laquelle la moto se redresse quand vous lâchez la direction": "Wie schnell sich das Motorrad aufrichtet, wenn Sie die Lenkung loslassen",
 };
 export default de;
