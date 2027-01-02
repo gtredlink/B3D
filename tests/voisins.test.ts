@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODE_WORKLET } from "../src/audio/moteurDsp.ts";
-import { Allure, ampleurDe, choisir, dosTourne, eclat, porteeDe, souffleA, forceA, glissement, MargeVoix, mecaniqueDe, PORTEE_VOIX, voixPossibles } from "../src/audio/voisins.ts";
+import { lireCoupures, reserveSon, trousDe } from "../src/audio/coupures.ts";
+import { Allure, ampleurDe, choisir, coutRetenu, VoixVoisins, type Voisin, dosTourne, eclat, porteeDe, souffleA, forceA, glissement, MargeVoix, mecaniqueDe, PORTEE_VOIX, voixPossibles } from "../src/audio/voisins.ts";
 import { MOTOS } from "../src/motos.ts";
 import { TYPES } from "../src/trafic.ts";
 import { VOITURES } from "../src/voitures.ts";
@@ -78,4 +79,25 @@ test("voisins : en Ultra, tout ce qui roule à moins de 30 m a sa voix, cinq au 
 test("voisins : la portée des gros moteurs suit ce que l'appareil supporte, celle des citadines ne change pas", () => {
   const sport = voiture("belcanto"), ville = voiture("citadine"); assert.deepEqual([1, 2, 5, 12].map(ampleurDe), [0.5, 0.5, 1, 1]);
   assert.ok(porteeDe(sport, ampleurDe(2)) > 150 && porteeDe(sport, ampleurDe(2)) < porteeDe(sport, ampleurDe(4)) && porteeDe(sport, ampleurDe(4)) < porteeDe(sport)); assert.ok(porteeDe(ville, 1) - porteeDe(ville, 0.5) < 5);
+});
+
+test("voisins : un à-coup de la machine ne fait taire personne, une machine vraiment lente si", () => {
+  assert.equal(voixPossibles(12, coutRetenu([])), 5); // rien de mesuré : prudence, pas de silence
+  assert.equal(voixPossibles(12, coutRetenu([0.004, 0.3, 0.005])), 12); assert.ok(voixPossibles(4, coutRetenu([0.3])) < 4);
+  assert.equal(voixPossibles(12, coutRetenu([0.25, 0.3, 0.28])), 0); assert.ok(voixPossibles(12, coutRetenu([0.001, 0.05, 0.05, 0.06])) <= 4, "les mesures anciennes s'oublient");
+});
+test("son : la réserve s'allonge par crans sur une machine qui coupe, et reste bornée", () => {
+  assert.equal(reserveSon(0), 0.07); assert.ok(reserveSon(1) > reserveSon(0)); assert.equal(reserveSon(99), reserveSon(2)); assert.equal(reserveSon(NaN), 0.07); assert.ok(reserveSon(99) <= 0.13);
+  assert.equal(lireCoupures(), 0); assert.equal(trousDe({}), null); assert.equal(trousDe({ playbackStats: { underrunEvents: 3 } }), 3); assert.equal(trousDe({ playoutStats: { fallbackFramesEvents: 0 } }), 0);
+});
+test("voisins : les voix se créent une à une pendant le silence, tournent à vide, puis dorment ; plus aucune création au passage d'une voiture", () => {
+  const param = () => ({ value: 0, setTargetAtTime() {} }), crees: { type: string; dort?: boolean }[][] = [], noeud = (): object => { const o = { connect: (x: object) => x, gain: param(), frequency: param(), Q: param(), pan: param() }; return o; };
+  const g = globalThis as { AudioWorkletNode?: unknown }, avant = g.AudioWorkletNode; g.AudioWorkletNode = class { port; constructor() { const l: { type: string; dort?: boolean }[] = []; crees.push(l); this.port = { postMessage: (m: { type: string }) => { l.push(m); } }; } connect(x: object) { return x; } };
+  try {
+    const c = { currentTime: 0, createBiquadFilter: noeud, createGain: noeud, createStereoPanner: noeud }, v = new VoixVoisins(c as unknown as AudioContext, {} as AudioNode), o = { x: 0, z: 0, vx: 0, vz: 0, dx: 1, dz: 0 };
+    const pas = (actif: boolean, l: Voisin[] = []) => { c.currentTime += 1 / 60; v.suivre(l, o, actif ? 4 : 0, 1 / 60); if (!actif) v.preparer(6, 1 / 60); };
+    pas(false); assert.equal(crees.length, 1, "une à la fois"); for (let i = 0; i < 240; i++) pas(false); assert.equal(crees.length, 6);
+    assert.ok(crees.every((l) => l[0].dort === false && l.at(-1)!.dort === true), "chauffées puis endormies");
+    const l = [1, 2, 3, 4].map((i): Voisin => ({ cle: {}, x: 4 * i, z: 3, vx: 0, vz: 12, mecanique: voiture("gt3rs") })); pas(true, l); assert.equal(v.actives, 4); assert.equal(crees.length, 6);
+  } finally { g.AudioWorkletNode = avant; }
 });

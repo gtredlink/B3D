@@ -1463,7 +1463,7 @@ class B3dVoisinProcessor extends B3dMoteurProcessor {
   constructor() {
     super();
     this.cadence = sampleRate / 2; this.demi = [[new Float32Array(64)]]; this.fin = 0; this.dort = true; this.ms = 0; this.blocs = 0;
-    const suite = this.port.onmessage; this.port.onmessage = (e) => { if (e.data.type === "dort") this.dort = e.data.dort; else suite(e); };
+    const suite = this.port.onmessage; this.port.onmessage = (e) => { if (e.data.type === "dort") { this.dort = e.data.dort; this.ms = this.blocs = 0; } else suite(e); };
   }
   process(entrees, sorties) {
     const out = sorties[0][0]; if (!out || this.dort) return true;

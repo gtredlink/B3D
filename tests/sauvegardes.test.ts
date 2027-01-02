@@ -120,7 +120,7 @@ test("effacer la partie d'un mode : l'autre et les réglages restent, et cela s'
 test("chaque clé du jeu est rangée : partie d'un mode, ou réglage commun", () => {
   const src = new URL("../src/", import.meta.url), code = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(new URL(f, src), "utf8")).join("\n");
   const trouvees = new Set([...code.matchAll(/"(b3d\.[a-z]+(?:\.v?\d+)?)"/g)].map((m) => m[1]));
-  const reglages = ["b3d.favoris.1", "b3d.reglages.1", "b3d.mobile.1", "b3d.touches", "b3d.stick.1", "b3d.reponse.1", "b3d.langue", "b3d.charte", "b3d.energie.1", "b3d.miseajour", "b3d.multi.1", "b3d.noms.1", CLE_SECOURS];
+  const reglages = ["b3d.favoris.1", "b3d.reglages.1", "b3d.mobile.1", "b3d.touches", "b3d.stick.1", "b3d.reponse.1", "b3d.langue", "b3d.charte", "b3d.energie.1", "b3d.miseajour", "b3d.multi.1", "b3d.noms.1", "b3d.coupures", CLE_SECOURS];
   assert.deepEqual([...trouvees].sort(), [...CLES_PARTIE, ...reglages].sort(), "nouvelle clé : la ranger dans CLES_PARTIE ou ici");
 });
 

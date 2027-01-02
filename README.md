@@ -1,6 +1,10 @@
 # B3D
 
-Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, Vite).
+Un jeu de moto et de voiture en 3D, libre et gratuit : un grand monde ouvert, des circuits, une carrière, des accidents où la tôle se plie. Il se joue dans le navigateur, sur ordinateur, téléphone ou Steam Deck.
+
+<a href="https://ko-fi.com/damienc91"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Soutenir sur Ko-fi" height="30"></a>
+
+Si vous avez pris plaisir à rouler sur la Grande Île d'Azur, à faire chanter un moteur ou à plier de la tôle, vous pouvez soutenir mon travail et m'offrir un café (ou un plein de sans-plomb) sur [ko-fi.com/damienc91](https://ko-fi.com/damienc91).
 
 Jouable en ligne : <https://gtredlink.github.io/b3d/> • [Installer sur Steam Deck](https://gtredlink.github.io/b3d/deck/)
 
@@ -39,12 +43,6 @@ Au lancement, le site charge la dernière version en ligne, même si le navigate
 ## Premier lancement
 
 Aides « Réaliste » avec boîte automatique, entretien et carburant réalistes, mini-carte dans le sens de la marche. Sur un écran tactile, deux curseurs : un horizontal pour la direction, un vertical pour les gaz et le frein. L'inclinaison du téléphone et les pédales restent au choix dans l'onglet Commandes. Une partie déjà commencée garde ses réglages.
-
-## Soutenir le projet
-
-<a href="https://ko-fi.com/damienc91"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Soutenir sur Ko-fi" height="30"></a>
-
-B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île d'Azur, à faire chanter un moteur ou à plier de la tôle, vous pouvez soutenir mon travail et m'offrir un café (ou un plein de sans-plomb) sur [ko-fi.com/damienc91](https://ko-fi.com/damienc91).
 
 ## Monde et contenu
 

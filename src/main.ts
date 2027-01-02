@@ -586,6 +586,9 @@ let consoCle: string = Object.hasOwn(CONSOS, lus.conso) ? lus.conso : "realiste"
 moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
 if (typeof lus.volume === "number" && Number.isFinite(lus.volume)) son.volume = borne(lus.volume, 0, 1);
 const musique = new MusiqueMenu(surBureau); if (typeof lus.musique === "number" && Number.isFinite(lus.musique)) musique.volume = borne(lus.musique, 0, 1);
+// Le son du jeu s'ouvre au premier geste, au menu, volume à zéro : ses processeurs sont créés et chauds avant de prendre la route, au lieu de naître au premier mètre.
+for (const g of ["pointerup", "keydown"]) addEventListener(g, () => son.demarrer(), { once: true, capture: true });
+if (surBureau) setTimeout(() => son.demarrer(), 1500); // jeu installé : aucun geste exigé, la manette suffit
 /** Menu principal, nouvelle partie et réglages de départ ; choix d'un véhicule seulement s'il est ouvert depuis le menu. Jamais au volant ni dans une fenêtre ouverte en jeu. */
 const musiqueVoulue = () => pause && !chargement && (["menu", "campagne", "assistant"].some((i) => !$(i).hidden) || (musique.joue && !$("showroom").hidden));
 let v: Vehicule = lus.vehicule === "voiture" ? voiture : moto;
@@ -772,7 +775,7 @@ $("diag-fichier").onclick = () => void serrer(boiteNoire.exporter({ navigateur: 
 });
 /** Signalement prérempli : le joueur relit, joint son fichier et publie lui-même. */
 $("diag-signaler").onclick = () => {
-  const corps = `**Ce qui s'est passé :**\n\n**Ce que j'attendais :**\n\n**Fichier de diagnostic :** (à glisser ici)\n\n---\nVersion ${__VERSION__} · ${v.fiche.nom} · ${entrees.auPad ? "manette" : entrees.mobile.supportTactile ? "tactile" : "clavier"} · carte ${enExploration ? "exploration" : carteActive.nom}`;
+  const corps = `**Ce qui s'est passé :**\n\n**Ce que j'attendais :**\n\n**Fichier de diagnostic :** (à glisser ici)\n\n---\nVersion ${__VERSION__} · ${v.fiche.nom} · ${entrees.auPad ? "manette" : entrees.mobile.supportTactile ? "tactile" : "clavier"} · carte ${enExploration ? "exploration" : carteActive.nom} · coupures de son : ${son.coupures ?? "?"}`;
   window.open(`https://github.com/gtredlink/B3D/issues/new?${new URLSearchParams({ title: `[${__VERSION__}] `, body: corps })}`, "_blank", "noopener");
 };
 let voyantsVus = "", voyantsForces: Voyant[] | null = null; // forcés : essais d'affichage en développement

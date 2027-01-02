@@ -2,7 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.89 (2 janvier 2027)
+## 0.1.90 (2 janvier 2027)
+
+- Son : les moteurs des autres véhicules se préparent au menu, et non plus au moment où une voiture passe ou au premier mètre de la partie.
+- Son : un à-coup de la machine ne fait plus taire les moteurs voisins pendant plusieurs secondes.
+- Son : si des coupures sont relevées en roulant, le jeu garde un peu plus de son d'avance au lancement suivant.
+- Un ticket ouvert depuis l'onglet Aide indique le nombre de coupures de son relevées.
+
+## 0.1.89
 
 - Circuits : les commissaires ont chacun leur poste, derrière la glissière, et y restent tout le temps. Ils n'apparaissent plus d'un coup et ne glissent plus le long de la piste : celui qui est avant l'accident lève le drapeau jaune, celui qui est devant vous lève le bleu quand on va vous doubler.
 - Circuits : un voyant en haut de l'écran montre la couleur du drapeau, jaune ou bleu, tant qu'il vous concerne.

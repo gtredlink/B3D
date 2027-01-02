@@ -16,6 +16,7 @@ import { type RoleSirene, Sirene } from "./audio/sirene.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
 import { siffleTurbo, errance, souffleTurbo, voixTurbo } from "./audio/voix.ts";
+import { lireCoupures, noterCoupures, reserveSon, trousDe } from "./audio/coupures.ts";
 import { VoixVoisins, type Oreille, type Voisin } from "./audio/voisins.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
 import { aShifter } from "./petarades.ts";
@@ -130,7 +131,7 @@ export class Son {
   demarrer() {
     if (this.ctx) { void this.ctx.resume(); return; }
     // La plus petite réserve de son se vide dès que le processeur est pris, sur téléphone comme sur ordinateur au chargement d'une carte : le son se coupe. Quelques centièmes de plus ne s'entendent pas. Mesure : .reprise/essai-coupures.mjs.
-    const c = (this.ctx = new AudioContext({ latencyHint: 0.07 }));
+    const c = (this.ctx = new AudioContext({ latencyHint: reserveSon(lireCoupures()) }));
     this.reserve = new ReserveChocs(c.sampleRate, (cle, p) => this.ranger(cle, p));
     this.sortie = c.createGain();
     this.sortie.gain.value = 0;
@@ -307,7 +308,7 @@ export class Son {
 
     this.dernierTemps = c.currentTime;
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && this.ctx) this.sortie.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+      if (document.hidden && this.ctx) { this.sortie.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); this.coupuresRepere = true; }
     });
   }
 
@@ -512,6 +513,17 @@ export class Son {
     this.pompeGain.gain.setTargetAtTime(actif && !this.muet ? 0.14 : 0, this.ctx.currentTime, 0.08);
   }
 
+  /** Coupures de son relevées par le navigateur pendant la conduite, depuis le lancement ; null s'il ne les compte pas. */
+  coupures: number | null = null;
+  private coupuresVues = 0; private coupuresT = 0; private coupuresMal = 0; private coupuresRepere = true;
+  private compterCoupures(dt: number) {
+    if ((this.coupuresT += dt) < (this.coupuresRepere ? 0.5 : 5)) return; this.coupuresT = 0; const n = trousDe(this.ctx!); if (n === null) return;
+    // Après un silence voulu (menu, chargement, page cachée), le premier relevé sert de repère : ce qui a manqué alors ne s'entendait pas.
+    if (this.coupuresRepere) { this.coupures ??= 0; this.coupuresVues = n; this.coupuresRepere = false; return; }
+    const de = Math.max(0, n - this.coupuresVues); this.coupuresVues = n; this.coupures = (this.coupures ?? 0) + de;
+    if (de && ++this.coupuresMal === 2) noterCoupures();
+  }
+
   suivre(m: Vehicule, gaz: number, pause: boolean, voisin = 0, klaxon = 0) {
     if (!this.ctx) return;
     const c = this.ctx, t = c.currentTime;
@@ -521,6 +533,7 @@ export class Son {
 
     v(this.sortie.gain, this.muet || pause || document.hidden ? 0 : 0.68 * borne(this.volume, 0, 1), 0.05);
     if (this.oreille) this.voisins?.suivre(this.entendus, this.oreille, pause || this.muet ? 0 : this.voixVoulues, dt);
+    if (pause) { this.voisins?.preparer(Math.min(8, this.voixVoulues + 2), dt); this.coupuresRepere = true; } else this.compterCoupures(dt);
     // Des moteurs s'entendent pour de bon : il ne reste au souffle commun que le bruit des pneus.
     v(this.autre.gain, Math.max(voisin, pause ? 0 : this.voisins?.souffle ?? 0), 0.2); v(this.autreTon.frequency, 380 * (this.voisins?.pente ?? 1) ** 2, 0.15);
     v(this.avertisseur.gain, klaxon * 0.22, 0.01);

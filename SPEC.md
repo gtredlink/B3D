@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.89.
+État : 3 janvier 2027, version 0.1.90.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -868,6 +868,12 @@ En cours ou de côté :
 - Téléportation dans un lieu réel : posée sur la route du point choisi, jamais en l'air.
 - Grande Île d'Azur : départementales à 90, double sens, rayon d'au moins 120 m (`tests/plaisir.test.ts`) ; droites assouplies en grandes courbes (`tests/droites.test.ts`). Une sauvegarde posée sur une portion déplacée reprend sur la route.
 - Cartes : le triangle d'un accident passe devant tous les lieux.
+
+## Ajouts de la 0.1.90
+
+- Le son s'ouvre au menu, volume à zéro ; les voix des autres moteurs y sont créées une à une et tournent une seconde à vide.
+- Coût d'une voix : la plus basse des trois dernières mesures ; 0,04 (cinq voix) tant que rien n'est mesuré.
+- Réserve de son : 70 ms, puis 100 et 130 ms au lancement suivant une partie où des coupures ont été relevées deux fois en roulant.
 
 ## Ajouts de la 0.1.89
 

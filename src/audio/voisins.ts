@@ -93,23 +93,33 @@ export class MargeVoix {
 }
 export const voixPossibles = (voulues: number, cout: number) => Math.min(voulues, Math.floor(PART_VOISINS / Math.max(0.001, cout)));
 
+/** Coût d'une voix tant qu'on ne l'a pas mesuré : cinq voix au plus. */
+export const COUT_SUPPOSE = 0.04;
+/** Coût retenu : le plus bas des dernières mesures. Un à-coup de la machine en gonfle une, pas plusieurs de suite ; une machine vraiment lente les gonfle toutes. */
+export const coutRetenu = (mesures: readonly number[]) => (mesures.length ? Math.min(...mesures.slice(-3)) : COUT_SUPPOSE);
+
 interface Voix { noeud: AudioWorkletNode; filtre: BiquadFilterNode; corps: BiquadFilterNode; gain: GainNode; cote: StereoPannerNode; cle: object | null; allure: Allure; profil: ProfilMoteur | null; fin: number; /** Temps restant de son entrée en fondu (s). */ neuf: number }
 export class VoixVoisins {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
-  private voix: Voix[] = []; private cout = 0; private c: AudioContext; private vers: AudioNode;
+  private voix: Voix[] = []; private mesures: number[] = []; private attend = 0; private c: AudioContext; private vers: AudioNode;
   /** Nombre de moteurs entendus en ce moment. */ actives = 0; /** Force du souffle commun à cet instant. */ souffle = 0; /** Effet Doppler de ce souffle : celui du véhicule qui y domine. */ pente = 1; private ampleur = 0.5;
   constructor(c: AudioContext, vers: AudioNode) { this.c = c; this.vers = vers; }
   private creer(): Voix {
     const c = this.c, noeud = new AudioWorkletNode(c, "b3d-voisin", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] }), corps = c.createBiquadFilter(), filtre = c.createBiquadFilter(), gain = c.createGain(), cote = c.createStereoPanner();
     corps.type = "peaking"; corps.Q.value = 0.9; filtre.type = "lowpass"; filtre.Q.value = 0.5; gain.gain.value = 0;
-    // Coût mesuré par la voix elle-même ; la plus chère décide.
-    noeud.port.onmessage = (e) => { const q = Number((e.data as { cout?: number }).cout); if (Number.isFinite(q)) this.cout += (q - this.cout) * 0.5; };
+    // Coût mesuré par la voix elle-même.
+    noeud.port.onmessage = (e) => { const q = Number((e.data as { cout?: number }).cout); if (Number.isFinite(q)) this.mesures = [...this.mesures.slice(-2), q]; };
     noeud.connect(corps).connect(filtre).connect(gain).connect(cote).connect(this.vers);
     return { noeud, corps, filtre, gain, cote, cle: null, allure: new Allure(), profil: null, fin: 0, neuf: 0 };
   }
+  /** À appeler quand le son est coupé (menu, chargement) : les voix se créent et tournent une seconde à vide, une à la fois. Créées au passage d'une voiture, elles coupaient le son un instant. */
+  preparer(n: number, dt: number) {
+    this.attend -= dt; if (this.voix.length >= n || this.attend > 0) return; this.attend = 0.25;
+    const q = this.creer(); this.voix.push(q); q.fin = this.c.currentTime + 1; q.noeud.port.postMessage({ type: "dort", dort: false });
+  }
   /** `voulues` : voix permises par la qualité choisie ; 0 pour tout éteindre. */
   suivre(l: readonly Voisin[], o: Oreille, voulues: number, dt: number) {
-    const t = this.c.currentTime, n = voixPossibles(voulues, this.cout), tenus = new Set<object>(); for (const q of this.voix) if (q.cle) tenus.add(q.cle);
+    const t = this.c.currentTime, n = voixPossibles(voulues, coutRetenu(this.mesures)), tenus = new Set<object>(); for (const q of this.voix) if (q.cle) tenus.add(q.cle);
     this.ampleur += (ampleurDe(n) - this.ampleur) * Math.min(1, dt); // la portée glisse, sans saut
     const elus = n ? choisir(l, o, n, tenus, this.ampleur) : [], voulus = new Map(elus.map((q) => [q.cle, q]));
     for (const q of this.voix) if (q.cle && !voulus.has(q.cle)) { q.cle = null; q.fin = t + 1.2; q.gain.gain.setTargetAtTime(0, t, 0.25); }
@@ -118,8 +128,8 @@ export class VoixVoisins {
     this.souffle = 0; for (const q of l) { const f = souffleA(Math.hypot(q.x - o.x, q.z - o.z), Math.hypot(q.vx, q.vz), voulus.has(q.cle), eclat(q.mecanique)); if (f > this.souffle) { this.souffle = f; this.pente = glissement(o, q); } }
     // Beaucoup de moteurs à la fois : leur somme ne dépasse pas celle d'un seul tout près.
     const somme = Math.hypot(...elus.map((e) => forceA(Math.hypot(e.x - o.x, e.z - o.z), eclat(e.mecanique), this.ampleur))), partage = 1 / Math.max(1, somme);
-    // Une mesure prise pendant un à-coup (chargement) ne condamne pas au silence : sans voix active, on retente peu à peu.
-    if (!elus.length) this.cout *= Math.exp(-dt / 15);
+    // Sans voix active, plus aucune mesure n'arrive : on retente peu à peu.
+    if (!elus.length && this.mesures.length) this.mesures = this.mesures.map((m) => m * Math.exp(-dt / 15));
     for (const e of elus) {
       let q = this.voix.find((w) => w.cle === e.cle); const m = e.mecanique, p = m.profil;
       if (!q) {
