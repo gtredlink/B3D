@@ -2,7 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.91 (2 janvier 2027)
+## 0.1.92 (2 janvier 2027)
+
+- Secours : quand des épaves barrent la route d'un bord à l'autre, elles sont tirées une à une sur le côté dès l'arrivée des premiers secours. La dépanneuse passe, tout est emporté et la route rouvre bien plus vite, même sur une petite route de col.
+- Circuits : une moto que vous effleurez par l'arrière ou sur le côté vacille et continue, au lieu de tomber à chaque fois. Un vrai choc la couche toujours.
+
+## 0.1.91
 
 - Steam : nouvelles images du jeu dans la bibliothèque, sur le front de mer et sur circuit.
 - Steam Deck : la mise à jour automatique remplace aussi ces images, sauf celles que vous avez choisies vous-même.

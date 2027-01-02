@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.91.
+État : 3 janvier 2027, version 0.1.92.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -896,3 +896,9 @@ En cours ou de côté :
 
 - Région de l'Eifel : le pays choisit la signalisation (plaques de localité, directions, sorties, numéros de route) ; celle de la France est inchangée. Limite : valeur relevée, sinon 50 en localité et 100 dehors, autoroute libre où c'est relevé ; panneau, compteur, circulation, régulateur et police lisent la même valeur (`tests/panneauxRegion.test.ts`). Données converties : version 17.
 - Tunnel : un panneau se pose au mur, à hauteur de chaussée, ou pas du tout ; le terrain s'arrête au-dessus du plafond.
+
+## Ajouts de la 0.1.92
+
+- Route barrée d'un bord à l'autre (aucun passage de la largeur d'un camion entre les épaves) : le premier véhicule de secours bloqué plus de dix secondes fait dégager la voie. Les épaves glissent une à une sur le côté droit, la plus lointaine d'abord, sans bond ; une route où il reste un passage n'est pas touchée.
+- Circuit, moto touchée par le joueur : même règle que sur route et qu'entre pilotes (jamais de chute sous 5 km/h d'impact, certaine dès 13 km/h).
+- Tests publiés : seuls ceux que le changement concerne, toute la suite chaque lundi ou quand la compilation ou les tests eux-mêmes changent ; applications non refaites pour un texte ou une photo.

@@ -8,6 +8,9 @@ name: Full test suite
 on:
   push:
     branches: [develop]
+  # Toute la suite une fois par semaine, quoi qu'il ait changé.
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -40,9 +43,16 @@ jobs:
       - name: Build & Typecheck
         if: matrix.part == 0
         run: npm run build
+      # Poussée sur develop : les seuls tests qui dépendent de ce qui a changé depuis la version publiée (outils/lotsUtiles.ts). Sinon, tout.
+      - name: Choose tests
+        if: github.event_name == 'push'
+        run: |
+          git fetch -q --depth=1 origin main
+          node outils/lotsUtiles.ts FETCH_HEAD > lots-utiles.txt
       - name: Tests
         env:
           PART: ${{ matrix.part }}
+          LOTS: ${{ github.event_name == 'push' && 'lots-utiles.txt' || 'tests/lots.txt' }}
         run: bash outils/lotsCi.sh "$PART" 17
       - name: Clumsy rider smoke test
         if: matrix.part == 1

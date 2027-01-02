@@ -18,11 +18,11 @@ import { VOITURES_SECOURS } from "../src/voituresSecours.ts";
 
 const hasard = (g: number) => () => (g = (g * 16807) % 2147483647) / 2147483647, d = genererMonde(42, "azur", "A"), DT = 1 / 20;
 /** `n` voitures violemment accidentées sur cette route, et tout ce qu'il faut pour suivre la scène. */
-function lourd(nom: string, n: number, usagers = 40, plus: Pick<Lieu, "base" | "fuite" | "tenu"> = {}) {
+function lourd(nom: string, n: number, usagers = 40, plus: Pick<Lieu, "base" | "fuite" | "tenu"> = {}, large = 0.9) {
   const r = d.routes.find((q) => q.id === nom)!, t = new TraficReseau(d.routes, d.noeuds) as any, idx = t.routes.findIndex((q: any) => q.r === r), S = r.points.at(-1)!.s * 0.45, p = r.points.find((q) => q.s >= S)!, j: any = { x: p.x - p.tz * 25, z: p.z + p.tx * 25, y: p.y, cap: 0, vitesse: 0, u: 0, v: 0, lacet: 0, masse: 1400, gabarit: { demiLargeur: 0.9, demiLongueur: 2.1, inertie: 2200 }, genre: "voiture" };
   let nets = 0; t.erreurs = 1; t.secours = true; t.regler(usagers, p.x, p.z); const s = new SecoursReels(lieuReseau(t, d.garages, () => [], () => j, () => { nets++; }, plus), 7), tem = { x: j.x, z: j.z, y: j.y, cap: 0, vx: 0, vz: 0, dl: 0.9, dL: 2.1 };
   const es = t.usagers.filter((o: any) => o.dl < 1.05 && o.dL > 1.8 && o.dL < 2.7).slice(0, n);
-  es.forEach((o: any, m: number) => { const e = t.etats[t.usagers.indexOf(o)], c = t.surRoute(idx, 1, S + m * 4.9, t.decalage(idx, 0) - m * 0.9); Object.assign(e, { route: idx, s: S + m * 4.9, engage: false, sommeil: 0 }); o.sens = 1; t.choisirSortie(o, e); Object.assign(o, { x: c.x, z: c.z, y: p.y, cap: c.cap + 0.5 - m, vx: 0, vz: 0, w: 0, vit: 0, libre: 1, immobile: true, epave: 60, vol: undefined, choc: 20 }); });
+  es.forEach((o: any, m: number) => { const e = t.etats[t.usagers.indexOf(o)], c = t.surRoute(idx, 1, S + m * 4.9, t.decalage(idx, 0) - m * large); Object.assign(e, { route: idx, s: S + m * 4.9, engage: false, sommeil: 0 }); o.sens = 1; t.choisirSortie(o, e); Object.assign(o, { x: c.x, z: c.z, y: p.y, cap: c.cap + 0.5 - m, vx: 0, vz: 0, w: 0, vit: 0, libre: 1, immobile: true, epave: 60, vol: undefined, choc: 20 }); });
   const pas = () => { t.barrages = s.corps; t.sirenes = s.prioritaires.map((c) => c.corps); t.lignesSecours = s.lignes; t.pas(DT, j, () => 0); s.pas(DT, [tem]); };
   return { t, s, es, j, p, tem, pas, nets: () => nets };
 }
@@ -65,6 +65,14 @@ test("accident lourd : sur route, chacun vient à son tour, quatre au plus, et l
 test("accident lourd : image allégée, trois véhicules au plus ; joueur déjà en mission, personne en double ; essence, les pompiers", () => {
   const q = lourd("ville2-o", 2, 30, { tenu: (s) => s === "pompiers", fuite: () => true }); q.s.plafond = 3; let n = 0; const vus = new Set<Service>(); for (let t = 0; t < 130; t += DT) { q.pas(); n = Math.max(n, q.s.camions.length); for (const c of q.s.camions) vus.add(c.service); }
   assert.ok(n <= 3 && n > 1, `${n}`); assert.ok(!vus.has("pompiers") && !vus.has("ambulance"), [...vus].join()); assert.equal(q.s.scenes[0].soins, "pompiers");
+});
+test("accident lourd : route de col barrée d'un bord à l'autre, les épaves sont tirées sur le côté et toutes emportées, sans bond", () => {
+  const q = lourd("col-est-haut", 3, 20, {}, 1.9), emportees = new Set<unknown>(), avant = q.es.map((o: any) => ({ x: o.x, z: o.z })); let t = 0, fin = 0;
+  for (; t < 330 && !fin; t += DT) {
+    q.pas(); q.es.forEach((o: any, i: number) => { if (o.porte) emportees.add(o); else if (!emportees.has(o) && o.suivi) { assert.ok(Math.hypot(o.x - avant[i].x, o.z - avant[i].z) < 0.06, "une épave a bondi"); avant[i] = { x: o.x, z: o.z }; } });
+    if (t > 5 && emportees.size === 3 && q.es.every((o: any) => o.porte || !o.suivi)) fin = t;
+  }
+  assert.equal(emportees.size, 3, `${emportees.size} épaves emportées sur 3`); assert.ok(fin > 0 && fin < 320, `${fin} s`);
 });
 test("accident lourd : rien ne reste au-delà de dix minutes, même si personne n'a pu passer", () => {
   const q = lourd("ville2-o", 1, 20), coince = { ...q.tem }; q.es[0].libre = 3; q.s.pas(0.3, [coince]); const c = q.s.scenes[0].chemin, k = c.pts.findIndex((p) => p.s > c.s - 30), P = c.pts[k], mur = { x: P.x, z: P.z, y: P.y, cap: P.cap + Math.PI / 2, vx: 0, vz: 0, dl: 2, dL: 6 }; let t = 0;

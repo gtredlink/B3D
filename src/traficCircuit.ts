@@ -23,7 +23,7 @@ import {
   type DangerPiste, type DecisionPilote, type EtatPilote, type GenreErreur,
   type ModeCircuit, type MoiPiste, type Temperament, type VoisinPiste,
 } from "./pilotes.ts";
-import { type CallbackChocUsagers, dureeEpave, EPAVE_MAX, heurterUsagers, NB_TEINTES, rattraper, TYPES, type Usager, volerUsager } from "./trafic.ts";
+import { type CallbackChocUsagers, dureeEpave, EPAVE_MAX, heurterUsagers, NB_TEINTES, rattraper, TYPES, type Usager, volerUsager, tientDebout } from "./trafic.ts";
 import { voitureParId } from "./voitures.ts";
 
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
@@ -291,7 +291,7 @@ export class TraficCircuit {
   }
   /** Le joueur l'effleure : il encaisse et continue. Faux si le choc est assez fort pour l'arrêter. */
   toucher(o: Usager, vn: number): boolean {
-    const k = this.usagers.indexOf(o); if (k < 0 || o.libre || (TYPES[o.type].deux ? vn > 1.2 : Math.hypot(o.vx - this.etats[k].vx0, o.vz - this.etats[k].vz0) > SUBIE)) return false;
+    const k = this.usagers.indexOf(o); if (k < 0 || o.libre || (TYPES[o.type].deux ? vn > 1.2 && !tientDebout(o, vn, this.miroir ? () => 0.999 : undefined) : Math.hypot(o.vx - this.etats[k].vx0, o.vz - this.etats[k].vz0) > SUBIE)) return false;
     if (!this.miroir) this.encaisser(k); return true;
   }
   retirer(o: Usager) { const k = this.usagers.indexOf(o); if (k >= 0) this.repositionner(k); }

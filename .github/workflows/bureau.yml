@@ -10,6 +10,8 @@ on:
   push:
     branches: [develop]
     tags: ["v*"]
+    # Un texte ou une photo de présentation ne change pas l'application (sans effet sur les étiquettes).
+    paths-ignore: ["*.md", "apercu/**"]
   workflow_dispatch:
 
 permissions:

@@ -149,7 +149,8 @@ export interface Engin {
 interface Dossier { o: Usager; palier: Palier; t: number; etat: "constat" | "range" | "pause" | "attend" | "charge"; but: number; pause: number; camion: Engin | null; s: number }
 export interface Scene { chemin: Chemin; x: number; z: number; y: number; horloge: number; delai: number; appels: number; palier: Palier; dossiers: Dossier[]; equipe: Service[]; triangle: Borne | null; /** Posés par qui protège la scène. */ cones: Borne[];
   /** Combien de chaque service ont été appelés ; qui soigne, tiré une fois pour toutes. */ venus: Partial<Record<Service, number>>; soins: "pompiers" | "ambulance" | null;
-  /** Étendue des épaves sur le chemin et leur écart moyen, gardés après leur départ. */ amont: number; aval: number; e: number; /** Ligne où attendent ceux d'en face, sur le chemin. */ ligne?: number; /** Lignes tenues en ce moment, amont et aval. */ tenues?: [number, number]; /** Signalé au joueur. */ dit?: boolean }
+  /** Étendue des épaves sur le chemin et leur écart moyen, gardés après leur départ. */ amont: number; aval: number; e: number; /** Ligne où attendent ceux d'en face, sur le chemin. */ ligne?: number; /** Lignes tenues en ce moment, amont et aval. */ tenues?: [number, number]; /** Signalé au joueur. */ dit?: boolean;
+  /** Route barrée d'un bord à l'autre : épaves qu'on tire une à une sur le côté droit, la plus lointaine d'abord. */ degage?: { o: Usager; de: { x: number; z: number; cap: number }; a: { x: number; z: number; cap: number }; t: number; duree: number }[] }
 interface Borne { x: number; z: number; cap: number; y: number }
 
 export class SecoursReels {
@@ -239,11 +240,32 @@ export class SecoursReels {
     // Repris ailleurs par la circulation (carte rechargée, joueur reposé là) : plus rien à faire pour lui.
     s.dossiers = s.dossiers.filter((d) => { if (d.o.libre > 0 && tous.includes(d.o)) return true; d.o.suivi = undefined; if (d.camion) { d.camion.epave = null; if (d.camion.posee) this.partir(d.camion); else d.camion.partie = true; } return false; });
     for (const d of [...s.dossiers]) { d.t += dt; if (pres && d.palier === "leger") this.ranger(s, d, dt, temoins); }
+    if (pres) this.degager(s, dt);
     this.etendre(s); this.convoquer(s); this.relever(s);
     if (!s.triangle && !s.cones.length && !s.chemin.autoroute && s.horloge > 9 && s.dossiers.some((d) => d.palier !== "leger")) this.poserTriangle(s);
     for (const c of this.camions) if (c.scene === s && !c.posee && !c.partie) pres ? this.materialiser(c, temoins) : this.veiller(c, dt);
     if (!pres) for (const c of this.camions) if (c.scene === s && c.posee) this.eloigner(c);
     if (!s.dossiers.length && !this.reste(s, "voirie") && !this.camions.some((c) => c.scene === s && !c.partie && (circuit || c.etat !== "repart"))) this.scenes = this.scenes.filter((q) => q !== s);
+  }
+  /** Plus de place pour un camion entre les épaves, ni d'un côté ni de l'autre. */
+  private barree(s: Scene): boolean {
+    const C = s.chemin, l = s.dossiers.filter((d) => d.palier !== "leger" && !d.o.porte).map((d) => { const k = surChemin(C, d.o.x, d.o.z, C.s - 120, C.s + 120), g = k && emprise(d.o, k.cap).lat; return k && g ? [k.e - g, k.e + g] : null; }).filter((q) => q !== null).sort((a, b) => a[0] - b[0]), p = enChemin(C, C.s); let bord = -p.gauche;
+    for (const [a, b] of l) { if (a - bord > CAMION.l + 0.7) return false; bord = Math.max(bord, b); } return p.droite - bord <= CAMION.l + 0.7;
+  }
+  /** Le premier arrivé ne passe pas entre les épaves : les épaves sont traînées sur le bas-côté, l'une derrière l'autre, ce qui ouvre la route à tous les secours. */
+  private degager(s: Scene, dt: number) {
+    const C = s.chemin;
+    if (!s.degage) {
+      if (!this.camions.some((c) => c.scene === s && c.posee && c.etat === "route" && c.attente > 10 && s.amont - c.s < 30 && c.s < s.aval) || this.camions.some((c) => c.scene === s && c.posee && this.manoeuvre(c)) || !this.barree(s)) return;
+      let fin = -Infinity; s.degage = [];
+      for (const d of [...s.dossiers].filter((q) => q.palier !== "leger" && !q.o.porte).sort((a, b) => a.s - b.s)) {
+        const o = d.o, k = surChemin(C, o.x, o.z, C.s - 120, C.s + 120); if (!k) continue; const x = Math.max(k.s, fin + o.dL); fin = x + o.dL + 0.5;
+        const p = enChemin(C, x), bas = p.droite - o.dl * 0.3, but = enChemin(C, x, !C.bord && this.sol(C, x, bas, o) ? bas : p.droite - o.dl - 0.15), sens = Math.cos(o.cap - p.cap) < 0 ? Math.PI : 0;
+        s.degage.unshift({ o, de: { x: o.x, z: o.z, cap: o.cap }, a: { x: but.x, z: but.z, cap: o.cap + tourner(p.cap + sens - o.cap) }, t: 0, duree: Math.max(3, Math.hypot(but.x - o.x, but.z - o.z) / 0.45) });
+      }
+    }
+    const m = s.degage.find((q) => q.t < q.duree && !q.o.porte && q.o.suivi); if (!m) return;
+    m.t = Math.min(m.duree, m.t + dt); const u = m.t / m.duree, k = u * u * (3 - 2 * u); m.o.x = m.de.x + (m.a.x - m.de.x) * k; m.o.z = m.de.z + (m.a.z - m.de.z) * k; m.o.cap = m.de.cap + (m.a.cap - m.de.cap) * k; m.o.vx = m.o.vz = m.o.w = 0;
   }
   /** Ce service est attendu et n'a pas encore été appelé. */
   private reste(s: Scene, q: Service) { return s.equipe.filter((x) => x === q).length > (s.venus[q] ?? 0); }

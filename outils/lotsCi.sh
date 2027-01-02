@@ -16,5 +16,5 @@ if [ "$1" = --lot ]; then
 fi
 # Répartition : `tests/lots.txt` du plus long au plus court, chaque part prise en serpentin ; les durées ressortent en annotation pour la tenir à jour (`outils/repartirLots.ts`).
 export DUREES=$(mktemp)
-awk -v p="$1" -v n="$2" '{ k = (NR - 1) % (2 * n); if (k >= n) k = 2 * n - 1 - k; if (k == p) print }' tests/lots.txt | xargs -d '\n' -P "${JOBS:-4}" -n1 bash "$0" --lot; r=$?
+awk -v p="$1" -v n="$2" '{ k = (NR - 1) % (2 * n); if (k >= n) k = 2 * n - 1 - k; if (k == p) print }' "${LOTS:-tests/lots.txt}" | xargs -r -d '\n' -P "${JOBS:-4}" -n1 bash "$0" --lot; r=$?
 echo "::notice title=durees::$(sort -rn "$DUREES" | sed 's/%/%25/g' | paste -sd '~')"; exit $r
