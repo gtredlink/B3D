@@ -4,7 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Décor 3D du fond des lieux (`fondLieux.ts`) : bâtiments, parkings, enseignes (véhicules garés : `modeleGares.ts`). Trois maillages par lieu, construits à l'approche. */
 import { foyers, moment } from "./rythmeLieux.ts";
-import { coinsDePlage } from "./carte/rivages.ts";
+import { coinsDePlage, toilesDe } from "./carte/rivages.ts";
 import type { LieuTaxi } from "./lieux.ts";
 import * as THREE from "three";
 import { type Etapes, finir, mener } from "./cadence.ts";
@@ -223,7 +223,7 @@ function plageSauvage(k: Chantier) {
   for (const [u, w, r] of [[24, -14, 1.3], [26, -15.4, 0.8], [30.6, 16.4, 1.5], [28.4, 17.6, 0.9], [19, 18.6, 0.7]]) k.au(u, w).boule(r, u, r * 0.25, w, ROCHE, [1.25, 0.75, 1], 0);
   k.au(28, 5.4).t([27.2, 0.15, 3.6], [28.6, 0.3, 7.2], 0.2, GRIS, 0.12, 6).t([28, 0.2, 5.6], [29, 0.7, 5.9], 0.09, GRIS, 0.04, 5);
   const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0];
-  for (const c of coinsDePlage(k.f.l as LieuTaxi, k.f.x0 + 34)) { const u = c.u - k.f.x0, w = (c.w - k.f.z0) * k.f.m; if (c.sorte === "parasol") k.toile(u - 0.9, w, C[c.teinte]); k.serviette(u, w - 0.75, C[(c.teinte + 2) % 6]).serviette(u, w + 0.75, C[(c.teinte + 3) % 6]); }
+  for (const c of coinsDePlage(k.f.l as LieuTaxi, k.f.x0 + 34, k.f.z0)) { const u = c.u - k.f.x0, w = (c.w - k.f.z0) * k.f.m; if (c.sorte === "parasol") k.toile(u - 0.9, w, C[c.teinte]); k.serviette(u, w - 0.75, C[(c.teinte + 2) % 6]).serviette(u, w + 0.75, C[(c.teinte + 3) % 6]); }
 }
 const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
   supermarche: (k) => {
@@ -330,14 +330,14 @@ const BATIR: Partial<Record<GenreLieu, (k: Chantier) => void | Etapes>> = {
     [ROUGE, BLEU, 0x4fa04a, JAUNE, 0xe07b2a].forEach((c, i) => { const w0 = 7.05 + i * 2.32, Q: Rect = [12.1, 13.9, w0, w0 + 2]; k.mur(Q, 2.2, BLANC, 0).toit(Q, 2.2, 0.8, "u", c, BLANC, 0.2); for (let j = 0; j < 4; j++) k.plaque("a", 12.1, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02).plaque("r", 13.9, w0 + 0.25 + j * 0.5, 0, 0.25, 2.2, c, 0.02); k.plaque("r", 13.9, w0 + 1, 0.05, 0.8, 1.9, 0xd8b98a, 0.04); });
     k.au(25.5, -7); for (const s of [-1, 1]) for (const t of [-1, 1]) k.t([25.5 + s * 0.65, -0.1, -7 + t * 0.65], [25.5 + s * 0.45, 2.2, -7 + t * 0.45], 0.06, BLANC, 0.06, 5); k.b([1.4, 0.12, 1.4], 25.5, 2.2, -7, BOIS).b([1.2, 0.9, 0.1], 25.5, 2.7, -7.6, ROUGE).b([0.1, 0.9, 1.2], 24.95, 2.7, -7, ROUGE).b([1.7, 0.1, 1.7], 25.5, 4, -7, ROUGE).t([24.9, 2.2, -7.6], [24.9, 4, -7.6], 0.05, BLANC).t([26.1, 2.2, -6.4], [26.1, 4, -6.4], 0.05, BLANC).drapeau(26.6, -8.2, [0x4fa04a], 5);
     // Parasols, serviettes, château de sable
-    const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0]; [[17.6, -7.4], [21, -14.4], [22.2, 1.4], [18.6, 2.2], [27.8, -13], [28.2, 3], [21.4, -18], [30.6, -7.6], [17.6, 17.4], [31.6, 17.8]].forEach(([u, w], i) => { k.toile(u, w, C[i % 6]); for (const s of i % 3 ? [-1, 1] : [1]) k.serviette(u + 0.5, w + s * 0.95, C[(i + 2 + s) % 6]); });
+    const C = [ROUGE, JAUNE, BLEU, 0xe07b2a, 0x1ba3b5, 0xd98aa0]; for (const { u, w, rang: i, serviettes } of toilesDe((k.f.l as LieuTaxi).anse, k.f.x0, k.f.z0, k.f.m)) { k.toile(u, w, C[i % 6]); for (const { du, dw } of serviettes) k.serviette(u + du, w + dw, C[(i + 2 + Math.sign(dw)) % 6]); }
     k.au(24, 4.4).cone(0.7, 0.55, 24, -0.05, 4.4, 0xcbb27c, 9); for (const s of [-1, 1]) k.t([24 + s * 0.55, 0, 4.4], [24 + s * 0.55, 0.5, 4.4], 0.17, 0xcbb27c, 0.15, 7);
     // Filet de volley
     for (const w of [8.4, 16.4]) k.au(24.4, w).t([24.4, -0.2, w], [24.4, 2.5, w], 0.06, 0x35557d); k.b([0.03, 0.9, 7.9], 24.4, 1.95, 12.4, 0xdfe3e6).b([0.05, 0.07, 7.9], 24.4, 2.42, 12.4, JAUNE).boule(0.16, 26, 0.12, 13.6, JAUNE); for (const w of [8, 16.8]) k.peint(19.4, 29.4, w, w + 0.1, BLEU); for (const u of [19.4, 29.4]) k.peint(u, u + 0.1, 8, 16.8, BLEU);
     k.cloture(10.7, -11, 10.7, -4.4, 0.8, BOIS, 0).cloture(10.7, -1.8, 10.7, 6.6, 0.8, BOIS, 0); for (const [u, w] of [[11.4, 19.6], [33, -19.4]]) for (let i = 0; i < 5; i++) k.au(u, w).cone(0.12, 1, u + Math.cos(i * 1.3) * 0.4, -0.1, w - 0.3 + Math.sin(i * 1.3) * 0.3, 0x8a9a52, 4);
     // Jusqu'à l'eau : parasols rayés, transats, serviettes, châteaux de sable, et deux barques au large
     const l = k.f.l as LieuTaxi, A = l.anse; if (!A) return;
-    for (const c of coinsDePlage(l, k.f.x0 + 34)) {
+    for (const c of coinsDePlage(l, k.f.x0 + 34, k.f.z0)) {
       const u = c.u - k.f.x0, w = (c.w - k.f.z0) * k.f.m, m = k.f.m, t = C[c.teinte];
       if (c.sorte === "transats") { k.toile(u - 0.3, w, t); for (const s of [-1, 1]) k.transat(u, w + s * 0.85, t); }
       else if (c.sorte === "chateau") k.chateau(u, w).serviette(u - 1.6, w + 1.7 * m, t);

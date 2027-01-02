@@ -82,7 +82,7 @@ curl -fL -o B3D.nouveau https://github.com/gtredlink/B3D/releases/latest/downloa
 - **Le jeu ne s'ouvre pas** : revérifiez l'étape 2. Sinon, prenez `B3D-linux-x64.tar.gz`, clic droit → **Extraire**, et ajoutez à Steam le fichier `b3d` du dossier extrait.
 - **L'écran reste noir ou le fichier est refusé** : le téléchargement est sans doute incomplet, recommencez-le.
 - **La manette ne répond pas** : revoyez la disposition **Gamepad**, puis relancez le jeu.
-- **Le stick est trop vif ou trop mou** : menu → **Réglages** → **Commandes** → **Sensibilité du stick**.
+- **Le stick est trop vif ou trop mou** : menu → **Réglages** → **Commandes** → **Réponse de la manette** : **Sensibilité du stick**, douceur des gaz et du frein, bascule, braquage. Chaque curseur est décrit dans [Réglages, un par un](README.md#réglages-un-par-un).
 - **Ça saccade** : menu → **Réglages** → **Image et son** → **Fluide**, et, dans **Carrière** ou **Bac à sable**, **Carte et départ** → **Circulation** → **Normale** ou moins. Dans le menu rapide (`…`) → **Performances**, limiter à 40 images/s donne souvent une conduite plus régulière.
 - **Ma partie du site n'apparaît pas** : c'est normal, l'application a sa propre sauvegarde.
 

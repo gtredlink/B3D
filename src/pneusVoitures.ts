@@ -28,7 +28,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   kitsune: [255, 275, "sport"], kitsune_370: [245, 275, "sport"], isar321: [225, 245, "sport"], isar343: [225, 255, "sport"], kaminari: [235, 255, "sport"], godai34: [245, 245, "sport"], m4: [275, 285, "sport"], godai: [255, 285, "sport"],
   gransport: [275, 315, "sport"], sterling: [255, 295, "sport"], bramwell_s: [275, 325, "sport"], belgrave: [275, 325, "sport"], tirreno_s: [245, 285, "sport"], vipere: [275, 275, "sport"], stingray: [275, 345, "sport"],
   // Supercars et sportives
-  gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], sirio_v6: [245, 305, "sport"], quaranta: [245, 335, "sport"], quaranta_lm: [315, 370, "semi"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
+  gt3rs: [265, 325, "semi"], fleuret430: [215, 285, "semi"], supercar: [245, 305, "sport"], corsaire: [245, 305, "sport"], sirio_v6: [245, 305, "sport"], maelstrom: [255, 345, "sport"], quaranta: [245, 335, "sport"], quaranta_lm: [315, 370, "semi"], belcanto: [225, 265, "sport"], tempete: [255, 355, "sport"], raiden: [205, 225, "sport"],
   absolue: [285, 355, "sport"], nevada: [275, 315, "sport"], eclair_r2: [265, 325, "sport"], endurance: [255, 315, "sport"], heritage: [245, 295, "sport"],
   boxer1_t: [165, 165, "ancienne"], boxer1_s: [185, 185, "ancienne"], boxer1_rs: [185, 215, "ancienne"],
   boxer2_30: [185, 215, "sport"], boxer2_32: [205, 225, "sport"], boxer2_t: [205, 245, "sport"],
@@ -41,7 +41,7 @@ export const PNEUS: Record<string, readonly [number, number, Gomme]> = {
   boxer8_c: [235, 295, "sport"], boxer8_s: [245, 305, "sport"], boxer8_gts: [245, 305, "sport"], boxer8_club: [255, 315, "semi"], boxer8_ts: [255, 315, "sport"],
   // Classiques
   chamois: [145, 145, "ancienne"], rainette: [145, 145, "ancienne"], solvik: [165, 165, "ancienne"], berlinette: [165, 165, "ancienne"], bronco68: [195, 195, "ancienne"], hachi: [185, 185, "ancienne"], groupeb: [225, 225, "sport"], kitsune_240: [175, 175, "ancienne"], griffe19: [185, 185, "ancienne"],
-  cantata: [185, 205, "ancienne"], tarn1800: [175, 175, "ancienne"], tarn16s: [185, 185, "ancienne"], tarn28: [205, 205, "route"], grenadine16: [185, 185, "route"], isar23: [205, 205, "route"], saetta: [205, 205, "route"], fjord: [185, 185, "ancienne"],
+  selkie_r: [255, 295, "sport"], ravenscar: [245, 275, "sport"], selkie42: [185, 185, "ancienne"], cantata: [185, 205, "ancienne"], tarn1800: [175, 175, "ancienne"], tarn16s: [185, 185, "ancienne"], tarn28: [205, 205, "route"], grenadine16: [185, 185, "route"], isar23: [205, 205, "route"], saetta: [205, 205, "route"], fjord: [185, 185, "ancienne"],
   // Tout-terrain, utilitaires, poids lourds (roues arrière jumelées)
   "4x4": [255, 255, "terrain"], mulet: [195, 195, "terrain"], baroudeur: [265, 265, "terrain"], colosse: [315, 315, "terrain"], facteur: [195, 195, "route"], atelier: [235, 235, "route"],
   emissaire: [215, 215, "route"], emissaire_elec: [215, 215, "route"], musette: [155, 155, "ancienne"],

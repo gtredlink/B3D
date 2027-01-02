@@ -42,7 +42,7 @@ test("flammes : chaque moto les crache par ses vrais silencieux, tous et rien qu
   const nombre: Record<string, number> = { quatuor750: 4, goeland900: 4, goliath: 4, custom: 2, chacal: 1, panigale_v4: 2, trail: 2, sportive: 1 };
   for (const id of MOTOS_FLAMMES) {
     const m = new ModeleMoto(MOTOS.find((f) => f.id === id)!), p: number[] = [], sorties = m.flammes?.sorties ?? [];
-    for (const o of (m as unknown as { caisse: THREE.Group }).caisse.children) if ((o as THREE.Mesh).isMesh) { const a = (o as THREE.Mesh).geometry.getAttribute("position"); for (let i = 0; i < a.count; i++) p.push(a.getX(i), a.getY(i), a.getZ(i)); }
+    for (const o of (m as unknown as { caisse: THREE.Group }).caisse.children) if ((o as THREE.Mesh).isMesh && !o.userData.halo) { const a = (o as THREE.Mesh).geometry.getAttribute("position"); for (let i = 0; i < a.count; i++) p.push(a.getX(i), a.getY(i), a.getZ(i)); }
     verifier(id, sorties, p); if (nombre[id]) assert.equal(sorties.length, nombre[id], `${id} : nombre de sorties`);
   }
 });

@@ -271,6 +271,7 @@ export interface Carte {
   /** Bornes de recharge : bord de route et parkings des lieux. */
   readonly bornes?: readonly Borne[];
   readonly garages: readonly Garage[];
+  /** Aires de service d'autoroute : d'où part la patrouille de l'exploitant. */ readonly aires?: readonly { station: string }[];
   readonly concessions?: readonly Concession[];
   readonly parcs?: readonly Parc[];
   readonly relais: readonly PointRelais[];

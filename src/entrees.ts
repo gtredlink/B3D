@@ -165,7 +165,7 @@ export class Entrees {
     c.freinArriere = (p && b(0) > 0.03) || mFreinAr > 0.03 ? vers(c.freinArriere, 0.85, 3, 9) : vers(c.freinArriere, Math.max(fAr * 0.85, Math.min(tenable?.[1] ?? 1, Math.max(frein * 0.35, gF * 0.25, mFrein * 0.35))), 3, 20); // au relâchement, l'arrière se libère tout de suite
     c.freinMain = vers(c.freinMain, Math.max(fAr, b(0), mFreinAr), 6, 9);
     c.embrayage = Math.max(b(1), this.tenu("embrayage")) > 0.5 ? 1 : vers(c.embrayage, 0, 1, 6);
-    const x = doserStick(p?.axes[0] ?? 0, this.reponse.stick, u), [aller, retour] = mainStick(this.reponse.stick, u), k = this.tenu("droite") - this.tenu("gauche");
+    const x = doserStick(p?.axes[0] ?? 0, this.reponse.stick, u), [aller, retour] = mainStick(this.reponse.stick, u, voiture ? this.reponse.braque : 0), k = this.tenu("droite") - this.tenu("gauche");
     // La main ne va pas d'une butée à l'autre en un éclair : le mouvement est lissé, plus vite au retour qu'à l'aller.
     if (x !== 0 || (p && this.auPad && k === 0 && Math.abs(c.direction) > 0.01)) c.direction = vers(c.direction, x, x > c.direction && x > 0 ? aller : retour, x < c.direction && x < 0 ? aller : retour);
     else if (k !== 0) c.direction = voiture ? vers(c.direction, k, 3.4, 3.4) : this.clavier(k, c.direction, dt);

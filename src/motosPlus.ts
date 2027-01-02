@@ -48,6 +48,14 @@ function deriver(b: FicheMoto, m: Modele): FicheMoto {
   };
 }
 
+/** V-twin 72° de 996 cm³ : boîte, embrayage et inerties communs à toute la famille. */
+const V72 = {
+  ralenti: 1250, inertieMoteur: 0.027, freinMoteur: 1.15, primaire: 1.811, rapports: [2.733, 2.053, 1.619, 1.333, 1.154, 1.036], coupleEmbrayage: 180, cgHauteur: 0.61, cgArriere: 0.71, consoSpecifique: 275,
+} satisfies Partial<FicheMoto>;
+/** Deux réglages : l'un garde son souffle jusqu'à 9 000 tr/min, l'autre est plus plein au milieu et finit mille tours plus tôt. */
+const V72_LIBRE: FicheMoto["couple"] = [[0, 44], [1500, 68], [2500, 80], [4000, 88], [5000, 92], [6200, 98], [7500, 91], [9000, 78], [9600, 68], [10200, 42]];
+const V72_ROND: FicheMoto["couple"] = [[0, 44], [1500, 70], [2500, 82], [4000, 90], [6500, 95], [7300, 93], [8000, 87.5], [8600, 79], [9300, 66], [9900, 40]];
+
 const MODELES: readonly Modele[] = [
   { ref: "MONO125", id: "moineau", nom: "Moineau 250", categorie: "Sportive A2", architecture: "Twin 180° 249 cm³", description: "Petit bicylindre carréné qui grimpe à 13 000 tr/min : l'école du pilotage.", ch: 38, masse: 167, regime: 1.34, finale: 0.746, grip: 1.05, visuel: { couleur: 0x4aa32b, accent: 0x1c2028, jantes: 0x1c2028 }, plus: { couple: [[0, 9], [3000, 14.2], [5500, 18.5], [8000, 22], [10000, 23.5], [11200, 23], [12500, 21.5], [13300, 18], [14200, 8]], ralenti: 1400, zoneRouge: 13000, rupteur: 13600, empattement: 1.40, angleColonne: 0.43, chasse: 0.094, rayonAvant: 0.298, rayonArriere: 0.312, reservoir: 17 } },
   { ref: "MONO125", id: "grillon", nom: "Sora 300", categorie: "Roadster A2", architecture: "Mono 300 cm³", description: "Le gabarit d'une 125, le double de couple. Parfaite en ville.", ch: 31, masse: 146, regime: 1.02, finale: 0.8, visuel: { couleur: 0xf26419, accent: 0x1d2028, jantes: 0x1d2028 }, plus: { scx: 0.43, inertieMoteur: 0.006, freinAvant: 520, freinArriere: 340, rayonAvant: 0.30, rayonArriere: 0.312 } },
@@ -150,7 +158,7 @@ const MODELES: readonly Modele[] = [
       ralenti: 1050, zoneRouge: 8000, rupteur: 8300, inertieMoteur: 0.030, finale: 2.3,
     } },
   // Roadster CP2 : masse, empattement, colonne, chasse, réservoir, couple et étagement d'origine du modèle dont il s'inspire.
-  { ref: "ROADSTER", id: "mesange_mt", nom: "Mésange 700", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "Bicylindre calé à 270° : 67 N·m dès 6 500 tr/min, 184 kg, une roue avant joueuse et un grand sourire.", ch: 73.4, masse: 184,
+  { ref: "ROADSTER", id: "mesange_mt", nom: "Mésange 700 (2021)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "Bicylindre calé à 270° : 67 N·m dès 6 500 tr/min, 184 kg, une roue avant joueuse et un grand sourire.", ch: 73.4, masse: 184,
     visuel: { style: "mt", couleur: 0x15171b, accent: 0x5a616b, jantes: 0x1b1d21 },
     plus: {
       empattement: 1.40, angleColonne: 0.433, chasse: 0.09, reservoir: 14, scx: 0.4,
@@ -164,6 +172,30 @@ const MODELES: readonly Modele[] = [
       empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.41,
       couple: [[0, 26], [1500, 44], [3000, 57.5], [4000, 63], [5000, 66], [6500, 68], [7500, 65.5], [9000, 58.3], [9600, 51], [10500, 34]],
       ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
+      primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
+    } },
+  { ref: "ROADSTER", id: "mesange_mt14", nom: "Mésange 700 (2014)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La première : 75 ch, 182 kg, une roue avant qui se lève toute seule et un petit prix. Phare en écu et platines claires.", ch: 74.8, masse: 182,
+    visuel: { style: "mt", couleur: 0x8f959c, accent: 0x15171b, jantes: 0x1b1d21 },
+    plus: {
+      empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.415,
+      couple: [[0, 26], [1500, 44], [3000, 57.5], [4000, 63], [5000, 66], [6500, 68], [7500, 65.5], [9000, 58.3], [9600, 51], [10500, 34]],
+      ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
+      primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
+    } },
+  { ref: "ROADSTER", id: "mesange_mt25", nom: "Mésange 700 (2025)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La quatrième génération : fourche inversée, freins radiaux, museau à deux projecteurs et écran couleur, pour le même bicylindre calé à 270°.", ch: 73.4, masse: 183,
+    visuel: { style: "mt", couleur: 0xd9dcdf, accent: 0x24262a, jantes: 0x1f8fe0 },
+    plus: {
+      empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.4,
+      couple: [[0, 26], [1500, 44], [3000, 57], [4000, 62], [5000, 65], [6500, 67], [7500, 64.5], [8750, 58.9], [9500, 51], [10500, 34]],
+      ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014,
+      primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
+    } },
+  { ref: "ROADSTER", id: "mesange_mt25a", nom: "Mésange 700 robotisée (2025)", categorie: "Roadster", architecture: "Twin CP2 689 cm³", description: "La même sans levier d'embrayage ni sélecteur : la boîte passe ses rapports toute seule, ou du bout du doigt.", ch: 73.4, masse: 186,
+    visuel: { style: "mt", couleur: 0x1d3f9e, accent: 0x24262a, jantes: 0x1f5fe0 },
+    plus: {
+      empattement: 1.40, angleColonne: 0.4276, chasse: 0.09, reservoir: 14, scx: 0.4,
+      couple: [[0, 26], [1500, 44], [3000, 57], [4000, 62], [5000, 65], [6500, 67], [7500, 64.5], [8750, 58.9], [9500, 51], [10500, 34]],
+      ralenti: 1300, zoneRouge: 10000, rupteur: 10300, inertieMoteur: 0.014, passage: 0.7,
       primaire: 1.925, rapports: [2.846, 2.125, 1.632, 1.3, 1.091, 0.964], finale: 2.688,
     } },
   { ref: "TRIPLE", id: "guepard", nom: "Guépard 765", categorie: "Roadster", architecture: "3 cyl 765 cm³", description: "Trois-cylindres de 130 ch qui hurle jusqu'à 12 500 tr/min, châssis de supersport, double optique au regard perçant.", ch: 130, masse: 188, grip: 1.04,
@@ -356,10 +388,18 @@ const MODELES: readonly Modele[] = [
       ralenti: 1300, zoneRouge: 9500, rupteur: 10000, inertieMoteur: 0.018, primaire: 1.675, rapports: [3.071, 2.2, 1.7, 1.416, 1.23, 1.107], finale: 2.764,
       couple: [[0, 30], [1500, 50], [3000, 66], [4500, 73], [6800, 78], [8500, 68.6], [9500, 57], [10400, 30]],
     } },
-  { ref: "SUPERSPORT600", id: "tiercelet650", nom: "Tiercelet 650", categorie: "Supersport", architecture: "4 cyl 649 cm³", description: "Sportive de tous les jours : quatre cylindres de 95 ch qui montent à 12 000 tr/min, double optique à LED et quatre collecteurs à l'air libre.", ch: 95, masse: 211, grip: 1.04,
+  { ref: "SUPERSPORT600", id: "tiercelet650", nom: "Tiercelet 650 (2019)", categorie: "Supersport", architecture: "4 cyl 649 cm³", description: "Sportive de tous les jours : quatre cylindres de 95 ch qui montent à 12 000 tr/min, double optique à LED et quatre collecteurs à l'air libre.", ch: 95, masse: 208, grip: 1.04,
     visuel: { style: "supersport", couleur: 0xc4161c, accent: 0xe9e9ec, jantes: 0x18191c, piloteCouleur: 0x26282e },
     plus: {
       empattement: 1.45, cgHauteur: 0.6, cgArriere: 0.71, angleColonne: 0.445, chasse: 0.101, rayonAvant: 0.30, rayonArriere: 0.315,
+      reservoir: 15.4, scx: 0.355, consoSpecifique: 255, freinMoteur: 0.9, freinAvant: 1150, freinArriere: 420, coupleEmbrayage: 120,
+      ralenti: 1300, zoneRouge: 12000, rupteur: 12600, inertieMoteur: 0.012, primaire: 1.69, rapports: [3.071, 2.353, 1.889, 1.56, 1.37, 1.214], finale: 2.8,
+      couple: [[0, 22], [1500, 36], [3000, 45], [5000, 52], [7000, 57], [9500, 63], [11000, 60], [12000, 55.6], [13000, 40]],
+    } },
+  { ref: "SUPERSPORT600", id: "tiercelet650_24", nom: "Tiercelet 650 (2024)", categorie: "Supersport", architecture: "4 cyl 649 cm³", description: "La sportive de tous les jours au regard redessiné : 95 ch, écran couleur et embrayage piloté, qui se passe du levier au démarrage comme aux changements de rapport.", ch: 95, masse: 211, grip: 1.04,
+    visuel: { style: "supersport", couleur: 0xc4161c, accent: 0x1d3fa6, jantes: 0x18191c, piloteCouleur: 0x26282e },
+    plus: {
+      empattement: 1.45, cgHauteur: 0.6, cgArriere: 0.71, angleColonne: 0.445, chasse: 0.101, rayonAvant: 0.30, rayonArriere: 0.315, passage: 0.75,
       reservoir: 15.4, scx: 0.355, consoSpecifique: 255, freinMoteur: 0.9, freinAvant: 1150, freinArriere: 420, coupleEmbrayage: 120,
       ralenti: 1300, zoneRouge: 12000, rupteur: 12600, inertieMoteur: 0.012, primaire: 1.69, rapports: [3.071, 2.353, 1.889, 1.56, 1.37, 1.214], finale: 2.8,
       couple: [[0, 22], [1500, 36], [3000, 45], [5000, 52], [7000, 57], [9500, 63], [11000, 60], [12000, 55.6], [13000, 40]],
@@ -406,6 +446,37 @@ const MODELES: readonly Modele[] = [
       empattement: 1.505, cgHauteur: 0.64, cgArriere: 0.74, angleColonne: 0.47, chasse: 0.108, rayonAvant: 0.348, rayonArriere: 0.327, reservoir: 17.5, scx: 0.52, consoSpecifique: 260, freinMoteur: 1.1, freinAvant: 1000, freinArriere: 380, coupleEmbrayage: 95, adherenceTerre: 0.72,
       ralenti: 1350, zoneRouge: 9700, rupteur: 10200, inertieMoteur: 0.012, primaire: 2.09, rapports: [2.86, 2.05, 1.6, 1.33, 1.15, 1.04], finale: 3.2,
       couple: [[0, 16], [1500, 28], [3000, 37], [4500, 42], [6250, 44], [7500, 40.5], [8500, 36], [9500, 29], [10500, 14]],
+    } },
+  // Famille à V-twin 72° : un moteur, trois démultiplications et six façons de l'habiller.
+  { ref: "ROADSTER", id: "burle_rs", nom: "Burle 1000 Nue", categorie: "Roadster", architecture: "V-Twin 72° 996 cm³", description: "La française des années 2000 : V-twin à 72° porteur entre deux gros tubes, 100 ch, un phare à part et un couple rond qui relance sans changer de rapport.", ch: 100, masse: 205, grip: 0.98,
+    visuel: { style: "roadster", couleur: 0x43474d, accent: 0xf2a01c, jantes: 0xb9bdc2, piloteCouleur: 0x2a2d33 },
+    plus: { ...V72, couple: V72_LIBRE, zoneRouge: 9600, rupteur: 10000, finale: 2.444,
+      empattement: 1.444, angleColonne: 0.445, chasse: 0.1, rayonAvant: 0.300, rayonArriere: 0.317, reservoir: 18.5, scx: 0.415, freinAvant: 1150, freinArriere: 420,
+    } },
+  { ref: "ROADSTER", id: "burle_cr", nom: "Burle 1000 Café", categorie: "Café racer", architecture: "V-Twin 72° 996 cm³", description: "Demi-carénage à deux phares ronds, selle monoplace à dosseret et bracelets : la même mécanique, le buste couché et 235 km/h.", ch: 100, masse: 223, grip: 0.99,
+    visuel: { style: "roadster", couleur: 0xee8a12, accent: 0x17191f, jantes: 0x3a3c42, piloteCouleur: 0x1d1f24 },
+    plus: { ...V72, couple: V72_LIBRE, zoneRouge: 9600, rupteur: 10000, finale: 2.444,
+      empattement: 1.455, angleColonne: 0.428, chasse: 0.097, rayonAvant: 0.300, rayonArriere: 0.317, reservoir: 18.5, scx: 0.385, freinAvant: 1190, freinArriere: 420,
+    } },
+  { ref: "ROADSTER", id: "burle_sc", nom: "Burle 1000 Terre", categorie: "Scrambler", architecture: "V-Twin 72° 996 cm³", description: "Roues à rayons, grand guidon, pot relevé à droite et moteur assagi à 85 ch : du couple dès 2 500 tr/min, sur la route comme sur les chemins.", ch: 85, masse: 225, grip: 0.95,
+    visuel: { style: "roadster", couleur: 0xd9651c, accent: 0xc3c7cc, jantes: 0xb9bdc2, piloteCouleur: 0x4b3d30 },
+    plus: { ...V72, couple: [[0, 42], [1500, 69], [2500, 82], [4000, 88], [6000, 90], [7000, 84], [7500, 79.5], [8300, 66], [9200, 40]], zoneRouge: 8800, rupteur: 9200, finale: 2.444, adherenceTerre: 0.55,
+      empattement: 1.49, cgHauteur: 0.63, cgArriere: 0.69, angleColonne: 0.445, chasse: 0.102, rayonAvant: 0.332, rayonArriere: 0.321, reservoir: 14.5, scx: 0.5, freinAvant: 1120, freinArriere: 400,
+    } },
+  { ref: "ROADSTER", id: "burle_ss", nom: "Burle 1000 Ville", categorie: "Scrambler", architecture: "V-Twin 72° 996 cm³", description: "Le châssis sportif sous l'allure du scrambler : jantes de 17 pouces, deux silencieux superposés à droite et 100 ch pour filer entre deux feux.", ch: 100, masse: 215, grip: 0.98,
+    visuel: { style: "roadster", couleur: 0xf3c31a, accent: 0x17181c, jantes: 0x17181b, piloteCouleur: 0x262930 },
+    plus: { ...V72, couple: V72_ROND, zoneRouge: 9300, rupteur: 9700, finale: 2.444,
+      empattement: 1.465, angleColonne: 0.43, chasse: 0.099, rayonAvant: 0.300, rayonArriere: 0.317, reservoir: 14.5, scx: 0.535, freinAvant: 1150, freinArriere: 420,
+    } },
+  { ref: "ROADSTER", id: "burle_mn", nom: "Burle 1000 Minuit", categorie: "Roadster", architecture: "V-Twin 72° 996 cm³", description: "Réservoir d'aluminium brossé aux soudures apparentes, selle étroite gansée de rouge et collecteurs percés qui montent jusqu'à deux gros silencieux sous la selle.", ch: 98, masse: 220, grip: 1,
+    visuel: { style: "roadster", couleur: 0xc4c8cc, accent: 0x17181c, jantes: 0x17181b, piloteCouleur: 0x1d1f24 },
+    plus: { ...V72, couple: V72_ROND, zoneRouge: 9300, rupteur: 9700, finale: 2.278,
+      empattement: 1.475, angleColonne: 0.431, chasse: 0.098, rayonAvant: 0.300, rayonArriere: 0.317, reservoir: 21, scx: 0.435, freinAvant: 1170, freinArriere: 420,
+    } },
+  { ref: "ROADSTER", id: "burle_gn", nom: "Burle 1000 Gravenoire", categorie: "Café racer", architecture: "V-Twin 72° 996 cm³", description: "Série limitée habillée pour la piste : tête de fourche ronde, flancs noir mat à ouïes, fourche dorée et étriers rouges autour du même V-twin.", ch: 100, masse: 214, grip: 1.03,
+    visuel: { style: "roadster", couleur: 0x24262b, accent: 0xb9bdc2, jantes: 0x17181b, piloteCouleur: 0x1d1f24 },
+    plus: { ...V72, couple: V72_ROND, zoneRouge: 9300, rupteur: 9700, finale: 2.278,
+      empattement: 1.475, angleColonne: 0.431, chasse: 0.098, rayonAvant: 0.300, rayonArriere: 0.317, reservoir: 21, scx: 0.35, freinAvant: 1230, freinArriere: 420,
     } },
   // Six électriques de plus : couple au moteur, démultiplication fixe ; le moteur-roue est rendu par sa démultiplication équivalente.
   { ref: "MOTO_ELEC", id: "klassiker", nom: "Klassiker 9", categorie: "Électrique", architecture: "Électrique 29 ch", description: "Roadster néo-rétro suédois au moteur logé dans la roue arrière : ni chaîne ni boîte, toute sa poussée dès l'arrêt et une ville avalée en silence.", ch: 29, masse: 160, grip: 1.0,

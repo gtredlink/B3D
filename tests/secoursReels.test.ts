@@ -9,7 +9,7 @@ import { genererMonde, construireCarteMonde } from "../src/carte/mondeProcedural
 import { telechargerCarteReelle } from "../src/carte/mondeReel.ts";
 import { ChronoCircuit, projeterCircuit } from "../src/chrono.ts";
 import { ENTREE, cheminCircuit, cheminReseau, lieuCircuit, lieuReseau, postes } from "../src/secoursChemins.ts";
-import { DELAI, delaiDepanneuse, gravite, intervenants, LIMITE_CIRCUIT, PRESENTES, SecoursReels, signaux } from "../src/secoursReels.ts";
+import { DELAI, delaiDepanneuse, gravite, intervenants, LIMITE, PRESENTES, SecoursReels, signaux } from "../src/secoursReels.ts";
 import { TraficCircuit } from "../src/traficCircuit.ts";
 import { TraficReseau } from "../src/trafic.ts";
 
@@ -23,7 +23,7 @@ function routier(nom: string, n: number, leger = false, usagers = 60) {
   t.erreurs = 1; t.secours = true; t.regler(usagers, p.x, p.z); const s = new SecoursReels(lieuReseau(t, d.garages, () => [], () => j, () => {}), 7);
   const es = t.usagers.filter((o: any) => o.dl < 1.05 && o.dL > 1.8 && o.dL < 2.7).slice(0, n);
   es.forEach((o: any, m: number) => { const e = t.etats[t.usagers.indexOf(o)], c = t.surRoute(idx, 1, S + m * 4.9, t.decalage(idx, 0) - m * 0.9); Object.assign(e, { route: idx, s: S + m * 4.9, engage: false, sommeil: 0 }); o.sens = 1; t.choisirSortie(o, e); Object.assign(o, { x: c.x, z: c.z, y: p.y, cap: c.cap + (leger ? 0.15 : 0.5 - m), vx: 0, vz: 0, w: 0, vit: 0, libre: 1, immobile: !leger, epave: 60, vol: undefined }); });
-  const pas = () => { t.barrages = s.corps; t.pas(DT, j, () => 0); s.pas(DT, [temoin(j)]); };
+  const pas = () => { t.barrages = s.corps; t.sirenes = s.prioritaires.map((c) => c.corps); t.lignesSecours = s.lignes; t.pas(DT, j, () => 0); s.pas(DT, [temoin(j)]); };
   return { t, s, es, j, p, pas };
 }
 
@@ -49,13 +49,15 @@ test("secours : postes intermédiaires sur les seules boucles longues", () => {
 });
 test("secours : un accrochage léger se range et repart sans personne", () => {
   const q = routier("vallee-no-a1", 1, true), o = q.es[0]; let camion = false, t = 0; while (o.libre && t < 90) { q.pas(); camion ||= q.s.camions.length > 0; t += DT; }
-  assert.ok(t > 8 && t < 60, `reparti après ${t.toFixed(0)} s`); assert.equal(camion, false); for (let k = 0; k < 5 / DT; k++) q.pas(); assert.equal(q.s.scenes.length, 0); assert.ok(!o.suivi);
+  assert.ok(t > 8 && t < 60, `reparti après ${t.toFixed(0)} s`); assert.equal(camion, false); for (let k = 0; k < 5 / DT; k++) q.pas(); assert.ok(!o.suivi);
+  // Un autre accident, entre d'autres conducteurs, ouvre sa propre scène : aucune ne doit plus tenir celui-ci.
+  assert.ok(!q.s.scenes.some((sc) => sc.dossiers.some((x) => x.o === o)), "la scène de l'accrochage est close");
 });
 for (const [nom, n] of [["ville2-o", 1], ["vallee-no-a1", 2]] as const) test(`secours : ${n} épave${n > 1 ? "s" : ""} enlevée${n > 1 ? "s" : ""} par la route, personne n'est bloqué pour de bon (${nom})`, () => {
   const q = routier(nom, n); let t = 0, presents = 0, pire = 0, vu = false; const arret = new Map<number, number>();
   // Un autre accident, plus tard et ailleurs, ouvre sa propre scène : seule la nôtre compte.
   let notre: unknown = null; while (t < 400 && (t < 4 || q.s.scenes.includes(notre as never))) {
-    q.pas(); t += DT; notre ??= q.s.scenes[0] ?? null; presents = Math.max(presents, q.s.camions.filter((c) => c.etat !== "repart").length); if (q.s.scenes[0]?.triangle) vu = true;
+    q.pas(); t += DT; notre ??= q.s.scenes[0] ?? null; presents = Math.max(presents, q.s.camions.filter((c) => c.etat !== "repart" && c.service === "depanneuse").length); if (q.s.scenes[0]?.triangle) vu = true;
     if (t < 110) for (const o of q.es) assert.ok(o.libre > 0, "l'épave attend sa dépanneuse");
     for (const c of q.s.posees) if (c.depuis < 0.1 && c.etat === "route") assert.ok(Math.hypot(c.corps.x - q.j.x, c.corps.z - q.j.z) > 120, "apparue sous les yeux du joueur");
     q.t.usagers.forEach((o: any, i: number) => { if (o.libre || Math.hypot(o.x - q.p.x, o.z - q.p.z) > 120) { arret.delete(i); return; } const m = o.vit < 0.4 ? (arret.get(i) ?? 0) + DT : 0; arret.set(i, m); pire = Math.max(pire, m); });
@@ -97,7 +99,7 @@ test("secours : sur circuit, tout est nettoyé d'office au bout de dix minutes, 
     if (t > 400 && !second) { second = true; const o = q.t.usagers.find((u) => !u.libre && u.dL < 2.7)!; Object.assign(o, { x: q.o.x + 3, z: q.o.z + 3, y: q.o.y, vx: 0, vz: 0, w: 0, vit: 0, libre: 3, immobile: true }); }
     q.o.choc = 20; // on continue de taper dedans
   }
-  assert.ok(Math.abs(t - LIMITE_CIRCUIT) < 5, `${t.toFixed(0)} s`); assert.equal(q.s.camions.length, 0); assert.equal(q.t.usagers.filter((u) => u.suivi || u.porte).length, 0); assert.ok(q.nets() >= 1); assert.deepEqual(q.tem, avant, "le véhicule du joueur n'a pas bougé");
+  assert.ok(Math.abs(t - LIMITE) < 5, `${t.toFixed(0)} s`); assert.equal(q.s.camions.length, 0); assert.equal(q.t.usagers.filter((u) => u.suivi || u.porte).length, 0); assert.ok(q.nets() >= 1); assert.deepEqual(q.tem, avant, "le véhicule du joueur n'a pas bougé");
 });
 test("secours : sur circuit, toutes les voies d'accès servent, et la dépanneuse entre hors de vue à un kilomètre au plus", () => {
   assert.deepEqual(postes(20800, 300, [1500, 3100, 9000]), [300, 1500, 3100, 9000]); assert.equal(postes(2400, 300, [900]).length, 1);

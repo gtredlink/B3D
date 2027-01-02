@@ -37,7 +37,7 @@ import { DecorReel } from "./renduReel.ts";
 import { DecorExplo } from "./explo/renduExplo.ts";
 import { DecorPeage } from "./explo/renduPeage.ts";
 import { MarquesNettes } from "./explo/marquesNettes.ts";
-import { CASES_FACADE } from "./explo/bati.ts";
+import { eclairerFacades, estMatiereFacades, libererFacades, matiereFacades } from "./explo/facades.ts";
 import type { DecorRoutier, NoeudMonde, SchemaCarrefour, SegmentRail, BatimentMonde, Biome, Carte, DonneesMonde, SurfaceRoute, TronconRoute } from "./types.ts";
 import { ecartMats } from "./types.ts";
 import { limiterArbres, petitsDetails, PIED_ARBRE, ranger, VUE_ARBRES } from "../retroviseurs.ts";
@@ -52,7 +52,7 @@ const MAX_CHUNKS_CACHE = 110;
 
 /** Matériau commun à tous les maillages d'Atelier (formes.ts) : il survit aux changements de monde. */
 const MATIERE_PARTAGEE = new Atelier().boite([1, 1, 1], [0, 0, 0], 0).maillage().material;
-const materiauPartage = (m: THREE.Material) => m === MATIERE_PARTAGEE;
+const materiauPartage = (m: THREE.Material) => m === MATIERE_PARTAGEE || estMatiereFacades(m);
 /** Profil d'une lisse à deux ondes : [saillie vers la chaussée, hauteur], face avant puis dos. */
 const PROFIL_LISSE: readonly [number, number][] = [
   [0, 0.76], [0.075, 0.70], [0.075, 0.655], [0.01, 0.605], [0.075, 0.555], [0.075, 0.51], [0, 0.45], [-0.02, 0.45], [-0.02, 0.76],
@@ -291,7 +291,6 @@ function texturesFacade(): { jour: THREE.CanvasTexture; nuit: THREE.CanvasTextur
     j.fillStyle = "rgba(120,112,100,0.14)";
     j.fillRect(x, y, 1, T);
     const volet = rnd() < 0.14, balcon = rnd() < 0.24, large = rnd() < 0.3;
-    CASES_FACADE[ty * N + tx] = { large, clos: volet };
     const fx = x + (large ? 13 : 18), fw = large ? 38 : 28, fy = y + 11, fh = balcon ? 40 : 34;
     // Encadrement clair, puis vitrage ou volets clos
     j.fillStyle = "#f5f2ea";
@@ -2211,7 +2210,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   *etapesExplo(): Etapes {
     yield* this.construireFeux(); this.repartirSecteurs();
     for (const s of this.secteurs.values()) yield* this.batirSecteur(s);
-    this.explo = new DecorExplo(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreReel });
+    this.explo = new DecorExplo(this.donnees, { facade: matiereFacades(), rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, bitume: this.matRoutes.bitume, arbre: this.geoArbreReel });
     this.groupe.add(this.explo.groupe); yield* this.explo.etapes();
     for (const g of this.donnees.peages ?? []) { yield; const d = new DecorPeage(g, this.carte.hauteurSol); this.peages.push(d); this.groupe.add(d.groupe); }
   }
@@ -2221,7 +2220,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
   aOrner(x: number, z: number, vx: number, vz: number) { return this.explo?.aOrner(x, z, vx, vz) ?? null; }
 
   private construireReel() {
-    this.reel = new DecorReel(this.donnees, { facade: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreReel, pin: this.geoPinSobre });
+    this.reel = new DecorReel(this.donnees, { facade: matiereFacades(), vitres: this.matFacade, rdc: this.matRdc, decor: this.matDecor, vegetation: this.matVeg, arbre: this.geoArbreReel, pin: this.geoPinSobre });
     this.circuit = new DecorCircuit(this.donnees, this.carte); this.groupe.add(this.reel.groupe, this.circuit.groupe);
   }
 
@@ -2406,7 +2405,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
     this.concessions?.nuit(nuit);
     if (astre) for (const m of this.eaux()) (m.uniforms.uSoleil.value as THREE.Vector3).copy(astre).normalize();
     this.matFacade.emissiveIntensity = nuit * 0.8 * (0.12 + 0.88 * foyers(heure));
-    this.fonds?.mettreNuit(nuit, heure);
+    eclairerFacades(this.matFacade.emissiveIntensity); this.fonds?.mettreNuit(nuit, heure);
     this.matRdc.emissiveIntensity = nuit * 0.4 * vitrines(heure);
     const t = 0.42 + 0.58 * nuit;
     this.matTetes.color.setRGB(t, t * 0.94, t * 0.72);
@@ -2432,7 +2431,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
   /** Libère toutes les ressources GPU du monde : chunks, routes, ouvrages, bâtiments, stations, garages, relais, lieux. */
   dispose() {
-    this.fil?.fermer(); this.fil = null;
+    this.fil?.fermer(); this.fil = null; if (!this.partage) libererFacades();
     this.concessions?.vider(); for (const p of this.peages) { this.groupe.remove(p.groupe); p.dispose(); } this.peages = [];
     // Tuile d'une zone glissante : ce qu'elle emprunte ne lui appartient pas.
     const communs = new Set<unknown>(this.partage ? [...Object.values(this.partage), ...Object.values(this.partage.matRoutes), ...this.partage.materiauxDispose] : []);

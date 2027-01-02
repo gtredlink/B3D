@@ -12,10 +12,10 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 /** Début doux et fin posée : un même geste du doigt change peu la dose aux deux bouts de la course, là où se jouent le filet de gaz et la limite du pneu. `p` : douceur du début. */
 const courbe = (x: number, p: number, d = 1) => { const c = 0.5 * x ** p + 0.5 * x * x * (3 - 2 * x); return d <= 1 ? x + (c - x) * d : c ** (1 + 0.7 * (d - 1)); };
 /** Progressivité choisie par le joueur : 0 proportionnelle au doigt, 1 conseillée, 2 très douce au début. */
-export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché ; à 0 elle garde son angle. */ retour: number; /** Bascule d'une moto quand on pousse le stick : 0 au neutre, 1 la plus douce, -1 la plus vive. */ douceur: number; /** Voiture : braquage adouci, 0 le plus vif. */ braque: number; /** Voiture : retour du volant lâché, 1 naturel, 2 immédiat, 0 très lent. */ rend: number }
+export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché ; à 0 elle garde son angle. */ retour: number; /** Bascule d'une moto quand on pousse le stick : 0 au neutre, 1 la plus douce, -1 la plus vive. */ douceur: number; /** Braquage d'une voiture : 0 au neutre, 1 le plus doux, -1 le plus vif. */ braque: number; /** Voiture : retour du volant lâché, 1 naturel, 2 immédiat, 0 très lent. */ rend: number }
 export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1, douceur: 0, braque: 0, rend: 1 };
 /** Garde des valeurs utilisables, quoi que contienne le stockage. */
-export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0, 2), douceur: n(r.douceur, -1, 1, 0), braque: n(r.braque, 0, 1, 0), rend: n(r.rend, 0, 2) }; };
+export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0, 2), douceur: n(r.douceur, -1, 1, 0), braque: n(r.braque, -1, 1, 0), rend: n(r.rend, 0, 2) }; };
 /** Course de gâchette vers dose de gaz : petite zone morte, puis début doux, fond avant la butée. */
 export const doserGachette = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.9), 1.6, d));
 /** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */
@@ -27,8 +27,11 @@ export const assagir = (u: number) => { const t = Math.min(1, Math.max(0, (Math.
 export const doserStick = (v: number, sens = 1, u = 0) => { const x = Math.min(1, Math.max(0, Math.abs(v) - 0.1) / 0.86); return Math.sign(v) * x ** ((2.1 + 0.8 * assagir(u)) / sens); };
 /** Curseur tactile et inclinaison : même principe, plus léger, le geste étant déjà ample. */
 export const calmerDirection = (x: number, u: number) => Math.sign(x) * Math.abs(x) ** (1 + 0.3 * assagir(u));
-/** Vitesse de la main (1/s) vers le braquage puis au retour, à la manette. */
-export const mainStick = (sens: number, u: number): [number, number] => [(3.6 + 2 * sens) * (1 - 0.4 * assagir(u)), 7 * (1 - 0.15 * assagir(u))];
+/** Vitesse de la main (1/s) vers le braquage puis au retour, à la manette. `braque` négatif (voiture réglée plus vive) : la main suit le stick jusqu'à vingt fois plus vite. */
+export const mainStick = (sens: number, u: number, braque = 0): [number, number] => {
+  const vif = braque < 0 ? 20 ** -braque : 1;
+  return [(3.6 + 2 * sens) * (1 - 0.4 * assagir(u)) * vif, 7 * (1 - 0.15 * assagir(u)) * vif];
+};
 /**
  * Frein au clavier sur un modèle sans antiblocage : la touche est tout ou rien, la main ne l'est pas. Elle va au plus fort de ce qui tient sans bloquer (`tenable`),
  * puis, en voiture, se crispe si l'on insiste plus d'une seconde et demie : les roues finissent par bloquer. Relâcher un instant suffit à les libérer.

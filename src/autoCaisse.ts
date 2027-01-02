@@ -98,12 +98,14 @@ export function assembler(m: Mesures, couleur: number, q = 1, o: Options = {}): 
     porte(zPorte, zMontant, true);
     if (t.portes === 4) porte(zMontant, zPorteAr, false);
   }
-  so.ouvrant([(k) => c.zAv + t.aAv * 0.22 - v()[k + 7], (k) => v()[k + 7] - (c.zBaie - 0.04), (k) => 0.05 - v()[k + 8]], dessus, JEU, (k) => { so.p[k] = P.CAPOT; });
+  so.ouvrant([(k) => c.zAv + t.aAv * 0.22 - v()[k + 7], (k) => v()[k + 7] - (c.zBaie - 0.04), (k) => 0.05 - v()[k + 8]], dessus, JEU, (k) => { so.p[k] = P.CAPOT; }, portraitDe(m)?.capotAiles ? null : undefined);
   if (t.corps === "tricorps" || decouvert) so.ouvrant([(k) => c.zPied + 0.05 - v()[k + 7], (k) => v()[k + 7] - (c.zAr - 0.13), (k) => 0.06 - v()[k + 8]], dessus, JEU, (k) => { so.p[k] = P.COFFRE; });
   // Phares escamotables : trappes affleurantes sur le capot (mx, hachi).
   if (t.optique === "escamotable" && t.corps !== "barquette") {
     const tr = portraitDe(m)?.trappes, x0 = tr?.[2] ?? m.l * 0.24, x1 = tr?.[3] ?? m.l * 0.42, z0 = c.zAv + (tr?.[0] ?? t.aAv * 0.24), z1 = tr ? c.zAv + tr[1] : z0 + 0.24;
-    so.ouvrant([(k) => z0 - v()[k + 7], (k) => v()[k + 7] - z1, (k) => x0 - v()[k], (k) => v()[k] - x1], dessus, JEU, (k) => { so.p[k] = P.CAPOT; });
+    const zm = (z0 + z1) / 2, xm = (x0 + x1) / 2, rz = (z1 - z0) / 2, rx = (x1 - x0) / 2;
+    const ovale = Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2, nx = Math.cos(a) / rx, nz = Math.sin(a) / rz, n = Math.hypot(nx, nz); return (k: number) => ((v()[k] - xm) * nx + (v()[k + 7] - zm) * nz - 1) / n; });
+    so.ouvrant(portraitDe(m)?.trappesOvales ? ovale : [(k) => z0 - v()[k + 7], (k) => v()[k + 7] - z1, (k) => x0 - v()[k], (k) => v()[k] - x1], dessus, JEU, (k) => { so.p[k] = P.CAPOT; });
   }
   for (const [r, sens, piece] of [[carene.p.roues[0], -1, P.PC_AV], [carene.p.roues[1], 1, P.PC_AR]] as const) {
     const jb = portraitDe(m)?.bouclier?.[sens < 0 ? 0 : 1], bout = sens < 0 ? c.zAv : c.zAr;

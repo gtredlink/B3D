@@ -8,6 +8,7 @@ import { Bouche } from "./flammes.ts";
 import { ACIER, ALU, CARBONE, CHROME, DISQUE, FONTE, Forge, GOMME, NOIRBRILLANT, NOIRMAT, OR, PLASTIQUE, MIROIR, anodise, lisser, matiere, place, type Matiere, type P3 } from "./motoFormes.ts";
 import type { Gabarit } from "./motoGabarit.ts";
 import { COURBE, TE_BAS } from "./motoPli.ts";
+import { silencieuxLigne } from "./motoSilencieux.ts";
 import { ficheTableau, vitres } from "./motoTableau.ts";
 
 const TAU = Math.PI * 2;
@@ -126,20 +127,22 @@ export function fourcheHaut(F: Forge, G: Gabarit) {
   else { const yb = Math.max(0.085, gy - (genre === "sm" || genre === "trail" ? 0.07 : genre === "retro" || genre === "scrambler" ? 0.075 : 0.045)), zb = 0.03; pts = [[0, yb, zb], [0.085, yb, zb], [gx * 0.52, gy - 0.012, gz * 0.42 + zb * 0.5], [gx * 0.8, gy, gz * 0.82], [gx, gy, gz]]; }
   dir.set(...pts[pts.length - 1]).sub(new THREE.Vector3(...pts[pts.length - 2])).normalize();
   const le = (k: number, d: P3 = [0, 0, 0]): P3 => [g.x + dir.x * k + d[0], g.y + dir.y * k + d[1], g.z + dir.z * k + d[2]];
+  const levier = () => F.de(chr ? CHROME : anodise(0x26272c)).tube([le(-0.15, [0, 0, -0.018]), le(-0.1, [0, -0.004, -0.05]), le(-0.005, [0, -0.008, -0.047])], [0.007, 0.005, 0.0042], { n: 6, sub: 3 });
+  if (G.robotisee) levier(); // frein seul, à droite
   F.sym(() => {
     F.de(noirGuidon).tube(pts, 0.0115, { n: 8, sub: 4, bouts: false });
     if (bracelets) F.de(ALU).barre([xT, gy + 0.045, 0], [xT, gy + 0.015, 0], 0.034, 0.034, 12);
     else F.de(tes).barre([0.05, 0.05, 0.02], [0.05, pts[0][1] + 0.012, pts[0][2]], 0.016, 0.02, 8);
     F.de(GOMME).barre(le(-0.118), le(0.004), 0.0172, 0.0172, 10).de(chr ? CHROME : ALU).barre(le(0.004), le(0.024), 0.016, 0.013, 10);
     // Levier, cocotte, commodo.
-    F.de(chr ? CHROME : anodise(0x26272c)).tube([le(-0.15, [0, 0, -0.018]), le(-0.1, [0, -0.004, -0.05]), le(-0.005, [0, -0.008, -0.047])], [0.007, 0.005, 0.0042], { n: 6, sub: 3 });
+    if (!G.robotisee) levier();
     F.de(PLASTIQUE).galet([0.04, 0.032, 0.042], le(-0.145), [0, 0, 0], 0.01, 2);
     if (genre === "trail" || genre === "sm") {
       // Protège-mains.
       const c = genre === "sm" && G.f.id !== "chacal" && G.f.id !== "hyper950" ? C.corps : PLASTIQUE;
       F.de(c).voile([[le(-0.15, [0, 0.035, -0.035]), le(-0.07, [0, 0.04, -0.075]), le(0.02, [0, 0.03, -0.03])], [le(-0.15, [0, -0.005, -0.06]), le(-0.07, [0, -0.005, -0.095]), le(0.03, [0, -0.005, -0.035])], [le(-0.15, [0, -0.045, -0.035]), le(-0.07, [0, -0.05, -0.07]), le(0.02, [0, -0.04, -0.02])]], { sub: 3 });
     }
-    if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro" && G.variante !== "cafe" && G.f.id !== "mono500") {
+    if (genre !== "sport" && genre !== "gt" && G.variante !== "enduro" && G.variante !== "cafe" && G.f.id !== "mono500" && G.retros?.h !== 0) {
       // Rétroviseur sur tige.
       const b = le(-0.15, [0, 0.012, -0.012]), h = G.retros ? G.retros.h : chr ? (G.f.id === "coyote" ? 0.075 : 0.115) : G.f.visuel.style === "mt" ? 0.06 : 0.095, t: P3 = [b[0] + 0.05, b[1] + h, b[2] - 0.005];
       const mr = chr ? (G.f.id === "coyote" ? NOIRMAT : CHROME) : NOIRMAT;
@@ -450,6 +453,7 @@ export function echappement(F: Forge, G: Gabarit, ports: P3[]) {
   if (pot === "aucun" || !ports.length) return;
   const rc = ports.length >= 3 ? 0.0165 : ports.length === 2 ? 0.02 : 0.023, yBas = 0.19;
   const sil = (a: P3, b: P3, r0: number, r1: number, coul: Matiere, o: { ex?: number; bout?: Matiere; n?: number } = {}) => {
+    if (G.f.echappement) return silencieuxLigne(F, G.f.echappement, a, b, r0, r1);
     const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = d.length(), u = d.clone().normalize(), pt = (t: number): P3 => [a[0] + d.x * t, a[1] + d.y * t, a[2] + d.z * t];
     F.bouches.push(new Bouche(b[0] + u.x * 0.014, b[1] + u.y * 0.014, b[2] + u.z * 0.014, r1 * 0.62, u));
     F.de(coul).tube([pt(0), pt(0.1), pt(0.5), pt(0.93), pt(1)], [r0 * 0.6, r0, (r0 + r1) / 2 * 1.03, r1, r1 * 0.92], { n: o.n ?? 14, sub: 3, ex: o.ex });
@@ -653,12 +657,14 @@ export function cadre(F: Forge, G: Gabarit, propre?: { principal?: () => void; b
   });
   // Platines et repose-pieds, sélecteur et pédale de frein.
   const [px, py, pz] = G.pied, dz = G.platine ?? 0, platine = G.teintes?.platine ?? (chr ? CHROME : genre === "sport" ? ALU : matiere(0x2a2c31, 0.4, 0.6));
+  const pedale = () => F.de(platine).tube([[px - 0.05, py - 0.005, pz - 0.01], [px - 0.045, py - 0.03, pz - 0.14], [px - 0.01, py - 0.03, pz - 0.15]], 0.006, { n: 6, sub: 2 });
+  if (G.robotisee) pedale(); // frein seul, à droite
   if (!G.scooter) F.sym(() => {
     if (G.rigide) void 0; // repose-pied tubulaire dessiné avec le cadre
     else if (genre === "custom") F.de(CHROME).barre([0.12, py + 0.01, pz + 0.02], [px + 0.06, py, pz], 0.012, 0.012, 8);
     else F.de(platine).plaque([[pz - 0.06, py + 0.07], [pz + 0.02, py + 0.09], [pz + 0.05, py + 0.0], [pz + 0.0, py - 0.03], [0.2 + dz, 0.4], [0.15 + dz, 0.44]], 0.15, 0.012, 0.004);
     F.de(chr ? GOMME : ALU).barre([px - 0.055, py, pz], [px + 0.045, py, pz], 0.012, 0.012, 8);
-    F.de(platine).tube([[px - 0.05, py - 0.005, pz - 0.01], [px - 0.045, py - 0.03, pz - 0.14], [px - 0.01, py - 0.03, pz - 0.15]], 0.006, { n: 6, sub: 2 });
+    if (!G.robotisee) pedale();
     if (!propre && genre !== "custom" && genre !== "sm" && G.variante !== "bobber") {
       // Repose-pieds passager.
       const zp = pz + 0.27, yp = py + 0.07;

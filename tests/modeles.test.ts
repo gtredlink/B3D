@@ -546,7 +546,7 @@ test("conducteur : jambes entières, du siège au plancher, genoux dans l'habita
 });
 
 test("sorties d'échappement : nombre cohérent avec le moteur et la fiche", () => {
-  const attendu: Record<string, number> = { cantata: 4, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, isar321: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2, sorano2000: 2 };
+  const attendu: Record<string, number> = { cantata: 4, selkie42: 2, ravenscar: 4, selkie_r: 4, maelstrom: 2, bramwell_s: 4, belgrave: 2, tirreno_s: 2, sirio_v6: 2, griffe19: 2, tarn1800: 1, tarn16s: 2, tarn28: 2, tarn32: 2, grenadine16: 1, isar23: 2, isar321: 2, kaminari: 1, godai34: 1, saetta: 1, raiden: 2, groupeb: 1, chamois: 1, shizuku: 0, shizuku_r: 0, shizuku2: 0, shizuku3: 0, yamaneko: 0, heritage: 2, sorano2000: 2 };
   for (const [id, n] of Object.entries(attendu)) {
     const f = VOITURES.find((v) => v.id === id)!, ca = assembler({ id, carrosserie: f.visuel.carrosserie, signature: f.visuel.signature, L: f.longueur, l: f.largeur, h: f.visuel.hauteur, emp: f.empattement, r: f.rayonRoue, electrique: f.electrique }, f.visuel.couleur, 1);
     assert.equal(ca.bouches?.length ?? 0, n, `${id} : sorties d'échappement`);

@@ -12,7 +12,7 @@ import { borne, lisse } from "./maths.ts";
 import { voixDe } from "../audio/voix.ts";
 
 /** À carburateur : rendement d'époque, mélange riche, et pas de coupure au lever de pied. */
-const CARBURATEUR = new Set(["cantata", "chamois", "berlinette", "bronco68", "kitsune_240"]);
+const CARBURATEUR = new Set(["cantata", "chamois", "berlinette", "bronco68", "kitsune_240", "selkie42"]);
 
 export interface FicheConso {
   id: string; architecture: string; consoSpecifique: number; ralenti: number;

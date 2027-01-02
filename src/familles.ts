@@ -159,8 +159,19 @@ export const FAMILLES: Record<Genre, Record<string, Famille>> = {
     endurance: { nom: "Boxer VIII", version: "Biturbo hybride 711", rang: 6, caisse: "Coupé", sport: true, zeroCent: 2.5, conso: 11.7 },
   },
   moto: {
-    mesange_mt18: { nom: "Mésange 700", version: "2018 à 2020, 75 ch", rang: 1, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.3 },
-    mesange_mt: { nom: "Mésange 700", version: "Depuis 2021, 73 ch", rang: 2, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.2 },
+    mesange_mt14: { nom: "Mésange 700", version: "2014 à 2017, 75 ch", rang: 1, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.3 },
+    mesange_mt18: { nom: "Mésange 700", version: "2018 à 2020, 75 ch", rang: 2, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.3 },
+    mesange_mt: { nom: "Mésange 700", version: "2021 à 2024, 73 ch", rang: 3, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.2 },
+    mesange_mt25: { nom: "Mésange 700", version: "Depuis 2025, 73 ch", rang: 4, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.2 },
+    mesange_mt25a: { nom: "Mésange 700", version: "Depuis 2025, 73 ch", rang: 4, boite: "Robotisée 6", zeroCent: 3.8, conso: 4.2 },
+    tiercelet650: { nom: "Tiercelet 650", version: "2019 à 2023, 95 ch", rang: 1, boite: "Manuelle 6", zeroCent: 3.8, conso: 4.9 },
+    tiercelet650_24: { nom: "Tiercelet 650", version: "Depuis 2024, 95 ch", rang: 2, boite: "Embrayage piloté 6", zeroCent: 3.8, conso: 4.9 },
+    burle_rs: { nom: "Burle 1000", version: "Nue", rang: 1, boite: "Manuelle 6", zeroCent: 3.3, conso: 6.5, vedette: true },
+    burle_cr: { nom: "Burle 1000", version: "Café", rang: 2, boite: "Manuelle 6", zeroCent: 3.4, conso: 6.5 },
+    burle_sc: { nom: "Burle 1000", version: "Terre", rang: 3, boite: "Manuelle 6", zeroCent: 3.7, conso: 5.4 },
+    burle_ss: { nom: "Burle 1000", version: "Ville", rang: 4, boite: "Manuelle 6", conso: 7 },
+    burle_mn: { nom: "Burle 1000", version: "Minuit", rang: 5, boite: "Manuelle 6", zeroCent: 3.8, conso: 6.9 },
+    burle_gn: { nom: "Burle 1000", version: "Gravenoire", rang: 6, boite: "Manuelle 6", sport: true },
   },
 };
 

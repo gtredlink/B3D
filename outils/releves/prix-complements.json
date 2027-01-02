@@ -155,6 +155,17 @@
   }
  },
  "moto": {
-  "mesange_mt18": { "debut": 2018, "fin": 2020, "neuf": null, "bas": 3700, "moyen": 4600, "haut": 5600, "kmBas": 45000, "kmHaut": 7000 }
+  "burle_rs": { "debut": 1999, "fin": 2009, "neuf": null, "bas": 3200, "moyen": 4300, "haut": 5600, "kmBas": 70000, "kmHaut": 20000 },
+  "burle_cr": { "debut": 2000, "fin": 2009, "neuf": null, "bas": 3900, "moyen": 5200, "haut": 6700, "kmBas": 60000, "kmHaut": 15000 },
+  "burle_sc": { "debut": 2001, "fin": 2009, "neuf": null, "bas": 3600, "moyen": 4800, "haut": 6200, "kmBas": 65000, "kmHaut": 18000 },
+  "burle_ss": { "debut": 2003, "fin": 2009, "neuf": null, "bas": 4300, "moyen": 5400, "haut": 6800, "kmBas": 60000, "kmHaut": 15000 },
+  "burle_mn": { "debut": 2004, "fin": 2009, "neuf": null, "bas": 6200, "moyen": 7400, "haut": 9200, "kmBas": 50000, "kmHaut": 10000 },
+  "burle_gn": { "debut": 2006, "fin": 2009, "neuf": null, "bas": 7800, "moyen": 9200, "haut": 12000, "kmBas": 40000, "kmHaut": 7000 },
+  "mesange_mt18": { "debut": 2018, "fin": 2020, "neuf": null, "bas": 3700, "moyen": 4600, "haut": 5600, "kmBas": 45000, "kmHaut": 7000 },
+  "tiercelet650": { "debut": 2019, "fin": 2023, "neuf": null, "bas": 5600, "moyen": 7000, "haut": 8300, "kmBas": 45000, "kmHaut": 4000 },
+  "tiercelet650_24": { "debut": 2024, "fin": null, "neuf": 9949, "bas": 7400, "moyen": 8300, "haut": 9300, "kmBas": 20000, "kmHaut": 1500 },
+  "mesange_mt14": { "debut": 2014, "fin": 2017, "neuf": null, "bas": 2900, "moyen": 3800, "haut": 4700, "kmBas": 55000, "kmHaut": 10000 },
+  "mesange_mt25": { "debut": 2025, "fin": null, "neuf": 7999, "bas": 6200, "moyen": 6900, "haut": 7600, "kmBas": 15000, "kmHaut": 1000 },
+  "mesange_mt25a": { "debut": 2025, "fin": null, "neuf": 8499, "bas": 6600, "moyen": 7300, "haut": 8100, "kmBas": 15000, "kmHaut": 1000 }
  }
 }

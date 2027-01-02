@@ -5,11 +5,14 @@
 /** Lignes d'échappement des motos : montage, retour à la ligne de série, devis, voix et sorties dessinées. */
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as THREE from "three";
 import { type FicheSonore, profilPourVehicule } from "../src/audio/moteurDsp.ts";
 import { LIGNES, LIGNES_POUR, monterLigne } from "../src/echappements.ts";
 import { appliquerPreparationMoto, GestionnaireGarage, lirePreparation } from "../src/garage.ts";
 import { ModeleMoto } from "../src/modeleMoto.ts";
+import { Forge, type P3 } from "../src/motoFormes.ts";
 import { MOTOS } from "../src/motos.ts";
+import { silencieuxLigne } from "../src/motoSilencieux.ts";
 import { accepterProjet, apercu, choixDe, choixOrigine, lignesProjet, nomLigne } from "../src/projetAtelier.ts";
 
 const stock = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
@@ -48,4 +51,16 @@ test("échappement : voix d'origine plus pleine et plus présente, sans souffle 
     assert.ok(b.gain > a.gain && b.bodyDb > a.bodyDb && b.freqPot < a.freqPot, id); assert.ok(b.souffle <= a.souffle && (b.metal ?? 0) === (a.metal ?? 0) && (b.grain ?? 0) === (a.grain ?? 0), id);
     for (const l of LIGNES_POUR[id]) { const m = new ModeleMoto(monterLigne(s, l)); m.dispose(); }
   }
+});
+
+test("échappement : chaque forme tient à la place du silencieux de série, sorties au bout, sans point perdu", () => {
+  const a: P3 = [0.1, 0.22, 0.17], b: P3 = [0.17, 0.33, 0.48], axe = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), l = axe.length(), u = axe.clone().normalize();
+  for (const [id, sorties] of [["skarabec", 2], ["frecciani", 1], ["kazemura", 1], ["corsanera", 2]] as const) {
+    const F = new Forge(); silencieuxLigne(F, id, a, b, 0.045, 0.06); assert.equal(F.bouches.length, sorties, id);
+    for (const q of F.bouches) assert.ok(new THREE.Vector3(q.x, q.y, q.z).distanceTo(new THREE.Vector3(...b)) < 0.065, `${id} : sortie loin du bout`);
+    const P = F.geometrie().getAttribute("position"), v = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(new THREE.Vector3(...a)); const t = v.dot(u), r = v.addScaledVector(u, -t).length(); assert.ok(t > -0.06 && t < l + 0.04 && r < 0.13, `${id} : point à ${t.toFixed(2)} m, ${r.toFixed(2)} m de l'axe`); }
+    assert.ok(F.triangles < 4000, `${id} : ${F.triangles} triangles`);
+  }
+  assert.deepEqual(Object.keys(LIGNES).sort(), ["corsanera", "frecciani", "kazemura", "skarabec"]);
 });

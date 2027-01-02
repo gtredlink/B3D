@@ -45,12 +45,12 @@ export const MOYENS: Record<Qualite, Moyens> = {
 /** Ce que le joueur a changé au préréglage. */
 export type Graphismes = Partial<Pick<Moyens, "brume" | "arbres" | "passants" | "usagers" | "usagerFin" | "ombresLoin">>;
 /** Curseurs de l'onglet Image. `sans` : au bout de la course, plus aucune limite. */
-export const CURSEURS_IMAGE: Record<Exclude<keyof Graphismes, "ombresLoin">, { nom: string; min: number; max: number; pas: number; unite: string; sans?: string }> = {
-  brume: { nom: "Distance d'affichage", min: 400, max: 3600, pas: 100, unite: " m" },
-  arbres: { nom: "Arbres visibles jusqu'à", min: 150, max: 2000, pas: 50, unite: " m", sans: "Tous" },
-  passants: { nom: "Piétons au plus", min: 0, max: 100, pas: 2, unite: "" },
-  usagers: { nom: "Véhicules au plus", min: 5, max: 60, pas: 5, unite: "" },
-  usagerFin: { nom: "Véhicules détaillés jusqu'à", min: 40, max: 400, pas: 20, unite: " m", sans: "Tous" },
+export const CURSEURS_IMAGE: Record<Exclude<keyof Graphismes, "ombresLoin">, { nom: string; aide: string; min: number; max: number; pas: number; unite: string; sans?: string }> = {
+  brume: { nom: "Distance d'affichage", aide: "À gauche, brume proche et image plus légère ; à droite, on voit plus loin", min: 400, max: 3600, pas: 100, unite: " m" },
+  arbres: { nom: "Arbres visibles jusqu'à", aide: "À gauche, arbres proches seulement ; à droite, jusqu'à l'horizon", min: 150, max: 2000, pas: 50, unite: " m", sans: "Tous" },
+  passants: { nom: "Piétons au plus", aide: "À gauche, moins de monde ; à droite, plus de piétons et plus de calcul", min: 0, max: 100, pas: 2, unite: "" },
+  usagers: { nom: "Véhicules au plus", aide: "À gauche, routes plus vides ; à droite, plus de circulation et plus de calcul", min: 5, max: 60, pas: 5, unite: "" },
+  usagerFin: { nom: "Véhicules détaillés jusqu'à", aide: "À gauche, les véhicules lointains sont simplifiés plus tôt ; à droite, plus tard", min: 40, max: 400, pas: 20, unite: " m", sans: "Tous" },
 };
 export function lireGraphismes(v: unknown): Graphismes {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, g: Graphismes = {};

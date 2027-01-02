@@ -2,6 +2,35 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
+## 0.1.85 (2 janvier 2027)
+
+- Erreur en pleine partie : le jeu remet à neuf ce qui peut l'être et repart au lieu de se figer ; la cause est gardée dans le fichier de diagnostic de l'onglet Aide.
+- Mésange 700 (2014) et Schakal 690 : compteur dégagé aussi, et contrôle plus serré sur toutes les motos.
+- Personnages redessinés : facettes franches, cheveux en volume, deux fois moins de calcul par passant.
+- Rétroviseurs extérieurs : coquille et glace refaites, plus aucune pièce ne traverse la glace.
+- Pilotes de circuit : qui prend un virage plus serré le paie en adhérence, comme le joueur.
+- Mésange 700 (2018) : la platine du phare ne traverse plus l'écran du compteur en vue casque.
+- Burn : à l'arrêt, gaz et frein ensemble, antipatinage coupé ou absent, la roue motrice brûle sa gomme sur place, à moto comme en voiture, quelle que soit la transmission. En voiture, un départ canon garde la priorité, même aides coupées. Antipatinage actif : le moteur est retenu.
+- Réglages : « Braquage de la voiture » va de 0 à 200 % comme les autres curseurs, 100 % au milieu pour la conduite habituelle ; plus à droite, à la manette, le volant suit le stick plus vite. Les réglages déjà enregistrés gardent leur effet. L'onglet Aide et le README expliquent chaque réglage.
+- Secours réels, accident grave sur la route : la police arrive d'abord et pose des cônes, puis les pompiers ou une ambulance, puis les dépanneuses, et la voirie balaie la chaussée avant que tout rouvre. Quatre véhicules de secours au plus à la fois. La circulation d'en face est arrêtée le temps de les laisser passer.
+- Secours réels sur circuit : une ambulance vient si le choc est très violent, deux si plusieurs voitures sont durement touchées, en moins d'une minute ; la dépanneuse enlève l'épave et nettoie. Jamais de police ni de pompiers sur la piste, et les véhicules ne stationnent plus à la voie de sortie.
+- Secours réels sur autoroute : un fourgon de patrouille part de l'aire la plus proche, arrive le premier, ferme la voie avec des cônes et un panneau à flèche lumineuse, nettoie, et repart le dernier.
+- Secours réels, signaux : gyrophares et sirène en route, gyrophares seuls une fois sur place ; dépanneuse, voirie et patrouille en orange, sans sirène. Les conducteurs se rangent et s'arrêtent pour laisser passer les sirènes.
+- Accidents sur la carte et le GPS : un triangle les signale sur la mini-carte et la grande carte ; s'il y en a un sur votre trajet, le GPS vous prévient et fait le tour quand c'est plus rapide que d'attendre.
+- Mode carrière, secours réels : gravement blessé, vous reprenez la route au garage le plus proche. Un seul encart annonce les jours d'hôpital, le prix des soins, le remorquage et la mission perdue ; les tarifs ne changent pas, et la police verbalise toujours avant.
+- Mésange 700 au complet : la première (2014 à 2017, phare en écu, platines claires, compteur à fond clair) et la dernière (depuis 2025, fourche inversée, freins radiaux, museau à deux projecteurs, écran couleur), cette dernière aussi en version robotisée. Elles se choisissent sur la même fiche que les deux autres ; celle de 2021 à 2024 ne se trouve plus que d'occasion.
+- Nouvelle moto : la Tiercelet 650 de 2024, à deux longues optiques, décor à trois couleurs, écran couleur et embrayage piloté. Elle partage sa fiche avec la génération 2019 à 2023, désormais d'occasion et 3 kg plus légère.
+- Atelier : ligne d'échappement au choix sur dix-huit motos marquantes, chez quatre accessoiristes : Skarabec (titane court), Frecciani (cône en inox), Kazemura (hexagone en carbone) et Corsa Nera (double canon noir). Un peu plus légère, à peine plus puissante, et une voix plus pleine et plus grave. Achat au devis ; une fois payée, elle se démonte et se remonte sans frais. Gratuite en bac à sable.
+- Nouvelle famille de motos françaises des années 2000, la Burle 1000 de Vernhac : un V-twin à 72° de 996 cm³ au son rond et grave, en six versions (Nue, Café, Terre, Ville, Minuit et Gravenoire). Chacune a sa silhouette, ses échappements et ses propres performances, calées sur les essais d'époque quand il en existe. D'occasion seulement, sans antiblocage, comme les vraies.
+- Pilotes de circuit : ils se bagarrent aussi entre eux, en roulage libre comme en course, avec les mêmes règles que face à vous. Ils se suivent de près, tentent au freinage ou en sortie de virage, ferment la porte une fois sans zigzaguer, et répondent quand on les double. Après quelques essais ils soufflent ; en roulage libre, au bout d'un long duel, celui de devant finit par se ranger. De temps en temps, l'adrénaline fait freiner un peu plus tard ou oser un intérieur, puis elle retombe. Les prudents ne s'y risquent presque pas, les imprudents bien plus souvent.
+- Nouvelle marque anglaise, Jevington, avec sa concession. Premier modèle : Selkie 4.2, coupé de 1965 au capot sans fin, six en ligne 4.2 à trois carburateurs de 265 ch, roues à rayons, phares sous bulle et volant en bois.
+- Jevington Ravenscar R 510 : grand coupé 2+2 de 2009, V8 5.0 à compresseur de 510 ch, boîte automatique à six rapports, habitacle clair de salon.
+- Jevington Selkie R 550 : l'héritière de la Selkie, coupé deux places de 2014, V8 5.0 à compresseur de 550 ch, boîte à huit rapports et échappement qui claque au lever de pied.
+- Jevington Maelstrom V6 : la supercar de 1992, V6 central biturbo de 550 ch, 342 km/h, trappes de phares ovales et longue poupe à lames, sans aucune aide.
+- Plages et villes plus vivantes : serviettes, transats et châteaux de sable occupés dès le matin, promeneurs et familles main dans la main au bord de l'eau ; en ville, les passants se retrouvent en petits groupes près de vous et devant les commerces. Plus aucun parasol ni serviette dans l'eau. L'image n'est pas plus lourde pour autant.
+- Lieux réels (exploration, région de l'Eifel, abords des circuits) : plus aucun bâtiment tout blanc. Chaque façade a ses fenêtres, sa porte et son pied de mur en pierre, pignons et arrière compris ; hangars, granges, garages, magasins, écoles et églises se reconnaissent. Dans l'Eifel, colombages sur les quatre côtés, pignons d'ardoise et enduits de teintes variées.
+- Circulation, petits chocs : effleuré, le conducteur ralentit à peine et continue. Tôle touchée, il se range, met ses feux de détresse, descend regarder les dégâts, remonte et repart quand la voie est libre ; si deux voitures se sont touchées, les deux conducteurs se parlent un instant. Un motard regarde et repart. Personne ne descend sur une voie rapide, et un accident grave se passe comme avant.
+
 ## 0.1.84 (1 janvier 2027)
 
 - Moto : les curseurs « Bascule » et « Redressement » ont tous deux leur réglage conseillé au milieu. Redressement tout à droite : la moto se relève d'un coup, direction lâchée ; tout à gauche : elle garde son angle.

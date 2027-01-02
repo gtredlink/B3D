@@ -18,13 +18,13 @@ export const REGLAGE_RETRO: Record<Qualite, ReglageRetro | null> = {
 };
 /** Ce que le joueur a changé aux rétroviseurs de sa qualité. */
 export type ChoixRetro = Partial<Omit<ReglageRetro, "bords">>;
-export const CURSEURS_RETRO: Record<"large" | "portee" | "vehicules" | "arbres" | "passants" | "ips", { nom: string; min: number; max: number; pas: number; unite: string; zero?: string }> = {
-  ips: { nom: "Images par seconde", min: 5, max: 60, pas: 5, unite: "" },
-  large: { nom: "Définition", min: 256, max: 1280, pas: 64, unite: " px" },
-  portee: { nom: "Décor jusqu'à", min: 60, max: 800, pas: 20, unite: " m" },
-  vehicules: { nom: "Véhicules jusqu'à", min: 60, max: 800, pas: 20, unite: " m" },
-  arbres: { nom: "Arbres jusqu'à", min: 0, max: 800, pas: 20, unite: " m", zero: "Aucun" },
-  passants: { nom: "Piétons jusqu'à", min: 0, max: 400, pas: 20, unite: " m", zero: "Aucun" },
+export const CURSEURS_RETRO: Record<"large" | "portee" | "vehicules" | "arbres" | "passants" | "ips", { nom: string; aide: string; min: number; max: number; pas: number; unite: string; zero?: string }> = {
+  ips: { nom: "Images par seconde", aide: "À gauche, glaces saccadées et légères ; à droite, fluides et lourdes", min: 5, max: 60, pas: 5, unite: "" },
+  large: { nom: "Définition", aide: "À gauche, glaces floues et légères ; à droite, nettes et lourdes", min: 256, max: 1280, pas: 64, unite: " px" },
+  portee: { nom: "Décor jusqu'à", aide: "Distance du décor visible dans les glaces : plus loin à droite", min: 60, max: 800, pas: 20, unite: " m" },
+  vehicules: { nom: "Véhicules jusqu'à", aide: "Distance des véhicules visibles dans les glaces : plus loin à droite", min: 60, max: 800, pas: 20, unite: " m" },
+  arbres: { nom: "Arbres jusqu'à", aide: "Distance des arbres visibles dans les glaces ; tout à gauche, aucun", min: 0, max: 800, pas: 20, unite: " m", zero: "Aucun" },
+  passants: { nom: "Piétons jusqu'à", aide: "Distance des piétons visibles dans les glaces ; tout à gauche, aucun", min: 0, max: 400, pas: 20, unite: " m", zero: "Aucun" },
 };
 export function lireRetro(v: unknown): ChoixRetro {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, g: ChoixRetro = {};

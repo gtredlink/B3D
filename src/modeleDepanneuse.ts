@@ -12,7 +12,8 @@ import { geoRoue } from "./autoRoues.ts";
 import { Gyrophares } from "./gyrophares.ts";
 import { cabinePorteur, outils } from "./modeleUtilitaire.ts";
 import { creerOmbreUsager } from "./ombres.ts";
-import { berceau, CAMION, signaux } from "./secoursReels.ts";
+import type { Gyro } from "./modeleSecours.ts";
+import { berceau, CAMION } from "./secoursReels.ts";
 
 const ORANGE = 0xe8862a, BLANC = 0xe9ebee, BRUT = 0x1b1d21, NOIR = 0x0c0e11, ALU = 0xaab1b8, ROUGE = 0xc4161c;
 /** Longueur du plateau, m. */
@@ -54,30 +55,41 @@ function plateau() {
 }
 let fait: ReturnType<typeof chassis> | null = null, pont: THREE.BufferGeometry | null = null;
 
-export class ModeleDepanneuse {
+/** Camion ou fourgon aux gyrophares orange : caisse, feux, essieux, ombre. */
+export class ModeleOrange {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
-  readonly racine = new THREE.Group(); readonly av: number; readonly ar: number;
-  private plateau = new THREE.Group(); private gyros: Gyrophares; private essieux: THREE.Group[]; private feux: THREE.Mesh[] = []; private eclats: THREE.Mesh[] = []; private clignos: (THREE.Mesh | null)[][] = []; private arriere = new THREE.Group();
-  private cable: THREE.Mesh;
-  constructor() {
-    const b = (fait ??= chassis()), g = b.geo, mettre = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true, sur: THREE.Group = this.racine) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = ombre; sur.add(o); return o; };
-    this.av = b.av; this.ar = b.ar; this.racine.add(this.arriere); if (g.verre) mettre(g.verre, VERRE, false).renderOrder = 2; if (g.phare) mettre(g.phare, PHARE, false);
-    for (const [q, sur] of [[g, this.racine], [b.arriere, this.arriere]] as const) { mettre(q.opaque, OPAQUE, true, sur); if (q.feu) { this.feux.push(mettre(q.feu, FEU, false, sur)); const e = mettre(geoStop(centres(q.feu, 0.04)), STOP_HALO, false, sur); e.visible = false; this.eclats.push(e); } this.clignos.push(q.clignos.map((c) => (c ? mettre(c, CLIGNO_ETEINT, false, sur) : null))); }
-    mettre((pont ??= plateau()), OPAQUE, true, this.plateau); this.racine.add(this.plateau);
-    this.cable = mettre(new THREE.CylinderGeometry(0.012, 0.012, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.5, metalness: 0.6 }), false, this.plateau); this.cable.position.set(0, 0.16, -LONG + 0.3); this.cable.visible = false;
-    const roue = geoRoue(b.r, 0.26, "tole", 0xc9ced3, 0.5);
-    this.essieux = [b.av, b.ar].map((z) => { const e = new THREE.Group(); e.position.set(0, b.r, z); for (const s of [-1, 1]) { const m = new THREE.Mesh(roue, OPAQUE); m.position.x = s * (b.w - 0.17); m.scale.x = s; m.castShadow = m.receiveShadow = true; e.add(m); } this.racine.add(e); return e; });
-    this.gyros = new Gyrophares([{ x: -0.48, y: CAMION.h - 0.12, z: -b.D + 1.15, l: 0.1 }, { x: 0.48, y: CAMION.h - 0.12, z: -b.D + 1.15, l: 0.1 }], signaux("depanneuse", true, 0).feux === "orange"); this.racine.add(this.gyros.racine);
-    if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(CAMION.l * 1.15, CAMION.L * 1.06));
+  readonly racine = new THREE.Group(); readonly av: number; readonly ar: number; readonly rayon: number;
+  private gyros: Gyrophares; private essieux: THREE.Group[]; private feux: THREE.Mesh[] = []; private eclats: THREE.Mesh[] = []; private clignos: (THREE.Mesh | null)[][] = [];
+  /** `pneu` : largeur et couleur de jante. `retrait` : du flanc au milieu du pneu, m. */
+  constructor(b: { geo: ReturnType<typeof geometries>; av: number; ar: number; r: number; w: number }, gyros: readonly Gyro[], emprise: { L: number; l: number }, pneu = { l: 0.26, jante: 0xc9ced3, retrait: 0.17 }) {
+    this.av = b.av; this.ar = b.ar; this.rayon = b.r; this.habiller(b.geo, this.racine);
+    const roue = geoRoue(b.r, pneu.l, "tole", pneu.jante, 0.5);
+    this.essieux = [b.av, b.ar].map((z) => { const e = new THREE.Group(); e.position.set(0, b.r, z); for (const s of [-1, 1]) { const m = new THREE.Mesh(roue, OPAQUE); m.position.x = s * (b.w - pneu.retrait); m.scale.x = s; m.castShadow = m.receiveShadow = true; e.add(m); } this.racine.add(e); return e; });
+    this.gyros = new Gyrophares(gyros, true); this.racine.add(this.gyros.racine);
+    if (typeof document !== "undefined") this.racine.add(creerOmbreUsager(emprise.l * 1.15, emprise.L * 1.06));
     this.racine.rotation.order = "YXZ";
   }
-  /** `p` : plateau de 0 (à plat) à 1 (posé au sol). `cable` : longueur tendue, m. */
-  poserPlateau(p: number, cable = 0) { const b = berceau(p); this.plateau.position.set(0, b.y, b.z); this.plateau.rotation.x = b.pente; this.arriere.position.set(0, -0.22 * p, -0.35 * p); this.cable.visible = cable > 0.2; this.cable.scale.z = Math.max(0.01, cable); }
+  protected mettre(geo: THREE.BufferGeometry, m: THREE.Material, ombre = true, sur: THREE.Group = this.racine) { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = ombre; sur.add(o); return o; }
+  protected habiller(q: ReturnType<typeof geometries>, sur: THREE.Group) {
+    this.mettre(q.opaque, OPAQUE, true, sur); if (q.verre) this.mettre(q.verre, VERRE, false, sur).renderOrder = 2; if (q.phare) this.mettre(q.phare, PHARE, false, sur);
+    if (q.feu) { this.feux.push(this.mettre(q.feu, FEU, false, sur)); const e = this.mettre(geoStop(centres(q.feu, 0.04)), STOP_HALO, false, sur); e.visible = false; this.eclats.push(e); } this.clignos.push(q.clignos.map((c) => (c ? this.mettre(c, CLIGNO_ETEINT, false, sur) : null)));
+  }
   rouler(tour: number, braquage: number) { this.essieux.forEach((e, i) => { e.rotation.y = i ? 0 : -braquage; for (const r of e.children) r.rotation.x = -tour; }); }
   image(t: number, nuit: number, freine: boolean, cligno: number) {
     this.gyros.suivre(true, t, nuit); for (const f of this.feux) f.material = freine ? STOP : FEU; for (const e of this.eclats) e.visible = freine;
     const on = t % 0.7 < 0.38; for (const q of this.clignos) q.forEach((c, i) => { if (c) c.material = on && (cligno === 2 || cligno === (i ? 1 : -1)) ? CLIGNO_ALLUME : CLIGNO_ETEINT; });
   }
+}
+export class ModeleDepanneuse extends ModeleOrange {
+  // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
+  private plateau = new THREE.Group(); private arriere = new THREE.Group(); private cable: THREE.Mesh;
+  constructor() {
+    const b = (fait ??= chassis()); super(b, [-0.48, 0.48].map((x) => ({ x, y: CAMION.h - 0.12, z: -b.D + 1.15, l: 0.1 })), CAMION);
+    this.racine.add(this.arriere); this.habiller(b.arriere, this.arriere); this.mettre((pont ??= plateau()), OPAQUE, true, this.plateau); this.racine.add(this.plateau);
+    this.cable = this.mettre(new THREE.CylinderGeometry(0.012, 0.012, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5), new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.5, metalness: 0.6 }), false, this.plateau); this.cable.position.set(0, 0.16, -LONG + 0.3); this.cable.visible = false;
+  }
+  /** `p` : plateau de 0 (à plat) à 1 (posé au sol). `cable` : longueur tendue, m. */
+  poserPlateau(p: number, cable = 0) { const b = berceau(p); this.plateau.position.set(0, b.y, b.z); this.plateau.rotation.x = b.pente; this.arriere.position.set(0, -0.22 * p, -0.35 * p); this.cable.visible = cable > 0.2; this.cable.scale.z = Math.max(0.01, cable); }
 }
 
 /** Triangle de présignalisation : trois bandes rouges réfléchissantes sur un pied. */

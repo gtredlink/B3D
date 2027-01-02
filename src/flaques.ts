@@ -18,7 +18,7 @@ export const rayonFlaque = (litres: number) => Math.sqrt(litres / Math.PI);
 /** Une flaque reste à l'image, et glisse, dix minutes au plus ; au-delà de `NOMBRE`, la plus ancienne laisse la place. */
 export const VIE_FLAQUE = 600;
 const NOMBRE = 24, VIE = VIE_FLAQUE, FIN = 12;
-interface Flaque { x: number; y: number; z: number; n: THREE.Vector3; cap: number; rayon: number; long: number; age: number; etale: number; reste: number; tenue: number; r: number }
+interface Flaque { x: number; y: number; z: number; n: THREE.Vector3; cap: number; rayon: number; long: number; age: number; etale: number; reste: number; tenue: number; r: number; essence: boolean }
 
 /** Contour irrégulier d'une nappe, rayon moyen 1. */
 function contour() {
@@ -41,7 +41,7 @@ export class Flaques {
   repandre(x: number, z: number, sol: (x: number, z: number) => number, fluide: Fluide, litres: number, cap = 0, use = 0.5) {
     const f = FLUIDES[fluide], y = sol(x, z), d = 0.5, n = new THREE.Vector3(sol(x - d, z) - sol(x + d, z), 2 * d, sol(x, z - d) - sol(x, z + d)).normalize(); if (n.y < 0.8) return; // contre un mur ou un talus raide
     const i = this.k++ % NOMBRE; if (!this.liste[i]) this.actives++;
-    this.liste[i] = { x, y: y + 0.05, z, n, cap, rayon: rayonFlaque(litres), long: 1.15 + Math.random() * 0.5, age: 0, etale: f.etale, reste: VIE, tenue: f.tenue, r: 0 };
+    this.liste[i] = { x, y: y + 0.05, z, n, cap, rayon: rayonFlaque(litres), long: 1.15 + Math.random() * 0.5, age: 0, etale: f.etale, reste: VIE, tenue: f.tenue, r: 0, essence: fluide === "essence" };
     this.mesh.setColorAt(i, new THREE.Color(f.couleur).lerp(new THREE.Color(f.use ?? f.couleur), use)); this.mesh.instanceColor!.needsUpdate = true; this.mesh.visible = true;
   }
   /** Les nappes autour de ce point finissent de sécher en quelques instants. */
@@ -52,6 +52,8 @@ export class Flaques {
     for (const f of this.liste) { if (!f || f.tenue >= t || (y !== undefined && Math.abs(y - f.y) > 2.5)) continue; const dx = x - f.x, dz = z - f.z; if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue; const s = Math.sin(f.cap), c = Math.cos(f.cap), u = dx * s - dz * c, w = dx * c + dz * s; if ((u * u) / f.long + w * w * f.long < f.r * f.r) t = f.tenue; }
     return t;
   }
+  /** Essence répandue à moins de `r` mètres. */
+  essence(x: number, z: number, r: number) { return this.actives > 0 && this.liste.some((f) => f !== null && f.essence && Math.hypot(f.x - x, f.z - z) < r); }
   avancer(dt: number) {
     if (!this.actives) return; let change = false;
     this.liste.forEach((f, i) => {

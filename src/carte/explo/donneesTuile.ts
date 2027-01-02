@@ -151,7 +151,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     for (const [cle, t] of tuiles) { if (cible && cle !== cible) continue; const o = coin(cle), b = t.bat; const [lon, lat] = versDegres(origine.e + o.x + TAILLE_TUILE / 2, origine.n - o.z - TAILLE_TUILE / 2), brique = partBrique(lat, lon); for (let i = 0; i < b.length; i += 7) {
     if (i % 700 === 0) yield;
     const x = o.x + b[i] / 10, z = o.z + b[i + 1] / 10, s = b[i + 6], dense = codeSol(x, z) === codes.dense;
-    const archi = habiller({ lat, lon, alt: reliefBrut(x, z), usage: s === 2 ? "activite" : dense ? "ville" : "village", x: x + gx, z: z + gz, genre: s, brique });
+    const archi = habiller({ lat, lon, alt: reliefBrut(x, z), usage: s === 2 ? "activite" : dense ? "ville" : "village", x: x + gx, z: z + gz, genre: s, brique, taille: [b[i + 3] / 10, b[i + 4] / 10, b[i + 5] / 10] });
     const q: BatimentMonde = { x, z, cap: (b[i + 2] * Math.PI) / 180, largeur: b[i + 3] / 10, profondeur: b[i + 4] / 10, hauteur: b[i + 5] / 10, ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s === 3 || s === 4 ? "clocher" : "maison", mur: archi.mur, toit: archi.toit, archi };
     batiments.push(q); const r = Math.hypot(q.largeur, q.profondeur) / 2; for (let a = Math.floor((x - r) / 40); a <= Math.floor((x + r) / 40); a++) for (let c = Math.floor((z - r) / 40); c <= Math.floor((z + r) / 40); c++) { const k = (a + 2000) * 5000 + c + 2000, l = grilleBat.get(k); if (l) l.push(q); else grilleBat.set(k, [q]); }
   } }

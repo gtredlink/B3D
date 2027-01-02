@@ -8,10 +8,10 @@ import type { OutilsMoto, P2, PortraitMoto, Surface } from "../motoPortraits.ts"
 import { ARGENT, GRAPHITE, GRIS, MOULE, NOIRVERNIS, OPTIQUE, TROU, bloc, brasPlein, collecteurs, fond, gardeBoueCourt, nez, radiateur, repere } from "./commun.ts";
 
 const SOMBRE = matiere(0x1d1f23, 0.55, 0.25), NOIR = matiere(0x17181b, 0.65, 0.2), FUME = matiere(0x20252c, 0.05), ALUMOTEUR = matiere(0x9a9ea5, 0.36, 0.8), AILE = matiere(0x464a52, 0.42, 0.45, 0.6), INOX = matiere(0x8f7f6c, 0.3, 0.95);
-const clignos = (o: OutilsMoto, x: number, y: number, z: number) => o.sym(() => o.clignotant([x, y, z], [x + 0.085, y + 0.004, z - 0.004]));
+export const clignos = (o: OutilsMoto, x: number, y: number, z: number) => o.sym(() => o.clignotant([x, y, z], [x + 0.085, y + 0.004, z - 0.004]));
 
 /** Selle à deux étages et pointe haute, communes aux deux générations. */
-function selleMesange(o: OutilsMoto, coque = o.G.C.corps) {
+export function selleMesange(o: OutilsMoto, coque = o.G.C.corps) {
   // Selle en deux étages : assise basse du pilote, marche, petit coussin passager.
   o.assise([[0.06, 0.78, 0.845, 0.07, 3], [0.14, 0.755, 0.805, 0.115, 3.4, 0.85], [0.3, 0.755, 0.805, 0.14, 3.6, 0.85], [0.44, 0.775, 0.835, 0.125, 3.4], [0.52, 0.8, 0.875, 0.095, 3.2]]);
   o.assise([[0.52, 0.85, 0.9, 0.09, 3], [0.6, 0.87, 0.945, 0.11, 3.4], [0.74, 0.9, 0.965, 0.085, 3.2], [0.82, 0.92, 0.965, 0.05, 3]]);
@@ -20,7 +20,7 @@ function selleMesange(o: OutilsMoto, coque = o.G.C.corps) {
 }
 
 /** Bicylindre calé à 270° : masque anguleux bas, ailes latérales qui débordent le radiateur, réservoir bossu, selle à deux étages, pointe haute, pot ventral. */
-const MESANGE: PortraitMoto = {
+export const MESANGE: PortraitMoto = {
   reglage: (G) => {
     G.dessinJante = { n: 5, forme: "double", l: 0.011, y: 0.3 }; G.zQ = 0.88; G.hQ = 0.945; G.C.fourche = anodise(0x1c1d22); G.C.cadre = matiere(0x202226, 0.5, 0.35);
     G.teintes = { frette: GRAPHITE, etrier: matiere(0x24262a, 0.4, 0.5), bras: matiere(0x1c1d21, 0.5, 0.35), couronne: GRIS, platine: GRAPHITE, fourreau: NOIRMAT };
@@ -349,7 +349,7 @@ const SORA: PortraitMoto = {
 };
 
 /** Phare à facettes sous glace lisse : `L` est la surface de la glace, `demi` son demi-contour (droite), lu de haut en bas. Le réflecteur est une grille de facettes creusée derrière ; éteint, il reste un miroir. */
-function phareFacettes(o: OutilsMoto, L: Surface, haut: readonly P2[], bas: readonly P2[], foyer: P2, creux: number) {
+export function phareFacettes(o: OutilsMoto, L: Surface, haut: readonly P2[], bas: readonly P2[], foyer: P2, creux: number) {
   const { F, V } = o, W = haut[haut.length - 1][0], lire = (l: readonly P2[], x: number) => { let i = 0; while (i < l.length - 2 && l[i + 1][0] < x) i++; const t = (x - l[i][0]) / (l[i + 1][0] - l[i][0]); return l[i][1] + (l[i + 1][1] - l[i][1]) * t; };
   const X = [0, 0.028, 0.04, 0.062, 0.079, 0.1, W], colonnes = [...X.slice(1).reverse().map((x) => -x), ...X], nl = 7;
   const prof = (x: number, y: number, t: number) => { const r = Math.min(1, Math.hypot((x - foyer[0]) / W, (y - foyer[1]) / 0.075)), bord = Math.min(1, 6 * Math.min(t, 1 - t), (W - Math.abs(x)) * 60 + 0.12); return -0.006 - creux * (1 - 0.62 * r * r) * bord; };
@@ -409,12 +409,12 @@ const MESANGE18: PortraitMoto = {
       F.de(NOIR).voile([[[0, 0.712, -0.598], [0.054, 0.712, -0.6]], [[0, 0.694, -0.6], [0.054, 0.692, -0.604]], [[0, 0.694, -0.55], [0.05, 0.69, -0.55]]], { sub: 1, subV: 1 });
       F.de(PLASTIQUE).barre([G.xT, 0.87, -0.49], [0.12, 0.87, -0.53], 0.012, 0.012, 8);
       F.de(PLASTIQUE).barre([G.xT, 0.78, -0.45], [0.09, 0.745, -0.53], 0.009, 0.009, 8);
-      F.de(ACIER).galet([0.012, 0.004, 0.012], [0.05, 0.948, -0.535], [0.7, 0, 0], 0.002, 1).galet([0.012, 0.004, 0.012], [0.064, 0.99, -0.465], [0.6, 0, 0], 0.002, 1);
+      F.de(ACIER).galet([0.012, 0.004, 0.012], [0.05, 0.948, -0.535], [0.7, 0, 0], 0.002, 1).galet([0.012, 0.004, 0.012], [0.06, 0.968, -0.512], [0.6, 0, 0], 0.002, 1);
     });
     // Platine noire posée sur le sourcil, rainurée, qui monte au compteur.
     const P = matiere(0x26282d, 0.5, 0.3);
-    F.de(P).voile([[[-0.048, 0.915, -0.592], [0, 0.908, -0.605], [0.048, 0.915, -0.592]], [[-0.068, 0.952, -0.54], [0, 0.957, -0.55], [0.068, 0.952, -0.54]], [[-0.078, 0.995, -0.46], [0, 1.003, -0.47], [0.078, 0.995, -0.46]]], { sub: 2, subV: 2 });
-    F.de(NOIR).voile([[[-0.018, 0.928, -0.588], [0.018, 0.928, -0.588]], [[-0.024, 0.962, -0.543], [0.024, 0.962, -0.543]], [[-0.026, 0.998, -0.478], [0.026, 0.998, -0.478]]], { sub: 2, subV: 1 });
+    F.de(P).voile([[[-0.048, 0.915, -0.592], [0, 0.908, -0.605], [0.048, 0.915, -0.592]], [[-0.068, 0.952, -0.54], [0, 0.957, -0.55], [0.068, 0.952, -0.54]], [[-0.074, 0.968, -0.505], [0, 0.974, -0.515], [0.074, 0.968, -0.505]]], { sub: 2, subV: 2 });
+    F.de(NOIR).voile([[[-0.018, 0.928, -0.588], [0.018, 0.928, -0.588]], [[-0.024, 0.962, -0.543], [0.024, 0.962, -0.543]], [[-0.025, 0.972, -0.521], [0.025, 0.972, -0.521]]], { sub: 2, subV: 1 });
   }),
   caisse: (o) => {
     const { F, G } = o, { corps } = G.C;

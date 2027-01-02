@@ -23,7 +23,7 @@ export interface LignePiece { nom: string; cout: number; piece: number; main: nu
 /** Écarts connus entre constructeurs : pièces bon marché ou, à l'inverse, faites à la demande. 1 pour les autres. */
 const INDICES: Record<string, number> = {
   Dumbrava: 0.75, Fornace: 0.9, Cévenole: 0.95, Rochevert: 1.05, Arnfeld: 1.15, Brennwald: 1.15, Markstein: 1.15, Pfalzer: 1.3, Solvang: 1.2, Vintersund: 1.1, Sumavia: 1.0, Bixiao: 1.0, Muyun: 0.95, Haneul: 1.1, Karam: 1.05,
-  Fioravalle: 1.35, Leonazzi: 1.35, Montaldi: 1.2, Baronval: 1.4, Rovinska: 1.4, Ashdown: 1.25, Larkmoor: 1.15, Domenara: 1.25, Adrasto: 1.2, Karwendel: 1.1,
+  Fioravalle: 1.35, Leonazzi: 1.35, Montaldi: 1.2, Baronval: 1.4, Rovinska: 1.4, Ashdown: 1.25, Jevington: 1.2, Larkmoor: 1.15, Domenara: 1.25, Adrasto: 1.2, Karwendel: 1.1,
 };
 /** `annee` : millésime du modèle, 0 si inconnu. */
 export const baremeDe = (genre: Bareme["genre"], prix: number, marque = "", annee = 0, electrique = false, base = prix): Bareme => ({ prix, base, genre, indice: INDICES[marque] ?? 1, electrique });

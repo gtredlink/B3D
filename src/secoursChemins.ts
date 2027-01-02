@@ -47,28 +47,29 @@ export function cheminReseau(t: TraficReseau, o: Usager, bases: readonly { x: nu
     const r = t.troncon(c.route), P = r.points, b = bouts(c.route, c.sens), d = t.voieDroite(c.route), droite = r.largeur / 2 - d, gauche = r.sensUnique ? r.largeur / 2 + d : r.terrePlein ? d - r.terrePlein.demi : r.largeur / 2 + d;
     const debut = k ? b.debut : Math.max(0, b.debut), fin = b.ligne, v = Math.min(ALLURE, (r.vitesseMax / 3.6) * 0.92); let i = c.sens > 0 ? 0 : P.length - 1;
     const yEn = (s: number) => { const a = c.sens > 0 ? s : b.L - s; while (i < P.length - 2 && P[i + 1].s <= a) i++; while (i > 0 && P[i].s > a) i--; const A = P[i], B = P[Math.min(P.length - 1, i + 1)]; return A.y + (B.y - A.y) * Math.min(1, Math.max(0, (a - A.s) / Math.max(0.01, B.s - A.s))); };
-    for (let s = debut; s < fin; s += PAS) { if (k === rang && !q.engage && s <= q.s) sAccident = ici + (q.s - s); mettre(t.placeEn(c.route, c.sens, s, d), yEn(s), v, droite, gauche, { route: c.route, sens: c.sens, s, fin: fin - s }); }
-    mettre(t.placeEn(c.route, c.sens, fin, d), yEn(fin), v, droite, gauche, { route: c.route, sens: c.sens, s: fin, fin: 0 });
+    for (let s = debut; s < fin; s += PAS) { if (k === rang && !q.engage && s <= q.s) sAccident = ici + (q.s - s); mettre(t.placeEn(c.route, c.sens, s, d), yEn(s), v, droite, gauche, { route: c.route, sens: c.sens, s, fin: fin - s, a: c.sens > 0 ? s : b.L - s }); }
+    mettre(t.placeEn(c.route, c.sens, fin, d), yEn(fin), v, droite, gauche, { route: c.route, sens: c.sens, s: fin, fin: 0, a: c.sens > 0 ? fin : b.L - fin });
     const n = chaine[k + 1]; if (!n) return; const noeud = c.sens > 0 ? r.noeudArrivee! : r.noeudDepart!, p = (c.passage = t.trajet(c.route, c.sens, n)), y0 = pts.at(-1)!.y, N = t.troncon(n.route).points, y1 = (n.sens > 0 ? N[0] : N[N.length - 1]).y;
     noeuds.push({ s: ici, accorde: false, noeud }); if (k === rang && q.engage) sAccident = ici + q.s;
     for (let s = PAS; s < p.longueur; s += PAS) mettre(t.pointPassage(p, s), y0 + ((y1 - y0) * s) / p.longueur, Math.min(v, p.vmax, 8), 2, 3);
   });
   if (pts.length < 20) return null; lisser(pts);
-  return { pts, s: sAccident, noeuds, bord: false, base: base?.d ?? 2000 };
+  return { pts, s: sAccident, noeuds, bord: false, base: base?.d ?? 2000, autoroute: Boolean(t.troncon(q.route).autoroute) };
 }
 
 const libre = (autour: (x: number, z: number) => Obstacle[]) => (x: number, z: number, cap: number, dl: number, dL: number, y: number) => !autour(x, z).some((b) => testerObstacle({ x, z, cap, dl, dL, vx: 0, vz: 0, w: 0, m: 1, I: 1 }, b, y));
 const deuxRoues = (o: Usager) => Boolean(TYPES[o.type].deux), prenable = (o: Usager) => !TYPES[o.type].velo && !o.nom && o.dL < 6.2;
 
-export function lieuReseau(t: TraficReseau, bases: readonly { x: number; z: number }[], autour: (x: number, z: number) => Obstacle[], joueur: () => { x: number; z: number }, nettoyer: Lieu["nettoyer"]): Lieu {
-  return {
+export function lieuReseau(t: TraficReseau, bases: readonly { x: number; z: number }[], autour: (x: number, z: number) => Obstacle[], joueur: () => { x: number; z: number }, nettoyer: Lieu["nettoyer"], plus: Pick<Lieu, "base" | "fuite" | "tenu"> = {}): Lieu {
+  return { ...plus,
     circuit: false, usagers: () => t.usagers, chemin: (o) => cheminReseau(t, o, bases), deuxRoues, prenable, solLibre: libre(autour), nettoyer, retirer: (o) => t.retirer(o, joueur()),
-    passer(c, n, k, attente) {
+    passer(c, n, k, attente, sirene) {
       // Gyrophares orange : aucune priorité. Elle demande le passage comme tout le monde ; bloquée longtemps, elle avance au pas.
       const i = c.pts.findIndex((p) => p.s >= n.s - 0.01), a = c.pts[Math.max(0, i)]?.ou ?? c.pts[Math.max(0, i - 1)]?.ou; let j = i + 1; while (j < c.pts.length && !c.pts[j].ou) j++; const b = c.pts[j]?.ou; if (!a || !b) return true;
-      const noeud = n.noeud, feu = t.feuPour(a.route, noeud); if (feu && feu !== "vert") return false;
+      const noeud = n.noeud, feu = t.feuPour(a.route, noeud); if (!sirene && feu && feu !== "vert") return false;
       const suite = { route: b.route, sens: b.sens }, passage = t.trajet(a.route, a.sens, suite);
-      const ok = attente > 25 || t.accorder({ route: a.route, sens: a.sens, attente, suite, passage, x: k.x, z: k.z, y: k.y, cap: k.cap, vit: k.vit, dl: k.dl, dL: k.dL }, noeud, true, true); if (ok) t.passagesSecours.push({ noeud, passage, corps: k, s: n.s }); return ok;
+      // Sirène : les autres s'arrêtent (`TraficReseau.sirenes`), il reste à laisser sortir ceux qui sont déjà engagés.
+      const ok = attente > (sirene ? 5 : 25) || t.accorder({ route: a.route, sens: a.sens, attente, suite, passage, x: k.x, z: k.z, y: k.y, cap: k.cap, vit: k.vit, dl: k.dl, dL: k.dL }, noeud, true, true); if (ok) t.passagesSecours.push({ noeud, passage, corps: k, s: n.s }); return ok;
     },
     reprendre(o, c, s, e) { const p = c.pts.reduce((m, q) => (Math.abs(q.s - s) < Math.abs(m.s - s) ? q : m)), ou = p.ou; if (!ou || ou.fin < 22 || ou.s < 8) return false; t.relancer(o, ou.route, ou.sens, ou.s + (s - p.s), t.voieDroite(ou.route) + e); return true; },
   };

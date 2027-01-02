@@ -103,10 +103,10 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 - Cycle jour-nuit à vitesse réglable, de 6 minutes au temps réel.
 - Taxis thermique, hybride et électrique conduisibles, avec des courses mieux payées.
 
-## Véhicules (346)
+## Véhicules (360)
 
 <details>
-<summary>Motos (93)</summary>
+<summary>Motos (103)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -142,8 +142,11 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Thornbury Saltway 900 | Classique | Twin parallèle 900 · 270° | 65 ch | 228 kg |
 | Thornbury Fleetway 1200 | Roadster néo-rétro | Twin parallèle 1200 · 270° | 105 ch | 216 kg |
 | Thornbury Brightway 1200 | Café racer | Twin parallèle 1200 · 270° | 105 ch | 217 kg |
-| Yukimori Mésange 700 | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
+| Yukimori Mésange 700 (2021) | Roadster | Twin CP2 689 cm³ | 73 ch | 184 kg |
 | Yukimori Mésange 700 (2018) | Roadster | Twin CP2 689 cm³ | 76 ch | 180 kg |
+| Yukimori Mésange 700 (2014) | Roadster | Twin CP2 689 cm³ | 75 ch | 182 kg |
+| Yukimori Mésange 700 (2025) | Roadster | Twin CP2 689 cm³ | 73 ch | 183 kg |
+| Yukimori Mésange 700 robotisée (2025) | Roadster | Twin CP2 689 cm³ | 73 ch | 186 kg |
 | Thornbury Guépard 765 | Roadster | 3 cyl 765 cm³ | 130 ch | 188 kg |
 | Brennwald Gämse 1200 | Trail | Boxer 1170 cm³ | 125 ch | 238 kg |
 | Domenara Vagabonda 800 | Scrambler | V-Twin 90° 803 cm³ | 73 ch | 186 kg |
@@ -190,13 +193,20 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Shiranami Albatros 1100 | Youngtimer sportive | 4 cyl 1 052 cm³ air-huile | 131 ch | 224 kg |
 | Shiranami Sterne 800 | Roadster | Twin 270° 776 cm³ | 83 ch | 202 kg |
 | Shiranami Fulmar 800 | Sport-GT | Twin 270° 776 cm³ | 83 ch | 205 kg |
-| Harukaze Tiercelet 650 | Supersport | 4 cyl 649 cm³ | 95 ch | 211 kg |
+| Harukaze Tiercelet 650 (2019) | Supersport | 4 cyl 649 cm³ | 95 ch | 208 kg |
+| Harukaze Tiercelet 650 (2024) | Supersport | 4 cyl 649 cm³ | 95 ch | 211 kg |
 | Cuiniao Flèche 675 | Supersport | 3 cyl 675 cm³ | 90 ch | 189 kg |
 | Cuiniao Fronde 675 | Roadster | 3 cyl 675 cm³ | 90 ch | 189 kg |
 | Kongque Quatre 450 | Sportive | 4 cyl 443 cm³ | 70 ch | 165 kg |
 | Kongque Rallye 450 | Trail rallye | Mono 449 cm³ | 42 ch | 170 kg |
 | Kongque Steppe 800 | Trail | Twin 270° 799 cm³ | 94 ch | 190 kg |
 | Cuiniao Sentier 450 | Trail A2 | Twin 270° 449 cm³ | 44 ch | 194 kg |
+| Vernhac Burle 1000 Nue | Roadster | V-Twin 72° 996 cm³ | 100 ch | 205 kg |
+| Vernhac Burle 1000 Café | Café racer | V-Twin 72° 996 cm³ | 100 ch | 223 kg |
+| Vernhac Burle 1000 Terre | Scrambler | V-Twin 72° 996 cm³ | 85 ch | 225 kg |
+| Vernhac Burle 1000 Ville | Scrambler | V-Twin 72° 996 cm³ | 100 ch | 215 kg |
+| Vernhac Burle 1000 Minuit | Roadster | V-Twin 72° 996 cm³ | 100 ch | 220 kg |
+| Vernhac Burle 1000 Gravenoire | Café racer | V-Twin 72° 996 cm³ | 100 ch | 214 kg |
 | Rönnby Klassiker 9 | Électrique | Électrique 29 ch | 29 ch | 160 kg |
 | Uttara Vidyut 30 | Électrique | Électrique 41 ch | 41 ch | 207 kg |
 | Shanfeng Café 125 | Électrique | Électrique 7 ch | 7 ch | 120 kg |
@@ -207,7 +217,7 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 </details>
 
 <details>
-<summary>Voitures (253)</summary>
+<summary>Voitures (257)</summary>
 
 | Modèle | Catégorie | Architecture | Puissance | Masse |
 |---|---|---|---|---|
@@ -288,6 +298,8 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Ashdown Sterling V8 | GT | V8 4.0 biturbo • Propulsion | 509 ch | 1630 kg |
 | Ashdown Bramwell S | Sportive | V8 4.0 biturbo • Propulsion | 680 ch | 1670 kg |
 | Ashdown Belgrave GT | GT | V8 4.0 biturbo • Propulsion | 680 ch | 1788 kg |
+| Jevington Ravenscar R 510 | GT | V8 5.0 compresseur • Propulsion | 510 ch | 1800 kg |
+| Jevington Selkie R 550 | Coupé | V8 5.0 compresseur • Propulsion | 550 ch | 1650 kg |
 | Montaldi Tirreno S 4.7 | GT | V8 4.7 atmo • Propulsion | 440 ch | 1880 kg |
 | Montaldi Sirio V6 | Supercar | V6 3.0 biturbo central arrière • Propulsion | 630 ch | 1500 kg |
 | Dunridge Vandale 717 | Muscle | V8 6.2 compresseur • Propulsion | 717 ch | 1995 kg |
@@ -365,10 +377,12 @@ B3D est libre et gratuit. Si vous avez pris plaisir à rouler sur la Grande Île
 | Pontvallier Émissaire électrique | Utilitaire | Électrique 136 ch • Traction | 136 ch | 2050 kg |
 | Cévenole Musette 1.8 D | Utilitaire | 4 cyl 1.8 diesel atmosphérique • Traction | 60 ch | 970 kg |
 | Fioravalle Corsaro V8 | Supercar | V8 3.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1435 kg |
+| Jevington Maelstrom V6 | Supercar | V6 3.5 biturbo à 90° • Propulsion | 550 ch | 1470 kg |
 | Fioravalle Quaranta | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 482 ch | 1235 kg |
 | Fioravalle Quaranta Corsa | Supercar | V8 2.9 biturbo vilebrequin plat • Propulsion | 720 ch | 1050 kg |
 | Fioravalle Belcanto Targa | Supercar | V8 3.5 40 soupapes vilebrequin plat • Propulsion | 380 ch | 1450 kg |
 | Fioravalle Cantata 62 | Classique | V12 3.0 à 60° · 6 carbus • Propulsion | 300 ch | 920 kg |
+| Jevington Selkie 4.2 | Classique | 6 cyl ligne 4.2 · 3 carbus • Propulsion | 265 ch | 1290 kg |
 | Leonazzi Burrasca V12 | Supercar | V12 6.5 atmo • Intégrale | 770 ch | 1600 kg |
 | Baronval Absolue W16 | Hypercar | W16 8.0 quadriturbo • Intégrale | 1500 ch | 1995 kg |
 | Rovinska Bura électrique | Hypercar | 4 moteurs 1914 ch • Intégrale | 1914 ch | 2150 kg |
@@ -539,6 +553,39 @@ Sur Steam Deck, le plus simple est l'[installation automatique](STEAM_DECK.md#in
 - Consommation instantanée toujours affichée ; pendant un défi éco, moyenne en vert ou en rouge face à la cible.
 - Direction au doigt : **curseur** horizontal progressif.
 - Orientation **Auto**, **Paysage** ou **Portrait**. Glisser un doigt sur l'image pour regarder autour, pincer pour zoomer (avec « Vue verrouillée », en vue libre seulement).
+
+## Réglages, un par un
+
+Tout se trouve dans **Réglages** (Conduite, Commandes, Image et son) ; le monde et la carrière se règlent dans Carte et départ et Partie. L'onglet **Aide** du jeu reprend ces explications.
+
+| Réglage | Effet | À gauche | À droite | Défaut |
+|---|---|---|---|---|
+| Sensibilité du stick (manette) | Réponse autour du centre ; la butée ne change pas | 50 % : plus calme | 160 % : plus vif | 100 % |
+| Douceur des gaz (manette) | Dose selon la course de la gâchette | 0 % : proportionnelle | 200 % : très douce au début | 100 % |
+| Douceur du frein (manette) | Pression selon la course de la gâchette | 0 % : proportionnelle | 200 % : très douce au début | 100 % |
+| Bascule de la moto | Vitesse de mise sur l'angle | 0 % : très douce | 200 % : au plus vite | 100 % |
+| Redressement de la moto | Direction lâchée | 0 % : garde son angle | 200 % : se relève d'un coup | 100 % |
+| Braquage de la voiture | Vitesse du volant | 0 % : plus doux | 200 % : à la manette, suit le stick presque aussitôt (sensible surtout à vive allure) | 100 % |
+| Retour du volant | Volant lâché | 0 % : reste braqué | 200 % : revient d'un coup | 100 % |
+| Réponse conseillée | Remet les sept curseurs ci-dessus | | | |
+| Angle max inclinaison (téléphone) | Inclinaison qui donne tout le braquage | 16° : plus vif | 50° : plus doux | 30° |
+| Téléphone : pilotage | Auto, Accéléromètre, Curseur, Désactivé | | | curseur au premier lancement tactile |
+| Téléphone : gaz et frein, orientation, horizon, inversion | Curseur ou pédales ; Auto, Paysage, Portrait ; horizon qui suit l'écran ou reste de niveau | | | curseur, Auto, suit l'écran |
+| Rattrapage des glissades | Aide contre le tête-à-queue ; au-delà de 100 %, la voiture se rattrape presque seule | 0 % : aucun | 150 % | 40 % (Réaliste) |
+| Adhérence des pneus | 100 % = pneus réels | 80 % | 200 % | 120 % (Réaliste) |
+| Vivacité de direction | Volant ou mise sur l'angle | 60 % : plus lente | 160 % : plus rapide | 100 % |
+| Choc moto encaissé sans chute | Vitesse d'un choc sans tomber | 7 km/h | 90 km/h | 16 km/h (Réaliste) |
+| Aides cochées | Équipement d'origine, pilotage assisté, ABS, antipatinage, anti-wheeling, antidérapage, boîte et embrayage automatiques, maintien de voie | | | selon le niveau |
+| Carburant | Infini, ×1, ×3, ×6 | | | Réaliste (×1) |
+| Kilométrage, usure et entretien (carrière) | De Aucun à ×500 ; ×10 au plus sur circuit | | | ×50 à une nouvelle carrière |
+| Difficulté personnalisée | Gains (50 à 400 %), coût des accidents (0 à 200 %), perte maximale (5 à 100 %) | moins | plus | Moyen |
+| Radars, Contrôles de police | Cinq crans de Rares à Partout | Rares | Partout | Habituels |
+| Probabilité de pluie (Temps changeant) | Fréquence des averses | jamais | tout le temps | 5 % |
+| Distance d'affichage, arbres, véhicules détaillés | Portée de l'image | plus légère | plus loin | selon la qualité |
+| Piétons au plus, Véhicules au plus | Monde autour de vous | moins | plus (plus de calcul) | selon la qualité |
+| Résolution du rendu | Finesse de l'image | floue, légère | nette, lourde | automatique |
+| Curseurs des rétroviseurs | Cadence, définition et portée des glaces | plus léger | plus beau | selon la qualité |
+| Volume sonore, Musique du menu | | coupé | fort | 75 %, 50 % |
 
 ## Dessiner ou modifier un véhicule
 

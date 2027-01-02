@@ -64,6 +64,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Dunridge: [[CARRE, "#3b2a4a"], ["M6 66Q34 30 52 52Q70 72 94 50V78Q94 94 78 94H22Q6 94 6 78Z", "#e7a955"], ["M52 52Q42 66 58 94H78Q94 94 94 78V50Q70 72 52 52Z", "#b9762f"], [cercle(8, 72, 28), "#f6e3b5"]], // dune
   Jackridge: [["M14 6H86V60L50 96L14 60Z", "#3c4a2c"], ["M22 58L36 36L46 50L58 26L78 58", "#e9e0c4", 7], ["M34 70H66", "#e08a3a", 6]], // ligne de crête
   Lumikaze: [[ROND, "#20283a"], ["M50 14L58 42L86 50L58 58L50 86L42 58L14 50L42 42Z", "#dfe8f2"], ["M24 76Q50 62 76 76", "#8fb6d9", 4]], // neige et vent
+  Vernhac: [["M50 4L94 84H6Z", "#1f3550"], ["M30 76L44 40L52 52L58 44L72 76Z", "#e9edf1"], ["M22 30Q34 20 46 28T70 26", "#e0912b", 5]], // vent d'hiver sur un volcan
   Cuiniao: [[ARCHE, "#0f6f78"], ["M18 64Q40 62 52 44Q62 30 84 30Q76 40 72 50Q64 70 40 72Z", "#e8f7f4"], ["M52 44L28 26L44 56Z", "#f2a33a"]], // martin-pêcheur
   Kongque: [[CARRE, "#123c55"], ["M50 80L50 46M50 80L30 50M50 80L70 50M50 80L18 64M50 80L82 64", "#5fd0b5", 4], [cercle(7, 50, 38), "#f3c64b"], [cercle(6, 28, 44), "#f3c64b"], [cercle(6, 72, 44), "#f3c64b"]], // paon
   Tamarack: [[ROND, "#d9dee2"], ["M50 84V20", "#2c8f6b", 5], ["M50 34L36 24M50 34L64 24M50 50L30 36M50 50L70 36M50 66L28 50M50 66L72 50", "#2c8f6b", 5]], // mélèze
@@ -79,6 +80,7 @@ export const LOGOS: Record<string, readonly Couche[]> = {
   Tournemire: [[ROND, "#17181c"], ["M20 66A32 32 0 0 1 80 66", "#d8b25a", 5], ["M33 66A19 19 0 0 1 67 66", "#d8b25a", 4], ["M50 24L57 74H43Z", "#efe6cf"], ["M28 78H72", "#d8b25a", 5]], // jalon de géomètre et arcs de visée
   // ----- Royaume-Uni, Inde, Suède, Autriche
   Ashdown: [[ECU, "#1d4a34"], ["M50 82V40", "#e9dfc0", 5], ["M50 72Q30 74 30 60Q22 54 30 46Q26 34 38 32Q42 18 50 18Q58 18 62 32Q74 34 70 46Q78 54 70 60Q70 74 50 72Z", "#e9dfc0"], ["M50 86V32M50 60L38 50M50 60L62 50M50 46L42 38M50 46L58 38", "#1d4a34", 3]], // feuille de chêne
+  Jevington: [[ROND, "#3d1f2b"], ["M12 62Q26 48 40 62T68 62T92 58V74Q80 82 68 74T40 74T12 74Z", "#d8c9a3"], ["M50 16L55 34L72 30L60 43L68 56H32L40 43L28 30L45 34Z", "#d8c9a3"]], // étoile de mer au-dessus des vagues
   Marlowe: [[GOUTTE, "#7a1f3d"], ["M34 82C34 56 44 34 66 24C68 46 60 62 42 70Z", "#f5e8d8"], ["M34 82L60 36", "#7a1f3d", 3], ["M26 82H60", "#f0b45a", 4.5]], // plume d'écrivain
   Coldbrook: [[LARGE, "#1f5868"], ["M50 22C60 38 68 46 68 58A18 18 0 0 1 32 58C32 46 40 38 50 22Z", "#d9f1f4"], ["M42 60A9 9 0 0 0 51 68", "#1f5868", 4]], // goutte d'eau
   Larkmoor: [[poly(8, 48, Math.PI / 8), "#18422b"], ["M14 68Q34 52 54 62T86 58V78Q50 92 14 78Z", "#2b6b45"], ["M50 76V28M50 56L36 42M50 56L64 42M50 42L40 32M50 42L60 32", "#efd044", 5], [cercle(5, 50, 22), "#efd044"]], // bruyère sur lande

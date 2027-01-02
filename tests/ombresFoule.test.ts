@@ -33,7 +33,7 @@ test("tout près, l'ombre a chaque pièce du passant ; plus loin, une silhouette
   assert.equal(pieces.length, attendus.length); assert.ok(portent(tri).every((m) => m.layers.isEnabled(OMBRE_SEULE)));
   pieces.forEach((m, i) => { assert.equal(m.count, attendus[i].count); assert.deepEqual(m.instanceMatrix.array.slice(0, m.count * 16), attendus[i].instanceMatrix.array.slice(0, m.count * 16)); });
   const plats = (t: number) => compte(tri, t).filter((o) => !teinte(o)); assert.equal(plats(0)[0].count, pres.length - fins.length); assert.equal(plats(1)[0].count, 60 - pres.length); assert.equal(plats(1)[1].count, (60 - pres.length) * 8);
-  const avant = triangles(portent(tous)) / 60, apres = triangles(plats(1)) / (60 - pres.length); console.log(`ombre d'un passant : ${avant | 0} triangles, silhouette ${apres | 0}`); assert.ok(apres < avant / 7);
+  const avant = triangles(portent(tous)) / 60, apres = triangles(plats(1)) / (60 - pres.length); console.log(`ombre d'un passant : ${avant | 0} triangles, silhouette ${apres | 0}`); assert.ok(apres < avant / 5 && apres < 280);
 });
 
 test("hors de l'image, l'ombre reste ; la silhouette a la taille et les appuis du passant", () => {

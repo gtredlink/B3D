@@ -20,7 +20,7 @@ test("génération VIII : mêmes ailes avant en crête partout, donc mêmes phar
 });
 /** Montes d'origine relevées sur les fiches des modèles : largeur, flanc, jante. Le rayon de la fiche doit être celui de ce pneu. */
 const MONTES: Record<string, [number, number, number]> = {
-  luciole: [185, 65, 15], mirabelle: [185, 65, 15], pastille: [185, 65, 15], codru: [185, 65, 15], plai: [215, 65, 16], belvedere: [215, 60, 17], versant: [225, 55, 18], rainette: [145, 70, 13], isar321: [225, 45, 17],
+  luciole: [185, 65, 15], mirabelle: [185, 65, 15], pastille: [185, 65, 15], codru: [185, 65, 15], plai: [215, 65, 16], belvedere: [215, 60, 17], versant: [225, 55, 18], rainette: [145, 70, 13], isar321: [225, 45, 17], selkie42: [185, 80, 15], ravenscar: [245, 40, 19], selkie_r: [255, 35, 20], maelstrom: [345, 35, 18] /* roue motrice */,
 };
 test("fiches : le rayon de roue est celui du pneu d'origine, à 2 % près", () => {
   const fautes = Object.entries(MONTES).flatMap(([id, [l, f, j]]) => { const r = (j * 25.4) / 2000 + (l * f) / 1e5, v = VOITURES.find((q) => q.id === id)!; return Math.abs(v.rayonRoue / r - 1) > 0.02 ? [`${id} : ${v.rayonRoue} au lieu de ${r.toFixed(3)}`] : []; });

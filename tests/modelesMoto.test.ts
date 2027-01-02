@@ -366,6 +366,8 @@ test("modèles moto : compteur lisible et dégagé par la bulle et le casque sur
   }
 });
 
+/** Points visés sur chaque vitre : une grille serrée, une platine étroite passait entre cinq points. */
+const GRILLE = [-0.85, -0.5, 0, 0.5, 0.85].flatMap((t) => [-0.85, -0.5, 0, 0.5, 0.85].map((s) => [s, t])).filter(([s, t]) => Math.hypot(s, t) < 1);
 test("modèles moto : compteur dégagé, dans le champ et relié à la moto ; roue avant libre de tout contact", () => {
   for (const f of MOTOS) {
     const m = new ModeleMoto(f), moto = new Moto(f), i = m as unknown as { pivot: THREE.Object3D; fourche: THREE.Object3D; caisse: THREE.Object3D };
@@ -373,7 +375,7 @@ test("modèles moto : compteur dégagé, dans le champ et relié à la moto ; ro
     const G = gabarit(f), T = ficheTableau(G), fixe = G.genre === "sport" || G.genre === "gt" || G.genre === "trail", parent = fixe ? i.pivot : i.fourche;
     const M = parent.matrixWorld.clone().multiply(new THREE.Matrix4().makeRotationX(-0.82).setPosition(0, T.y, T.z)), inv = M.clone().invert(), invC = i.caisse.matrixWorld.clone().invert();
     const oeil = m.repereCaisse.localToWorld(new THREE.Vector3(...m.repereCaisse.userData.oeil as [number, number, number]));
-    const cibles = vitres(T).flatMap((v) => [[0, 0], [-0.85, 0], [0.85, 0], [0, 0.85], [0, -0.85]].map(([s, t]) => new THREE.Vector3(v.x + s * v.rx, v.y + t * v.ry, 0.004).applyMatrix4(M)));
+    const cibles = vitres(T).flatMap((v) => GRILLE.map(([s, t]) => new THREE.Vector3(v.x + s * v.rx, v.y + t * v.ry, 0.004).applyMatrix4(M)));
     // Caméra du casque : 0,32 rad vers le bas, 75° d'ouverture verticale.
     for (const c of cibles) assert.ok(Math.atan2(oeil.y - c.y, oeil.z - c.z) - 0.32 < 0.654, `${f.id} : bas du compteur hors de l'écran en vue casque`);
     const rayons = cibles.map((c) => ({ d: c.clone().sub(oeil), l: c.distanceTo(oeil), cache: false }));

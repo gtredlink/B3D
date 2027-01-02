@@ -133,6 +133,12 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Départ canon", actions: ["gaz", "frein", "boite"], texte: [
     "Certaines sportives, autos et motos, ont un départ canon. À l'arrêt, boîte en Sport ou première engagée en manuelle, appuyez à fond sur le frein et l'accélérateur ensemble.",
     "Le moteur tient son régime ; au message, lâchez le frein en gardant les gaz à fond. Lever le pied annule. Il faut deux pédales : le curseur unique du téléphone ne le permet pas.",
+    "En voiture, antipatinage coupé, il marche dans tous les modes de boîte. À moto, il demande l'antipatinage : coupé, la moto fait un burn.",
+  ] },
+  { titre: "Burn : brûler la gomme", actions: ["gaz", "frein"], texte: [
+    "À l'arrêt, antipatinage coupé ou absent, gaz et frein ensemble : la roue motrice patine sur place, à moto comme en voiture. Les pneus chauffent et s'usent.",
+    "Lâchez le frein pour partir. Une voiture à départ canon l'arme à la place du burn.",
+    "Antipatinage actif et sans départ canon, le moteur est simplement retenu : rien ne patine.",
   ] },
   { titre: "Accident et dépannage", actions: ["repartir"], texte: [
     "Sur le toit, en panne ou embourbé : appelez la dépanneuse. Un garage indépendant proche coûte moins cher en remorquage, un garage BD annonce ses prix.",
@@ -142,8 +148,13 @@ export const AIDE: readonly Rubrique[] = [
   ] },
   { titre: "Secours réels", actions: [], texte: [
     "Après un petit accrochage, l'autre conducteur se range puis repart. Sinon il pose un triangle, et une dépanneuse vient chercher l'épave en deux ou trois minutes.",
+    "Accident grave : la police arrive d'abord, puis les pompiers ou une ambulance, puis les dépanneuses, et la voirie nettoie. Sur autoroute, le fourgon de patrouille protège et nettoie.",
+    "Une sirène derrière vous : serrez à droite. L'accident est marqué d'un triangle sur la carte, et le GPS propose un détour quand il fait gagner du temps.",
+  ] },
+  { titre: "Secours réels : et vous ?", actions: [], texte: [
+    "Blessé en carrière : vous reprenez la route au garage le plus proche. Un encart dit les jours d'hôpital, le prix des soins, le remorquage et la mission perdue.",
     "Votre propre véhicule n'attend personne : vous repartez, ou vous appelez la dépanneuse comme d'habitude.",
-    "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste. Le tour reste valable, avec la mention « drapeau jaune ».",
+    "Sur circuit, la dépanneuse part des stands ou d'un poste proche et nettoie la piste ; une ambulance vient si le choc est très violent. Le tour reste valable, « drapeau jaune ».",
     "L'option est dans l'onglet Partie. Elle est sans effet à plusieurs.",
   ] },
   { titre: "Airbags", actions: [], texte: [
@@ -208,6 +219,76 @@ export const AIDE: readonly Rubrique[] = [
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
     "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.",
+  ] },
+  { titre: "Réponse de la manette", actions: [], texte: [
+    "Commandes, « Réponse de la manette ». Sensibilité du stick (50 à 160 %) : à gauche, plus calme au centre ; à droite, plus vif. La butée ne change pas. Au départ : 100 %.",
+    "Douceur des gaz et Douceur du frein (0 à 200 %) : à gauche, la dose suit la gâchette ; au milieu, début doux ; à droite, très doux. Gâchette à fond, tout est donné.",
+    "La roue patine ou bloque au moindre appui ? Poussez la douceur des gaz ou du frein à droite. Gâchettes trop molles ? Revenez à gauche. Les courbes le montrent.",
+    "Réponse conseillée remet les sept curseurs à leur place. Stick, gaz et frein ne concernent que la manette ; bascule, redressement et volant valent aussi ailleurs.",
+  ] },
+  { titre: "Bascule et redressement à moto", actions: [], texte: [
+    "Bascule de la moto : vitesse à laquelle elle penche quand vous tournez. À gauche, de plus en plus doucement ; au milieu, conseillé ; à droite, au plus vite.",
+    "Redressement de la moto, direction lâchée : à 0 %, elle garde son angle ; à 100 %, conseillé, elle se relève sans hâte ; à 200 %, d'un coup.",
+    "Baissez la bascule si la moto vous surprend. Baissez le redressement pour garder l'angle sans tenir le stick, montez-le pour la relever plus tôt.",
+  ] },
+  { titre: "Volant de la voiture", actions: [], texte: [
+    "Braquage de la voiture : au milieu (100 %), conseillé. À gauche, le volant tourne plus doucement, surtout vers 0 %. Contre-braquer reste immédiat.",
+    "À droite, à la manette, le volant suit le stick plus vite. L'effet se sent à vive allure ; en ville, le volant garde sa propre vitesse (Vivacité de direction).",
+    "Retour du volant, direction lâchée : à 0 %, il reste braqué ; à 100 %, il revient en douceur ; à 200 %, d'un coup. En glisse, vos gestes ne sont pas freinés.",
+  ] },
+  { titre: "Commandes au téléphone", actions: [], texte: [
+    "Commandes, Téléphone. Auto penche si un capteur répond, sinon curseur. Accéléromètre : on penche. Curseur : on glisse le doigt. Désactivé : rien à l'écran.",
+    "Gaz et frein : un curseur vertical, au départ, qui tient sous un pouce ; ou des pédales, qui permettent d'appuyer sur les deux à la fois.",
+    "Orientation : Auto suit le téléphone ; Paysage ou Portrait le bloque, quand le navigateur l'accepte.",
+  ] },
+  { titre: "Inclinaison du téléphone", actions: [], texte: [
+    "« Recalibrer le neutre » prend la tenue du moment comme tout droit. Faites-le si le véhicule tire d'un côté.",
+    "Angle max inclinaison (16 à 50°, 30° au départ) : celui qui braque à fond. À gauche, plus vif ; à droite, plus doux. « Inverser l'inclinaison » change le sens.",
+    "Horizon : suit l'écran, ou reste de niveau quand vous penchez. Choisissez le niveau si l'image penchée vous gêne.",
+  ] },
+  { titre: "Touches du clavier", actions: [], texte: [
+    "Commandes clavier : touchez la case d'une action, puis la nouvelle touche. « Touches d'origine » les remet toutes.",
+  ] },
+  { titre: "Boîte, embrayage et voie", actions: [], texte: [
+    "Conduite, « Régler chaque aide ». Boîte automatique : les rapports passent seuls. Décochée, vous les passez vous-même.",
+    "Embrayage automatique sert en boîte manuelle. Décoché, vous dosez l'embrayage vous-même (Maj gauche, ou B à la manette).",
+    "Maintien de voie, coché au départ, n'agit que sur les modèles qui l'ont : il aide à rester entre les lignes, gardez les mains sur le volant.",
+    "Une aide à plusieurs crans se règle à côté de sa case : le plus haut intervient le plus, le plus bas laisse plus de liberté.",
+  ] },
+  { titre: "Curseurs de conduite : où les mettre", actions: [], texte: [
+    "Rattrapage (0 à 150 %) : à gauche, aucun ; 40 % en Réaliste, 100 % en Accessible. Au-dessus de 100 %, la voiture se rattrape presque seule, comme en Arcade.",
+    "Adhérence (80 à 200 %) : Réaliste est à 120 %, Accessible à 150 %. À gauche pour plus de réalisme, à droite si vous sortez trop souvent de la route.",
+    "Vivacité (60 à 160 %, normal à 100 %) : plus lente à gauche, plus rapide à droite. Choc moto (7 à 90 km/h) : à droite, on tombe moins. Réaliste : 16 km/h.",
+  ] },
+  { titre: "Carburant et usure : les réglages", actions: [], texte: [
+    "Conduite, Carburant : Infini, Réaliste (×1), Rapide (×3) ou Intense (×6) fixent la vitesse à laquelle le réservoir se vide. Au départ : Réaliste.",
+    "En carrière, Kilométrage, usure et entretien multiplie compteur et usure, d'Aucun à ×500. Une nouvelle carrière part à ×50 ; sur circuit, ×10 au plus.",
+  ] },
+  { titre: "Réglages du monde", actions: [], texte: [
+    "Carte et départ : Circulation, d'Aucune à Ultra dense ; conducteurs, de Prudents à Très imprudents. Moins de monde : jeu plus léger et plus facile.",
+    "Heure : fixe, ou cycle jour-nuit de durée choisie. Route : Sèche ou Mouillée ; en carrière, « Temps changeant » laisse venir des averses.",
+    "Probabilité de pluie (0 à 100 %, 5 % au départ), avec Temps changeant : à gauche jamais, à droite tout le temps.",
+    "Au même endroit se règlent les karts et les pilotes sur circuit : leur nombre, leur allure et leur conduite.",
+  ] },
+  { titre: "Réglages de la carrière", actions: [], texte: [
+    "Partie : Difficulté Facile, Moyen (au départ), Difficile ou Personnalisé. Ce dernier règle gains (50 à 400 %), coût des accidents (0 à 200 %) et perte maximale.",
+    "À gauche, gains et coûts plus faibles ; à droite, plus forts. Ses cases activent l'assurance, son refus, la dépanneuse et l'hôpital.",
+    "Radars et Contrôles de police : cinq crans, de Rares à Partout, Habituels au départ. Ils apparaissent quand radars ou police sont activés.",
+  ] },
+  { titre: "Curseurs d'image", actions: [], texte: [
+    "Distance d'affichage, Arbres et Véhicules détaillés : à droite, on voit plus loin ; à gauche, l'image est plus légère.",
+    "Piétons au plus et Véhicules au plus : à droite, plus de monde et plus de calcul. Ombres sur tout le décor proche coûte plus que près du véhicule.",
+    "Résolution du rendu : à gauche, plus floue et plus légère ; à droite, plus nette et plus lourde. Baissez-la en premier si ça saccade.",
+    "« Remettre les réglages conseillés » rend les valeurs du préréglage choisi.",
+  ] },
+  { titre: "Curseurs des rétroviseurs", actions: [], texte: [
+    "Images par seconde et Définition : plus fluides et nets à droite, plus légers à gauche.",
+    "Décor, Véhicules, Arbres, Piétons jusqu'à : la portée dans les glaces. Tout à gauche, arbres et piétons disparaissent. Ombres et Petit mobilier s'ajoutent.",
+  ] },
+  { titre: "Son et affichage", actions: [], texte: [
+    "Volume sonore (75 % au départ) et Musique du menu (50 %) : plus bas à gauche ; tout à gauche, coupés.",
+    "Vue au doigt : libre, ou verrouillée pour ne pas la bouger par mégarde. Vue intérieure et casque : la tête suit le virage, ou reste fixe.",
+    "Mini-carte : Nord en haut, ou Sens de la marche, choisi au départ.",
   ] },
   { titre: "Sauvegarde", actions: [], texte: [
     "La partie s'enregistre toute seule sur cet appareil. Pour la reprendre ailleurs, enregistrez-la dans un fichier depuis l'onglet Partie.",

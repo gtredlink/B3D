@@ -112,7 +112,7 @@ test("figures : wheeling, stoppie et burn tenus sans chute", () => {
   let cabre = 0, pique = 0;
   assert.equal(rouler({ duree: 6, cmd: (_t, m) => (m.tangage + m.tangageV * 0.3 < 0.52 ? { gaz: 1, poids: -1, leve: 1 } : {}), suivi: (_t, m) => { if (m.chargeAv === 0 && m.tangage > 0.3) cabre++; } }).chute, false);
   assert.equal(rouler({ vitesse: 25, duree: 4, cmd: (t) => ({ freinAvant: Math.min(0.92, t * 2.8), poids: Math.min(1, t * 4) }), suivi: (_t, m) => { if (m.chargeAr === 0 && m.tangage < -0.15) pique++; } }).chute, false);
-  const b = rouler({ duree: 4, cmd: (t) => ({ gaz: Math.min(1, t * 2.6), freinAvant: 1, freinArriere: 0.35 }) });
+  const b = rouler({ duree: 4, aides: { antipatinage: false }, cmd: (t) => ({ gaz: Math.min(1, t * 2.6), freinAvant: 1, freinArriere: 0.35 }) });
   assert.ok(cabre > 2500, `${cabre} ms cabré`); assert.ok(pique > 900, `${pique} ms en stoppie`);
   assert.ok(b.roueAr * ROADSTER.rayonArriere > 15 && Math.abs(b.z) < 1.5 && !b.chute, `${b.z} m`);
 });

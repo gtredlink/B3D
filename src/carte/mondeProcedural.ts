@@ -3100,7 +3100,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     estPiste: false,
     stations: donnees.stations,
     bornes: donnees.bornes,
-    garages: donnees.garages,
+    garages: donnees.garages, aires: donnees.aires,
     concessions: donnees.concessions ?? [],
     parcs: donnees.parcs ?? [],
     relais: donnees.relais,

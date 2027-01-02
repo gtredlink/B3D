@@ -20,6 +20,7 @@ import { ENTRETIEN_NEUF, type Entretien } from "../usure.ts";
 import { type Ennuis, SANS_ENNUI } from "../pannes.ts";
 import { adherenceBornee, AIDES_MESURE, type Aides } from "./aides.ts";
 import { cransDe, liberte } from "./crans.ts";
+import { fondre, veutBruler } from "./burn.ts";
 import { DepartCanon, finesseCanon, pousseTenable, regimeCanon, tenirRegime } from "./departCanon.ts";
 import { departCanonDe, electroniqueDe } from "./equipements.ts";
 import { G, borne, densiteAir, lisse, melange, table } from "./maths.ts";
@@ -98,7 +99,7 @@ export class Voiture implements Vehicule {
   private lacetSuivi = 0;
   /** Part des gaz laissée par l'antidérapage. */
   private coupeEsp = 1;
-  burn = false; readonly canon = new DepartCanon(); private readonly aCanon: boolean;
+  burn = false; /** Part de gomme gardée par les roues motrices : elle fond pendant un burn. */ private fond = 1; readonly canon = new DepartCanon(); private readonly aCanon: boolean;
   /** Réduction de traînée aérodynamique en aspiration (0 à 0,26). */
   aspiration = 0;
   pressionTurbo = 0;
@@ -362,7 +363,7 @@ export class Voiture implements Vehicule {
     if ((f.electrique || f.hybride || f.kart) && !this.chute) cmd.embrayage = 0; // réducteur fixe ou variation continue : pas d'embrayage
     if (this.energie?.options.boost && !this.chute && this.energie.suivreBoost(Math.max(cmd.freinAvant, cmd.freinArriere, cmd.freinMain), this.rapport > 0, dt)) cmd.gaz = 1;
     if (this.energie && !this.chute) { const tenu = this.energie.tenirArret(this.u, cmd.gaz); if (tenu > cmd.freinAvant) cmd.freinAvant = tenu; }
-    if (this.aCanon) this.canon.suivre({ pret: !this.chute && !this.panneSeche && !this.degats?.moteurCasse && !this.ennuis.cale && cmd.embrayage < 0.5 && (!this.aides.boiteAuto || this.aides.modeBoite === "sport"), gaz: cmd.gaz, frein: cmd.freinAvant, vitesse: this.vitesse, rapport: this.rapport }, dt);
+    if (this.aCanon) this.canon.suivre({ pret: !this.chute && !this.panneSeche && !this.degats?.moteurCasse && !this.ennuis.cale && cmd.embrayage < 0.5 && (!this.aides.boiteAuto || this.aides.modeBoite === "sport" || !this.tc), gaz: cmd.gaz, frein: cmd.freinAvant, vitesse: this.vitesse, rapport: this.rapport }, dt);
     if (this.tonneau) { this.roulerSurLaCaisse(sol, dt); return; }
     this.diriger(cmd, dt);
 
@@ -405,6 +406,8 @@ export class Voiture implements Vehicule {
     const leger = 1 - (this.roues[2].charge + this.roues[3].charge) / Math.max(1, this.roues[2].stat + this.roues[3].stat);
     // Certaines (vieilles tractions sportives, moteur arrière) y sont sensibles dès le lever de pied : leur train arrière prend de l'angle au premier délestage.
     const delest = 1 - Math.max(this.legerete * borne(leger - 0.04, 0, 0.6), 1.7 * this.mobile * borne(leger - 0.012, 0, 0.055) * (1 - lisse(0.02, 0.15, cmd.freinAvant)));
+    { const pousse = (r: Roue) => r.avant === (f.transmission === "traction"); let tenir = 0, moteur = 0; for (const r of this.roues) if (pousse(r)) moteur += r.charge * this.tenueSol(r); else tenir += Math.min(r.charge * this.tenueSol(r), this.retient(r, cmd) / (f.rayonRoue * this.gomme));
+      this.fond = fondre(this.fond, this.burn, tenir, moteur, (this.force1 * (f.transmission === "integrale" ? 0.6 : 1)) / this.gomme, dt); }
     for (const r of this.roues) {
       const dir = r.avant ? (Math.abs(braque) > 1e-4 ? Math.atan(f.empattement / (f.empattement / Math.tan(braque) - r.l)) : 0) : 0;
       const cd = Math.cos(dir), sd = Math.sin(dir);
@@ -418,7 +421,7 @@ export class Voiture implements Vehicule {
       // Roue voilée : moins d'adhérence. Roue arrachée : le moyeu racle le sol.
       const idx = this.roues.indexOf(r), plat = this.ennuis.plat, usure = this.degats?.roues[idx] ?? 0, etatRoue = usure >= 0.98 ? 0.38 : 1 - 0.22 * usure;
       r.effort = forcePneu(p, r.charge, r.glis + lent * g, r.derive + lent * lat, carrossage,
-        muSol * etatRoue * tenueAPlat(plat, idx) * this.gomme * this.entretien.adherence * effetTemperature(temp, p.temperature) * effetGlissade(Math.hypot(g, lat)));
+        (r.avant === (f.transmission === "traction") ? this.fond : 1) * muSol * etatRoue * tenueAPlat(plat, idx) * this.gomme * this.entretien.adherence * effetTemperature(temp, p.temperature) * effetGlissade(Math.hypot(g, lat)));
       if (!r.avant) r.effort.fy *= delest;
       const enLigne = r.effort.fx * this.u > 0 ? p.motricite ?? p.long : p.long; if (enLigne) r.effort.fx *= enLigne;
       const { fx, fy } = r.effort, X = fx * cd - fy * sd, Y = fx * sd + fy * cd;
@@ -712,6 +715,12 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     return finesseCanon((table(f.couple, regime) * k * 0.92 * (f.rendement ?? 1)) / (mu * charge * f.rayonRoue), (f.inertieMoteur * k * k) / ((f.transmission === "integrale" ? 4 : 2) * f.inertieRoue));
   }
 
+  /** Ce que le moteur pousse au sol en première, au mieux (N). */
+  private get force1() { const f = this.fiche; return (Math.max(...f.couple.map((c) => c[1])) * Math.abs(this.demult(1)) * 0.92 * (f.rendement ?? 1)) / f.rayonRoue; }
+
+  /** Couple qui retient cette roue pendant un burn (N·m) : le pied, et le frein à main sur une traction. */
+  private retient(r: Roue, cmd: Commandes) { const f = this.fiche; return this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant : f.freinArriere + f.freinMain); }
+
   private transmission(cmd: Commandes, air: number, dt: number) {
     const f = this.fiche, m = this.masse, [gaAv, drAv, ga, dr] = this.roues;
     const trans = f.transmission, hyb = f.hybride, sansEmbrayage = Boolean(f.electrique || hyb);
@@ -721,9 +730,11 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const wAv = (gaAv.w + drAv.w) / 2, wAr = (ga.w + dr.w) / 2;
     const w = trans === "traction" ? wAv : trans === "integrale" ? (wAv + wAr) / 2 : wAr;
     const demult = this.demult(this.rapport), entree = w * demult;
-    this.burn = Math.abs(this.u) < 3 && this.rapport > 0 && cmd.gaz > 0.3 && cmd.freinAvant > 0.3 && trans === "propulsion" && !f.kart && !retenu && !part;
+    this.burn = veutBruler(cmd.gaz, cmd.freinAvant, this.vitesse, this.rapport) && !this.tc && !f.kart && !this.canon.pret;
+    // Antipatinage en service : au frein, le moteur est retenu, il ne pousse pas la voiture roues bloquées.
+    const freine = !this.burn && !f.kart && !retenu && !part && veutBruler(cmd.gaz, cmd.freinAvant, this.vitesse, this.rapport);
     const patin = trans === "traction" ? Math.max(gaAv.glis, drAv.glis) : trans === "integrale" ? Math.max(gaAv.glis, drAv.glis, ga.glis, dr.glis) : f.kart ? Math.min(ga.glis, dr.glis) : Math.max(ga.glis, dr.glis); // essieu rigide : la roue délestée glisse toujours un peu en virage
-    if (this.aides.boiteAuto && !hyb && f.rapports.length > 1 && this.rapport > 0 && this.coupure <= 0 && this.attente <= 0) {
+    if (this.aides.boiteAuto && !this.burn && !hyb && f.rapports.length > 1 && this.rapport > 0 && this.coupure <= 0 && this.attente <= 0) {
       const sens = this.boite.choisir({
         regime: entree * RPM, rapport: this.rapport, demult: (r) => this.demult(r), gaz: cmd.gaz, frein: cmd.freinAvant,
         accelLat: this.u * this.lacet, pente: this.penteLong, accel: this.accelLong, patine: w * f.rayonRoue - this.u > Math.max(2.5, 0.06 * Math.abs(this.u)),
@@ -731,7 +742,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
       this.dtBoite = 0;
       if (sens) { this.passer(sens); this.attente = this.aides.modeBoite === "sport" ? 0.26 : sens > 0 ? 0.5 : 0.36; }
     } else this.dtBoite += dt;
-    if (this.tc && !this.burn && !part) {
+    if (this.tc && !part) {
       // Il compare chaque essieu moteur à l'allure de la voiture, roues pesées par leur charge : la roue intérieure délestée qui patine en virage est l'affaire du différentiel, pas des gaz.
       // Et il ne juge que ce que le moteur prend au pneu : un essieu chargé par le seul virage, même à sa limite, ne coupe rien.
       const m = this.libreTc; let exces = 0;
@@ -754,6 +765,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     const continu = Boolean(f.doubleEmbrayage) && this.ennuis.passage < 0.1 && this.rapport > 1 && this.aides.boiteAuto;
     let gaz = this.coupure > 0 && !continu ? 0 : (hyb ? BoiteAuto.pedale(cmd.gaz, PEDALE_HYBRIDE[this.energie!.mode]) : this.aides.boiteAuto ? BoiteAuto.pedale(cmd.gaz, this.aides.modeBoite) : cmd.gaz) * Math.min(this.coupeEsp, 1) * melange(this.modTc, 1, 0.8 * lance * (1 - lisse(depart * 1.05, depart * 1.35, this.tours)));
     const t = this.tours;
+    if (freine) gaz = Math.min(gaz, sansEmbrayage ? 0 : 0.3 * (1 - lisse(2000, 2600, t)));
     if (t > f.rupteur) gaz = 0;
     // Pas de marche arrière sur un kart : on le recule au pas, comme en le poussant.
     if (f.kart && this.rapport < 0) gaz *= 1 - lisse(1.2, 2.2, -this.u);
@@ -824,7 +836,7 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
     }
     // Embrayage centrifuge : seul le régime le ferme, le pilote n'y peut rien et le moteur ne cale pas.
     if (f.kart) prise = lisse(f.kart.embrayage[0], f.kart.embrayage[1], t);
-    if ((this.coupure > 0 && !continu) || this.rapport === 0 || (retenu && !sansEmbrayage)) prise = 0;
+    if ((this.coupure > 0 && !continu) || this.rapport === 0 || ((retenu || freine) && !sansEmbrayage)) prise = 0;
     const nbMotrices = trans === "integrale" ? 4 : 2;
     // Antipatinage au départ : c'est l'embrayage qui dose, le moteur garde son régime.
     prise *= 1 - lance * (1 - this.modTc);
@@ -864,7 +876,8 @@ Dans les deux cas le moteur lève aussi le pied (`rouler`).
       plusAr = Math.max(0, (av + ar) * poids - ar) * (1 - lisse(0.7, 0.95, cmd.freinAvant));
     }
     for (const r of this.roues) {
-      let frein = this.entretien.frein * cmd.freinAvant * (r.avant ? f.freinAvant * mordAv - plusAr : this.burn ? 0 : f.freinArriere * mordAr + plusAr) + r.frein;
+      let frein = this.entretien.frein * cmd.freinAvant * (this.burn && r.avant === (trans === "traction") ? 0 : r.avant ? f.freinAvant * mordAv - plusAr : f.freinArriere * mordAr + plusAr) + r.frein;
+      if (this.burn && trans === "traction" && !r.avant) frein = this.retient(r, cmd); // une traction se retient au frein à main
       if (this.abs && this.u > 1.5) {
         const cible = borne(1 - Math.max(0, -r.glis - 0.09) * 7 - Math.max(0, r.effort.usage - 0.97), 0.12, 1);
         // Moderne et discret : il relâche juste ce qu'il faut, sans à-coups.

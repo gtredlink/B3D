@@ -171,3 +171,22 @@ test("route découverte : une prime par route entière, une seule fois, et toute
   const e = new Decouverte(carte.routes, d.exporter()); for (const r of carte.routes) rouler(e, r); assert.equal(e.finies.length, 0);
   console.log(`${finies.length} routes, ${somme} €, de ${Math.min(...d.entieres.map((f) => primeRoute(f.metres)))} à ${Math.max(...d.entieres.map((f) => primeRoute(f.metres)))} €`);
 });
+
+test("accident sur le trajet : le GPS fait le tour si c'est plus court que d'attendre, et reprend la route une fois dégagée", () => {
+  const g = new Guide(carte.routes), R = carte.routes.filter((r) => !r.bretelle && r.noeudDepart !== undefined && r.points.at(-1)!.s > 600); let vus = 0, detours = 0;
+  for (let a = 0; a < R.length; a += 11) for (let b = 3; b < R.length; b += 17) {
+    const A = R[a].points[10], B = R[b].points[R[b].points.length >> 1]; g.gener([]); const i = g.tracer(A.x, A.z, B.x, B.z), e = i?.etapes?.[1], r = R.find((q) => q.id === e?.route); if (!i || !r || i.etapes!.length < 3) continue;
+    const m = r.points[r.points.length >> 1], cote = r.terrePlein ? (r.terrePlein.demi + 4) * e!.sens : 0, P = { x: m.x - m.tz * cote, z: m.z + m.tx * cote }; vus++;
+    assert.ok(g.avant(i, P.x, P.z) !== null, `${r.id} est sur l'itinéraire`); g.gener([{ ...P, retard: 180 }]); const k = g.tracer(A.x, A.z, B.x, B.z)!;
+    if (g.avant(k, P.x, P.z) === null) { detours++; assert.ok(k.duree! <= i.duree! + 180.01, `${r.id} : détour plus long que l'attente`); }
+    // De l'autre côté du terre-plein, l'accident ne gêne personne.
+    if (r.terrePlein) { const Q = { x: m.x + m.tz * cote, z: m.z - m.tx * cote }; g.gener([{ ...Q, retard: 180 }]); assert.equal(g.tracer(A.x, A.z, B.x, B.z)!.duree, i.duree); assert.equal(g.avant(i, Q.x, Q.z), null); }
+    g.gener([]); assert.equal(g.tracer(A.x, A.z, B.x, B.z)!.duree, i.duree);
+  }
+  console.log(`${detours} détours sur ${vus} trajets`); assert.ok(vus > 50 && detours > vus / 2);
+});
+test("accident sur la route où l'on est : au-delà, on ne fait le tour que s'il est plus court", () => {
+  const g = new Guide(carte.routes), r = carte.routes.find((q) => q.id === "vallee-no-a1")!, A = r.points[4], B = r.points.at(-5)!, m = r.points[r.points.length >> 1];
+  const i = g.tracer(A.x, A.z, B.x, B.z)!; g.gener([{ x: m.x, z: m.z, retard: 5 }]); const court = g.tracer(A.x, A.z, B.x, B.z)!; assert.ok(g.avant(court, m.x, m.z) !== null, "quelques secondes d'attente : on reste"); assert.equal(court.longueur, i.longueur);
+  g.gener([{ x: m.x, z: m.z, retard: 5000 }]); const long = g.tracer(A.x, A.z, B.x, B.z)!; assert.equal(g.avant(long, m.x, m.z), null, "route coupée pour longtemps : on fait le tour");
+});

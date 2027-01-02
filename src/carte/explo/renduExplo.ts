@@ -96,14 +96,15 @@ export class DecorExplo {
     details.sort((p, q) => p.rang - q.rang); yield;
     for (const d of details) if (d.tris <= reste) { reste -= d.tris; d.poser(); if (++nb % 25 === 0) yield; }
     const fin: THREE.Object3D[] = []; for (const [lot, mat] of [[lots.murs, this.m.facade], [lots.rdc, this.m.rdc], [lots.toits, this.m.decor]] as const) { const o = lot.maillage(mat); if (o) { o.visible = false; fin.push(o); } yield; }
-    this.groupe.add(...fin); t.fin = fin; for (const o of t.bati) (o as THREE.Mesh).geometry.dispose(); // hors de la carte graphique tant qu'ils sont cachés this.montrer(t, this.dx, this.dz);
+    this.groupe.add(...fin); t.fin = fin; for (const o of t.bati) (o as THREE.Mesh).geometry.dispose(); // hors de la carte graphique tant qu'ils sont cachés
+    this.montrer(t, this.dx, this.dz);
   }
 }
 
 /** Triangles d'ornements admis dans une case qui en compte déjà `nus`. */
 export function budget(batiments: readonly BatimentMonde[], boutique: Alentours["boutique"], nus: number): number {
   // Volumes sans rien retirer : quatre murs (huit triangles de plus avec une devanture) et un toit simple.
-  let base = 0; for (const b of batiments) base += b.style === "immeuble" ? (b.hauteur > 6.5 && boutique(b) ? 18 : 10) : b.style === "hangar" ? 10 : b.style === "clocher" ? 12 : 14;
+  let base = 0; for (const b of batiments) base += b.style === "immeuble" ? (b.hauteur > 6.5 && boutique(b) ? 18 : 10) : b.style === "clocher" ? 12 : 14;
   return Math.max(0, Math.floor(base * (batiments.length > DENSE ? AJOUT_DENSE : AJOUT)) - nus);
 }
 

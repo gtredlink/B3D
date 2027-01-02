@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 1er janvier 2027, version 0.1.84.
+État : 2 janvier 2027, version 0.1.85.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -851,3 +851,12 @@ En cours ou de côté :
 
 À trancher :
 - L'argent et les véhicules peuvent-ils passer entre carrière et bac à sable ?
+
+## Ajouts de la 0.1.85
+
+- Erreur répétée en jeu (`erreurs.ts`) : après cinq images ratées, circulation, effets et trajet sont remis à neuf, puis passants et guidage, puis le véhicule revient à sa dernière position saine. La partie n'est déclarée bloquée qu'après soixante images. La cause, sans adresse, part avec le fichier de diagnostic.
+- Petit choc sur route (`constatPnj.ts`) : effleuré, on continue ; petit choc, on se range, le conducteur descend regarder, remonte et repart ; choc franc, règle des accidents. Personne ne descend sur une voie rapide ni ne se gare dans un carrefour.
+- Secours réels sur route, autoroute et circuit : ordre d'arrivée, protection, nettoyage et départ décrits dans `secoursReels.ts` ; option au choix.
+- Burn : à l'arrêt, gaz et frein sans antipatinage, la roue motrice brûle sa gomme ; un départ canon équipé garde la priorité en voiture.
+- Un pilote de circuit paie en adhérence la courbure de sa propre ligne.
+- Glace de rétroviseur : posée sur la coquille fermée ; rien ne doit la couvrir depuis l'œil du conducteur. Compteur de moto : une grille de 21 points par vitre doit être visible en vue casque.

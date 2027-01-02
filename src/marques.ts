@@ -28,12 +28,12 @@ const VOITURES_DE: Record<Exclude<Enseigne, "motosJapon" | "motosEurope">, Recor
   italiennes: { Fioravalle: "Italie", Leonazzi: "Italie", Arconati: "Italie", Aculeo: "Italie", Fornace: "Italie", Montaldi: "Italie", Baronval: "France", Rovinska: "Croatie" },
   japonaises: { Tsukimori: "Japon", Harukaze: "Japon", Momijima: "Japon", Nagihara: "Japon", Shirogane: "Japon", Shiranami: "Japon", Bixiao: "Chine", Muyun: "Chine", Lumikaze: "Japon", Haneul: "Corée du Sud", Karam: "Corée du Sud" },
   americaines: { Fairbrook: "États-Unis", Crestmore: "États-Unis", Dunridge: "États-Unis", Jackridge: "États-Unis", Tamarack: "États-Unis" },
-  britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Larkmoor: "Royaume-Uni", Vintersund: "Suède" },
+  britanniques: { Ashdown: "Royaume-Uni", Marlowe: "Royaume-Uni", Coldbrook: "Royaume-Uni", Larkmoor: "Royaume-Uni", Jevington: "Royaume-Uni", Vintersund: "Suède" },
 };
 const MOTOS_DE: Record<"motosJapon" | "motosEurope", Record<string, string>> = {
   motosJapon: { Yukimori: "Japon", Harukaze: "Japon", Kazahiro: "Japon", Shiranami: "Japon" },
   motosEurope: { Domenara: "Italie", Thornbury: "Royaume-Uni", Brennwald: "Allemagne", Karwendel: "Autriche", Högsund: "Suède", Adrasto: "Italie", Castelvero: "Italie", Redditch: "Inde", Hawkridge: "États-Unis", Zélane: "États-Unis", Estravolta: "Italie", Tournemire: "France",
-    Rönnby: "Suède", Uttara: "Inde", Shanfeng: "Chine", Veilong: "Chine", Cuiniao: "Chine", Kongque: "Chine", Lodestone: "États-Unis", Castorel: "Canada" },
+    Rönnby: "Suède", Uttara: "Inde", Shanfeng: "Chine", Veilong: "Chine", Cuiniao: "Chine", Kongque: "Chine", Lodestone: "États-Unis", Castorel: "Canada", Vernhac: "France" },
 };
 const table = (d: Record<string, Record<string, string>>) => Object.entries(d).flatMap(([enseigne, l]) => Object.entries(l).map(([nom, pays]): Marque => ({ nom, pays, enseigne: enseigne as Enseigne })));
 export const MARQUES: Record<"voiture" | "moto", readonly Marque[]> = { voiture: table(VOITURES_DE), moto: table(MOTOS_DE) };
@@ -49,6 +49,7 @@ const NOMS_VOITURES: Record<string, string> = {
   luciole: "Pontvallier|Luciole 1.2", estuaire: "Pontvallier|Estuaire 1.6 D", estu2_12: "Pontvallier|Estuaire 1.2 Turbo", estu2_12a: "Pontvallier|Estuaire 1.2 Turbo auto", estu2_15d: "Pontvallier|Estuaire 1.5 D", estu2_sw: "Pontvallier|Estuaire Break 1.5 D", estu2_thp: "Pontvallier|Estuaire GT 205", estu2_gtd: "Pontvallier|Estuaire GT D 180", estu2_s250: "Pontvallier|Estuaire Sport 250", estu2_s270: "Pontvallier|Estuaire Sport 270", estu2_s263: "Pontvallier|Estuaire Sport 263", estu3_12: "Pontvallier|Estuaire III 1.2", estu3_15d: "Pontvallier|Estuaire III 1.5 D", estu3_sw: "Pontvallier|Estuaire III Break 1.2", estu3_hr180: "Pontvallier|Estuaire III Rechargeable 180", estu3_hr225: "Pontvallier|Estuaire III Rechargeable 225", estu3_elec: "Pontvallier|Estuaire III électrique", arceau_200: "Pontvallier|Arceau 200", arceau_r: "Pontvallier|Arceau Sport 270", belvedere: "Pontvallier|Belvédère 1.2", versant: "Pontvallier|Versant 1.5 D", mirabelle: "Rochevert|Mirabelle 0.9", rainette: "Rochevert|Rainette 1.2", pastille: "Cévenole|Pastille 1.2", noisette: "Cévenole|Noisette 1.0", codru: "Dumbrava|Codru 0.9", plai: "Dumbrava|Plai 1.5 D", s16: "Pontvallier|Griffe 16S", facteur: "Rochevert|Facteur 1.5", berlinette: "Arvenne|Berlinette 1600", berlinette250: "Arvenne|Berlinette 250", berl2_252l: "Arvenne|Berlinette Essentielle", berl2_252v: "Arvenne|Berlinette Voyage", berl2_292: "Arvenne|Berlinette Sport 292", berl2_292v: "Arvenne|Berlinette Grand Voyage 292", berl2_300v: "Arvenne|Berlinette Grand Voyage 300", berl2_300: "Arvenne|Berlinette Sport 300", berl2_300a: "Arvenne|Berlinette Sport 300 Aéro", berl2_300s: "Arvenne|Berlinette Sprint 300", berl2_300p: "Arvenne|Berlinette Piste 300", berl2_300c: "Arvenne|Berlinette Piste 300 Corniche", berl2_300e: "Arvenne|Berlinette Piste 300 Nocturne", berl2_345: "Arvenne|Berlinette Apogée 345", berl2_270k: "Arvenne|Berlinette Coupe 270", berl2_350k: "Arvenne|Berlinette Compétition 350", braise: "Arvenne|Braise 220", puce: "Harukaze|Mame 660",
   ambulance: "Rochevert|Vigie Ambulance", fpt: "Rochevert|Bastion 280 Pompe-tonne", ccf: "Rochevert|Garrigue 280 4×4", citybus: "Rochevert|Agora 12", carscolaire: "Rochevert|Liaison 12",
   libellule: "Harukaze|Tonbo électrique", zephyr_r: "Harukaze|Hayate 330", sorano2000: "Harukaze|Sorano 2000", colibri: "Aculeo|Colibri 165", biglia: "Fornace|Biglia 1.2", quadri: "Arconati|Fortuna V6", chamois: "Marlowe|Chamois 1300",
+  selkie42: "Jevington|Selkie 4.2", ravenscar: "Jevington|Ravenscar R 510", selkie_r: "Jevington|Selkie R 550", maelstrom: "Jevington|Maelstrom V6",
   criquet: "Coldbrook|Criquet 2.0", fleuret430: "Larkmoor|Fleuret 430", sylphe: "Larkmoor|Sylphe 1.8", alcyon: "Larkmoor|Alcyon V6", sterling: "Ashdown|Sterling V8", bramwell_s: "Ashdown|Bramwell S", belgrave: "Ashdown|Belgrave GT", fjord: "Vintersund|Fjord Break 2.3", abisko: "Vintersund|Abisko Break 2.3 Turbo", solvik: "Vintersund|Solvik Coupé 1.8", nordmark: "Vintersund|Nordmark 2.0", bronco68: "Fairbrook|Palomino 68", muscle_v8: "Fairbrook|Palomino V8",
   baroudeur: "Fairbrook|Mesa Désert", colosse: "Fairbrook|Colosse V8", vipere: "Dunridge|Vandale 717", stingray: "Crestmore|Kestrel V8", "4x4": "Jackridge|Ridge V6",
   emissaire: "Pontvallier|Émissaire 2.0", emissaire_elec: "Pontvallier|Émissaire électrique", musette: "Cévenole|Musette 1.8 D",
@@ -80,7 +81,7 @@ const NOMS_VOITURES: Record<string, string> = {
 };
 const NOMS_MOTOS: Record<string, string> = {
   mono125: "Harukaze|Sora 125", mono500: "Harukaze|Alouette 500", alouette350: "Harukaze|Alouette 350", grillon: "Harukaze|Sora 300", pelerin: "Harukaze|Pèlerin 1000",
-  cigogne: "Harukaze|Cigogne 1800", triple: "Yukimori|Triade 900", mesange_mt: "Yukimori|Mésange 700", mesange_mt18: "Yukimori|Mésange 700 (2018)", supersport600: "Yukimori|Hayase 600", r1_cp4: "Yukimori|Hayase 1000",
+  cigogne: "Harukaze|Cigogne 1800", triple: "Yukimori|Triade 900", mesange_mt: "Yukimori|Mésange 700 (2021)", mesange_mt14: "Yukimori|Mésange 700 (2014)", mesange_mt25: "Yukimori|Mésange 700 (2025)", mesange_mt25a: "Yukimori|Mésange 700 robotisée (2025)", mesange_mt18: "Yukimori|Mésange 700 (2018)", supersport600: "Yukimori|Hayase 600", r1_cp4: "Yukimori|Hayase 1000",
   gt: "Yukimori|Tabi 1300", gerboise: "Yukimori|Gerboise 250", bouquetin: "Yukimori|Bouquetin 700", martinet125: "Yukimori|Martinet 125", moineau: "Kazahiro|Moineau 250",
   libellule_400: "Kazahiro|Libellule 400", circaete: "Kazahiro|Circaète 1000", ouragan: "Kazahiro|Ouragan Kompressor", crecerelle250: "Shiranami|Crécerelle 250", gypaete: "Shiranami|Gypaète 1000",
   hobereau: "Shiranami|Hobereau 750", busard: "Shiranami|Busard 1340", panigale_v4: "Domenara|Corsa V4", hyper950: "Domenara|Acrobata 950", vagabonde: "Domenara|Vagabonda 800",
@@ -95,8 +96,9 @@ const NOMS_MOTOS: Record<string, string> = {
   coyote: "Hawkridge|Coyote 883", mammouth: "Hawkridge|Mammoth 1900", hibou: "Hawkridge|Owl 1800", electrique: "Zélane|Volute", etincelle: "Zélane|Étincelle 11 kW",
   klassiker: "Rönnby|Klassiker 9", vidyut: "Uttara|Vidyut 30", shanfeng: "Shanfeng|Café 125", costaud: "Veilong|Costaud 125", ovale: "Lodestone|Ovale", castorel: "Castorel|Onde",
   energica: "Estravolta|Eclissi", butor500: "Tournemire|Butor 500",
+  burle_rs: "Vernhac|Burle 1000 Nue", burle_cr: "Vernhac|Burle 1000 Café", burle_sc: "Vernhac|Burle 1000 Terre", burle_ss: "Vernhac|Burle 1000 Ville", burle_mn: "Vernhac|Burle 1000 Minuit", burle_gn: "Vernhac|Burle 1000 Gravenoire",
   nagare560: "Yukimori|Nagare 560", milan900: "Kazahiro|Milan 900", courlis500: "Harukaze|Courlis 500", luchs1200: "Brennwald|Luchs 1200",
-  sapajou125: "Harukaze|Sapajou 125", lutin125: "Harukaze|Lutin 125", tiercelet650: "Harukaze|Tiercelet 650",
+  sapajou125: "Harukaze|Sapajou 125", lutin125: "Harukaze|Lutin 125", tiercelet650: "Harukaze|Tiercelet 650 (2019)", tiercelet650_24: "Harukaze|Tiercelet 650 (2024)",
   cormoran750: "Shiranami|Cormoran 750", albatros1100: "Shiranami|Albatros 1100", sterne800: "Shiranami|Sterne 800", fulmar800: "Shiranami|Fulmar 800",
 };
 

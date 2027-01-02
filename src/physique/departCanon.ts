@@ -36,9 +36,13 @@ export class DepartCanon {
   /** Frein lâché : départ en cours. */
   get part() { return this.phase === "part"; }
 
+  /** Le véhicule en a un, prêt à servir : frein et gaz ensemble lui reviennent. */
+  pret = false;
+
   oublier() { this.phase = "repos"; this.t = 0; this.sature = false; }
 
   suivre(e: EtatCanon, dt: number) {
+    this.pret = e.pret;
     if (!e.pret || e.rapport < 1) return this.oublier();
     if (this.phase === "part") { if (e.gaz < RENONCE || e.frein > LACHE || e.vitesse > FIN_CANON) this.oublier(); return; }
     if (e.gaz < RENONCE || e.vitesse > 1) return this.oublier();

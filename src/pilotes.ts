@@ -84,6 +84,10 @@ export interface EtatPilote {
   pret: number; cible: number; tentative: number; essais: number; repit: number;
   /** Celui qui suit, celui qui est monté à hauteur ; `rival` vient de doubler : envie de le repasser (s restantes), ou temps pendant lequel on le laisse partir. */
   suiveur: number; flanc: number; rival: number; revanche: number; laisse: number;
+  /** Duel avec quelqu'un d'allure proche (s), et ce qu'il en reste dans le sang, 0 à 1 : il roule un peu plus près de sa limite. Secondes laissées pour croiser juste après avoir été doublé. */
+  lutte: number; adrenaline: number; croise: number;
+  /** Poussée passagère : il freine un peu plus tard, ose un intérieur (s restantes), puis se calme longtemps. */
+  elan: number; elanRepos: number;
 }
 
 /** Aucun véhicule : le joueur porte déjà le numéro -1. */
@@ -207,7 +211,7 @@ export function creerEtatPilote(): EtatPilote {
     virage: false, hors: false,
     gravite: 0, duel: 0, annonce: false, cotoie: false,
     acc: 0, vPrec: -1, lat: 0, dPrec: 0, vif: 0, approche: 0, cedeT: 0, cedeRepos: 0, pret: 0, cible: PERSONNE, tentative: 0, essais: 0, repit: 0,
-    suiveur: PERSONNE, flanc: PERSONNE, rival: PERSONNE, revanche: 0, laisse: 0,
+    suiveur: PERSONNE, flanc: PERSONNE, rival: PERSONNE, revanche: 0, laisse: 0, lutte: 0, adrenaline: 0, croise: 0, elan: 0, elanRepos: 0,
   };
 }
 
@@ -237,6 +241,11 @@ export const patienceDe = (t: Temperament): number => 40 + 60 * (1 - t.cooperati
 export const reactionDe = (t: Temperament): number => 0.25 + 0.35 * borne(1 - 0.6 * t.niveau - 0.4 * t.constance, 0, 1);
 /** La minorité qui tente de reprendre sa place ; les autres roulent tranquilles. En course, la plupart des bons s'y essaient. */
 export const bagarreur = (t: Temperament, mode: ModeCircuit): boolean => t.niveau > 0.5 && t.agressivite > (mode === "course" ? 0.52 : 0.7);
+
+/** Chance de ne pas se laisser faire : répondre à qui vient de passer, fermer la porte une fois. Presque rien chez un prudent, souvent chez un fonceur, et il faut savoir tenir sa voiture. */
+export const hargne = (t: Temperament, mode: ModeCircuit): number => borne((0.02 + t.agressivite ** 1.5) * (0.35 + 0.65 * lisse(0.2, 0.6, t.niveau)) * (mode === "course" ? 1.15 : 1), 0, 0.95);
+/** Duel au bout duquel, en roulage libre, celui de devant laisse passer de bon cœur (s). */
+const beauJeu = (t: Temperament): number => 45 + 45 * (1 - t.cooperation) + 30 * t.agressivite;
 
 /** Tire un tempérament stable : majorité de bons conducteurs, rares fautifs en réalistes. */
 export function tirerTemperament(
@@ -313,6 +322,7 @@ export function deciderPilote(
   st.lat = st.vPrec >= 0 ? borne((moi.d - st.dPrec) / dt, -6, 6) : 0;
   st.vPrec = moi.v; st.dPrec = moi.d;
   st.repit = Math.max(0, st.repit - dt); st.revanche = Math.max(0, st.revanche - dt); st.laisse = Math.max(0, st.laisse - dt); st.cedeRepos = Math.max(0, st.cedeRepos - dt);
+  st.croise = Math.max(0, st.croise - dt); st.elanRepos = Math.max(0, st.elanRepos - dt); st.elan = Math.max(0, st.elan - dt);
   if (!virage && st.defenseRepos <= 0 && st.defenseFaite) { st.defenseFaite = false; st.defenseCote = 0; }
 
   // 1. Drapeau jaune : priorité absolue, annule attaque et défense.
@@ -334,7 +344,7 @@ export function deciderPilote(
   // 2. Drapeau bleu en course, et cession à droite en roulage libre.
   // Dans un virage ou à son entrée, on regarde la route : le rétroviseur attend la sortie.
   const occupe = virage || Math.abs(kIci) > params.seuilVirage || !!st.faute;
-  let presse = false, sousPression = false, arriveVite = false, talonne = false, phares = false, bleu = false, procheCote = false, rivalAttaque = false, allure = 0, suiveur = PERSONNE, eSuiveur = 25;
+  let presse = false, sousPression = false, arriveVite = false, talonne = false, phares = false, bleu = false, procheCote = false, rivalAttaque = false, pareil = false, allure = 0, suiveur = PERSONNE, eSuiveur = 25;
   for (let q = 0; q < voisins.length; q++) {
     const a = voisins[q], dS = ecartBoucle(moi.s, a.s, L);
     const ec = dS - moi.dL - a.dL;
@@ -344,9 +354,9 @@ export function deciderPilote(
     if (a.qui === st.suiveur && Math.abs(dS) <= long) st.flanc = a.qui;
     if (a.qui === st.flanc && dS > long + 2) st.flanc = PERSONNE;
     else if (a.qui === st.flanc && dS < -long - 1) {
-      // Doublé. Le bagarreur reste accroché et prépare sa réponse ; les autres, ou face à bien plus rapide, laissent partir.
+      // Doublé. L'élan du dépassement ne dit pas l'allure : quelqu'un resté un moment dans les rétroviseurs est du même niveau. Le bagarreur reste accroché et prépare sa réponse ; les autres, ou face à bien plus rapide, laissent partir.
       st.flanc = PERSONNE; st.rival = a.qui; st.cede = 0; st.talonne = 0;
-      if (combatif && st.vif < 0.6) { st.revanche = (25 + 25 * temp.agressivite) * (mode === "course" ? 1.6 : 1); st.essais = 0; st.cible = a.qui; st.repit = Math.max(st.repit, (mode === "course" ? 1 : 2.5) + 5 * (1 - temp.agressivite)); }
+      if (st.cedeT <= 0 && (st.vif < 0.75 || st.lutte > 5) && alea() < hargne(temp, mode)) { st.adrenaline = Math.min(1, st.adrenaline + 0.3); st.croise = 7; st.laisse = 0; st.revanche = 40 + 40 * temp.agressivite; st.essais = 0; st.cible = a.qui; st.repit = Math.max(st.repit, (mode === "course" ? 0.6 : 2.5) + 5 * (1 - temp.agressivite)); }
       else { st.revanche = 0; st.laisse = mode === "course" ? 6 : 20; }
       st.vif = 0;
     }
@@ -356,7 +366,8 @@ export function deciderPilote(
       bleu = true; presse = true; continue;
     }
     if (ec > 0.5 && ec < 14 && a.v > moi.v - 1.5) sousPression = true;
-    if (mode === "course" && ec > 0.5 && ec < moi.dL * 2 + 8 + moi.v * 0.45 && a.v > moi.v - 0.5) rivalAttaque = true;
+    if (!a.lent && Math.abs(a.v - moi.v) < 4 && Math.abs(dS) < long + 5 + 0.6 * moi.v) pareil = true;
+    if (ec > 0.5 && ec < moi.dL * 2 + 8 + moi.v * 0.45 && a.v > moi.v - 0.5) rivalAttaque = true;
     if (mode === "libre") {
       const temps = ec / Math.max(1, a.v);
       // Gros écart de vitesse : le rétroviseur prévient plus tôt, on est rangé avant que l'autre n'arrive.
@@ -383,6 +394,11 @@ export function deciderPilote(
     const engage = st.cede > 0 && (arriveVite || talonne);
     presse = (!refuse(temp) || (st.vif > 0.6 && st.talonne > 80)) && (engage || (st.vu > 0 && ((arriveVite && st.approche >= reaction) || (talonne && st.talonne > patienceDe(temp) * (combatif ? 1.4 : 1) * (1 - 0.97 * st.vif)))) || (st.appele > 0 && (arriveVite || talonne || phares)));
   }
+  // Le duel échauffe, plus vite chez le fonceur ; seul, on redescend en une demi-minute.
+  const sang = hargne(temp, mode);
+  if (pareil && !danger && !zoneCones) { st.lutte = Math.min(300, st.lutte + dt); st.adrenaline = Math.min(1, st.adrenaline + (dt * (0.15 + 1.6 * sang)) / 40); } else { st.lutte = Math.max(0, st.lutte - dt * 2); st.adrenaline = Math.max(0, st.adrenaline - dt / 30); }
+  // Beau duel, mais assez long : en roulage libre, celui de devant laisse passer de bon cœur à la prochaine ligne droite.
+  if (mode === "libre" && talonne && st.lutte > beauJeu(temp) && st.talonne > 12 && st.revanche <= 0) presse = true;
   st.drapeauBleu = bleu || (mode === "libre" && presse && !zoneCones && st.double <= 0);
   const peutCeder = mode === "course" ? bleu : presse;
   // Jamais au freinage : on se range en ligne droite, l'allure stabilisée. Si personne n'en profite, on reprend sa place un moment.
@@ -399,14 +415,15 @@ export function deciderPilote(
     plafond = Math.min(plafond, Math.max(params.vMinCede, vLibre * ((kv > params.seuilVirageCede * 0.32 ? 0.95 : 0.9) + 0.08 * (0.5 - temp.cooperation))));
   }
 
-  if (st.cede <= 0) st.cedeT = 0;
+  if (st.cede <= 0) st.cedeT = 0; else { st.adrenaline = Math.max(0, st.adrenaline - dt / 6); st.revanche = 0; if (st.cedeT > 4) st.lutte = 0; }
 
-  // 3. Défense en course : un seul changement de ligne vers l'intérieur.
-  if (mode === "course" && !danger && !st.drapeauBleu && st.cede <= 0 && st.double <= 0 && !procheCote && rivalAttaque && virage && !st.defenseFaite && temp.agressivite > 0.25) {
+  // 3. Défense : un seul changement de ligne vers l'intérieur, et pas à chaque virage. En roulage libre, seulement face à une allure voisine.
+  if ((mode === "course" || (st.vif < 0.5 && !arriveVite && !phares)) && !danger && !st.drapeauBleu && st.cede <= 0 && st.double <= 0 && !procheCote && rivalAttaque && virage && !st.defenseFaite && temp.agressivite > 0.25) {
     const inter = (Math.sign(kAvant) || 1) as -1 | 1;
-    st.defenseCote = inter; st.defenseFaite = true; st.defenseRepos = 2.5;
+    st.defenseFaite = true; st.defenseRepos = mode === "course" ? 5 : 12;
+    if (mode === "course" || alea() < sang) st.defenseCote = inter;
   }
-  if (mode === "course" && st.defenseCote !== 0 && !pris && !danger && !st.drapeauBleu && !procheCote && virage) {
+  if (st.defenseCote !== 0 && !pris && !danger && !st.drapeauBleu && !procheCote && virage) {
     const cibleDef = borne(ligneIci + st.defenseCote * Math.min(demi * 0.55, 2.2), gauche, droite);
     vise = cibleDef - ligneIci;
     pris = true;
@@ -440,26 +457,26 @@ export function deciderPilote(
   const ferme = mene ? moi.v - mene.v : 0;
   if (st.revanche > 0 && mene && mene.qui === st.rival && eMene > 10 + 1.5 * moi.v) st.revanche = 0; // il s'en va : on le laisse
   const revanche = st.revanche > 0 && mene !== null && mene.qui === st.rival;
-  const mordant = Math.min(1, temp.agressivite + (revanche ? 0.25 : 0)), seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1 : 1.5) * (1.35 - 0.95 * mordant);
+  const mordant = Math.min(1, temp.agressivite + (revanche ? 0.25 : 0) + (st.elan > 0 ? 0.3 : 0.12 * st.adrenaline)), seuilSurplus = mene?.lent ? 0.5 : (mode === "course" && virage ? 1.1 : aspi.facteur > 0.03 ? 1 : 1.5) * (1.35 - 0.95 * mordant);
   const seuilDist = Math.max(mode === "course" ? 7 : 9, (moi.v - (mene?.v ?? 0)) * 3.4 + 6 + 8 * mordant + (aspi.facteur > 0.03 ? 6 : 0));
   // Après un échec, on souffle avant d'y revenir ; un véhicule qui cède, presque arrêté ou rattrapé franchement se double sans attendre.
   const facile = mene !== null && (mene.lent || mene.v < 5 || ferme > 4), inter = (Math.sign(kAvant) || 1) as -1 | 1;
-  const ouvert = peutDoubler && mene !== null && (surplus > seuilSurplus || (revanche && st.acc < -2 && surplus > -1)) && eMene < seuilDist && (facile || (st.repit <= 0 && st.laisse <= 0 && ferme > -0.7)) // jamais pendant que l'autre s'échappe
+  const ouvert = peutDoubler && mene !== null && (surplus > seuilSurplus || (revanche && st.acc < -2 && surplus > -1)) && eMene < seuilDist && (facile || (st.repit <= 0 && st.laisse <= 0 && ferme > (revanche ? -1.5 : -0.7))) // jamais pendant que l'autre s'échappe
     && (!aveugle || (temp.droite && temp.tard && mene.v > 5) || mene.v < 5)
     // Le bon moment : de quoi accélérer devant soi, de l'élan, ou déjà dans ses roues au freinage.
     && (facile || ferme > 2.5 || (e.vLoin ?? 99) > moi.v + (mode === "course" ? 1 : 4) || (eMene < 5 + 0.12 * moi.v))
     // Roulage libre : on passe à gauche, donc pas par l'extérieur à l'entrée d'une droite, sauf gros écart.
-    && (mode === "course" || !virage || inter < 0 || facile);
+    && (mode === "course" || !virage || inter < 0 || facile || st.elan > 0);
   st.pret = ouvert ? st.pret + dt : 0;
   if (ouvert && mene && st.pret >= reaction) {
     const placeG = mene.d - mene.dl + demi, placeD = demi - mene.d - mene.dl;
-    if (mode === "course" && virage) {
+    if ((mode === "course" || st.elan > 0) && virage) {
       const pInter = inter < 0 ? placeG : placeD, pExt = inter < 0 ? placeD : placeG;
       if (pInter > il) { st.double = params.dureeDouble; st.cote = inter; st.attaque = true; st.defenseCote = 0; }
-      else if (pExt > il && ferme > 3) { st.double = params.dureeDouble * 0.75; st.cote = (-inter) as -1 | 1; st.attaque = true; st.defenseCote = 0; }
+      else if (mode === "course" && pExt > il && ferme > 3) { st.double = params.dureeDouble * 0.75; st.cote = (-inter) as -1 | 1; st.attaque = true; st.defenseCote = 0; }
     } else if (placeG > il && !(mode === "course" && revanche && placeD > placeG + 0.5)) {
       st.double = params.dureeDouble; st.cote = -1; st.attaque = virage && surplus > 1.5;
-    } else if ((temp.droite || mene.v < 3 || (mode === "course" && (mordant > 0.62 || st.envie > 3) && !virage && !mene.lent)) && placeD > il + 0.3) {
+    } else if ((temp.droite || (revanche && st.croise > 0 && !virage) || mene.v < 3 || (mode === "course" && (mordant > 0.62 || st.envie > 3) && !virage && !mene.lent)) && placeD > il + 0.3) {
       st.double = params.dureeDouble * 0.67; st.cote = 1; st.attaque = false; // en course, croisement de trajectoire en sortie
     }
     if (st.double > 0) { if (st.cible !== mene.qui) { st.cible = mene.qui; st.essais = 0; } st.tentative = 0; }
@@ -501,8 +518,8 @@ export function deciderPilote(
     for (let q = 0; q < voisins.length; q++) if (voisins[q].qui === st.cible) devant = ecartBoucle(voisins[q].s, moi.s, L) > 0;
     if (devant) {
       st.essais++;
-      const las = st.essais >= (mode === "course" ? 4 : 2);
-      st.repit = las ? (mode === "course" ? 25 : 40) : (mode === "course" ? 6 + 8 * (1 - temp.agressivite) : 14 + 16 * (1 - temp.agressivite));
+      const vif = st.revanche > 0 && st.rival === st.cible, las = st.essais >= (mode === "course" ? 4 : vif ? 3 : 2);
+      st.repit = las ? (mode === "course" ? 25 : 40) : (mode === "course" ? 6 + 8 * (1 - temp.agressivite) : (14 + 16 * (1 - temp.agressivite)) * (vif ? 0.5 : 1));
       if (las) { st.essais = 0; st.revanche = 0; }
     } else { st.essais = 0; st.repit = 0; if (st.rival === st.cible) st.revanche = 0; }
   }
@@ -510,7 +527,7 @@ export function deciderPilote(
   // 6. Distance de sécurité longitudinale.
   const bloqueDevant = mene !== null && mene.v < 1 && eMene < Math.max(4, params.margeLong * 4);
   const b = Math.max(1.5, freinMax) * (temp.colle ? 0.62 : 0.5);
-  const T = temp.colle ? 0.22 : temp.distance * (revanche ? 0.45 : 0.55);
+  const T = temp.colle ? 0.22 : temp.distance * (revanche || st.elan > 0 ? 0.45 : st.repit > 12 ? 0.9 : 0.55); // las d'essayer, il souffle un peu plus loin
   for (let q = 0; q < voisins.length; q++) {
     // Distance mal jugée : il se croit plus loin qu'il n'est.
     const a = voisins[q], ec = ecartBoucle(a.s, moi.s, L) - moi.dL - a.dL + (st.faute === "distance" && a.qui >= 0 && !a.estJoueur ? 6 + 10 * st.gravite : 0);
@@ -562,8 +579,11 @@ export function deciderPilote(
       st.fauteT = st.faute === "bloque" ? 5 : st.faute === "distance" ? 5 : st.faute === "gaz" ? 2 : 0.8 + 0.8 * st.gravite;
     }
   }
+  // Poussée d'adrénaline : rare, au cœur d'un duel, puis plus rien avant longtemps.
+  if ((freinage || reprise) && pareil && st.elanRepos <= 0 && st.adrenaline > 0.35 && !st.faute && !danger && !zoneCones && st.cede <= 0 && alea() < 0.2 * sang * st.adrenaline) { st.elan = 5 + 6 * alea(); st.elanRepos = 90 + 90 * alea(); }
+  if (st.elan > 0 && st.elan <= dt) st.adrenaline *= 0.4;
   st.virage = virage;
-  multFrein = 1 + st.decalFrein * 2.5 + (st.double > 0 ? 0.08 * temp.agressivite : 0); // en plein dépassement, on retarde le freinage
+  multFrein = 1 + st.decalFrein * 2.5 + (st.double > 0 ? 0.08 * temp.agressivite : 0) + (st.elan > 0 ? 0.03 : 0); // en plein dépassement, on retarde le freinage
   if (st.rattrapage > 0) plafond = Math.min(plafond, vLibre * (0.95 + 0.03 * (1 - st.rattrapage / 1.2)));
   if (st.faute && !estGrave(st.faute) && !(pris && (st.faute === "large" || st.faute === "corde" || st.faute === "freinTard" || st.faute === "virgule"))) {
     const sens = Math.sign(kAxe) || 1;

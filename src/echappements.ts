@@ -6,21 +6,29 @@
  * Lignes d'échappement des motos : la ligne de série, ou celle d'un accessoiriste. Une moto peut en porter une d'origine (`FicheMoto.echappement`) ; l'atelier en monte une autre (`PreparationVehicule.echappement`).
  * Logique pure : le dessin est dans `motoSilencieux.ts`, la voix dans `ligneLibre` (`audio/moteurDsp.ts`), la même règle pour toutes les motos.
  */
-export type IdLigne = "skarabec";
-/** Dessin du silencieux : court et évasé à calotte taillée en biais. */
-export type FormeLigne = "evase";
+export type IdLigne = "skarabec" | "frecciani" | "kazemura" | "corsanera";
+/** Dessin du silencieux : court et évasé à calotte taillée en biais ; cône rond en inox à embout carbone ; boîtier hexagonal en carbone ; deux canons noirs côte à côte. */
+export type FormeLigne = "evase" | "cone" | "hexagone" | "canons";
 export interface Ligne {
   marque: string; nom: string; forme: FormeLigne;
   /** Écart de masse avec la ligne de série (kg) et part de couple gagnée. */
   masse: number; gain: number; prix: number;
 }
-/** `skarabec` : −1,9 kg et +0,7 kW, chiffres du fabricant de la ligne dont elle s'inspire, catalyseur en place. */
+/** Les gains restent petits : une ligne homologuée, catalyseur en place, allège surtout la moto. `skarabec` : −1,9 kg et +0,7 kW, chiffres du fabricant de la ligne dont elle s'inspire, à sa place. Les trois autres, simples silencieux, sont estimées sur le même ordre de grandeur. */
 export const LIGNES: Readonly<Record<IdLigne, Ligne>> = {
   skarabec: { marque: "Skarabec", nom: "Titane court", forme: "evase", masse: -2, gain: 0.013, prix: 1190 },
+  frecciani: { marque: "Frecciani", nom: "Cône inox", forme: "cone", masse: -1.5, gain: 0.01, prix: 640 },
+  kazemura: { marque: "Kazemura", nom: "Hexagone carbone", forme: "hexagone", masse: -2.2, gain: 0.01, prix: 890 },
+  corsanera: { marque: "Corsa Nera", nom: "Double canon", forme: "canons", masse: -2, gain: 0.012, prix: 780 },
 };
 /** Lignes proposées à l'atelier, moto par moto. */
 export const LIGNES_POUR: Readonly<Record<string, readonly IdLigne[]>> = {
-  mesange_mt18: ["skarabec"],
+  mesange_mt14: ["skarabec", "frecciani", "kazemura", "corsanera"], mesange_mt18: ["skarabec", "frecciani", "kazemura", "corsanera"], mesange_mt: ["skarabec", "frecciani", "kazemura", "corsanera"],
+  mesange_mt25: ["skarabec", "frecciani", "kazemura", "corsanera"], mesange_mt25a: ["skarabec", "frecciani", "kazemura", "corsanera"],
+  triple: ["skarabec", "frecciani", "corsanera"], guepard: ["skarabec", "frecciani", "corsanera"], loup1290: ["skarabec", "frecciani", "corsanera"], hyper950: ["skarabec", "frecciani"],
+  r1_cp4: ["skarabec", "kazemura", "corsanera"], supersport600: ["skarabec", "frecciani", "kazemura"], sportive: ["skarabec", "kazemura", "corsanera"], panigale_v4: ["skarabec", "corsanera"],
+  hayase700: ["skarabec", "kazemura", "corsanera"], hayase900: ["skarabec", "kazemura", "corsanera"], fulmar800: ["skarabec", "kazemura"],
+  tiercelet650: ["skarabec", "frecciani", "kazemura"], tiercelet650_24: ["skarabec", "frecciani", "kazemura"],
 };
 export type Echappement = IdLigne | "serie";
 export const lireEchappement = (x: unknown): Echappement | undefined => (x === "serie" || (typeof x === "string" && Object.hasOwn(LIGNES, x)) ? (x as Echappement) : undefined);

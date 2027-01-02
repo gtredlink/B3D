@@ -106,16 +106,27 @@ test("familles : la Griffe II propose ses moteurs, boîtes et caisses, d'occasio
   for (const f of g) assert.equal(electroniqueDe("voiture", f.id).esp, f.id === "griffe2_rc", f.id);
 });
 
-test("familles : une moto à deux générations se choisit par l'année, avec ses propres chiffres", () => {
+test("familles : une moto à plusieurs générations se choisit par l'année, avec ses propres chiffres", () => {
   const g = regrouper(MOTOS).find((l) => l[0].famille?.nom === "Mésange 700")!;
-  assert.deepEqual(g.map((f) => f.id), ["mesange_mt18", "mesange_mt"]);
+  assert.deepEqual(g.map((f) => f.id), ["mesange_mt14", "mesange_mt18", "mesange_mt", "mesange_mt25", "mesange_mt25a"]);
   assert.ok(parGeneration(g) && !parGeneration(regrouper(VOITURES).find((l) => l[0].famille?.nom === "Arc")!));
   for (const f of g) {
     const ch = Math.max(...f.couple.map(([t, n]) => (t * n) / 7023.5)), dit = Number(f.famille!.version.match(/(\d+) ch/)![1]), c = COTES.moto[f.id];
     assert.ok(Math.abs(ch - dit) < 1, `${f.id} : ${ch.toFixed(1)} ch`); assert.ok(f.famille!.version.includes(String(c.debut)), f.id); assert.equal(f.rapports.length, 6);
   }
-  // L'ancienne ne se trouve plus que d'occasion.
-  assert.equal(COTES.moto.mesange_mt18.neuf, null);
+  // Les anciennes ne se trouvent plus que d'occasion.
+  for (const id of ["mesange_mt14", "mesange_mt18", "mesange_mt"]) assert.equal(COTES.moto[id].neuf, null, id);
+  assert.ok(COTES.moto.mesange_mt25.neuf && COTES.moto.mesange_mt25a.neuf);
+});
+
+test("familles : la Burle 1000 habille un seul moteur de six façons, sans électronique et d'occasion seulement", () => {
+  const g = regrouper(MOTOS).find((l) => l[0].famille?.nom === "Burle 1000")!;
+  assert.deepEqual(g.map((f) => f.id), ["burle_rs", "burle_cr", "burle_sc", "burle_ss", "burle_mn", "burle_gn"]);
+  assert.ok(!parGeneration(g)); assert.equal(new Set(g.map((f) => f.visuel.couleur)).size, 6);
+  for (const f of g) {
+    assert.equal(f.architecture, "V-Twin 72° 996 cm³"); assert.deepEqual(f.rapports, g[0].rapports); assert.equal(f.primaire, g[0].primaire);
+    assert.equal(COTES.moto[f.id].neuf, null); const e = electroniqueDe("moto", f.id); assert.ok(!e.abs && !e.tc, f.id);
+  }
 });
 
 test("familles : la Berlinette II réunit quinze versions, de 252 à 350 ch, sans toucher à l'ancienne ni au coupé de service", () => {

@@ -2189,14 +2189,17 @@ export function accessoires(ca: Caisse) {
     if (t.corps !== "barquette") {
       const z = ca.zPorte + (portrait?.retro?.[1] ?? 0.13), y = carene.haut(z) + 0.035;
       carene.surFlanc(z, y - 0.05, p);
-      const x = p.x - 0.015, coque = new THREE.SphereGeometry(1, seg, Math.max(6, seg - 4));
+      const x = p.x - 0.015, coque = new THREE.SphereGeometry(1, Math.max(6, seg >> 1), Math.max(6, seg - 4), Math.PI, Math.PI); // demi-coquille, ouverte vers l'arrière
       const s16 = griffe2(m);
       const grosRetro = ["facteur", "atelier", "baroudeur", "colosse"].includes(m.id) ? 1.32 : ["4x4", "mulet"].includes(m.id) ? 1.15 : portrait?.retro?.[0] ?? 1;
       const retroNoir = ["4x4", "mulet", "baroudeur", "colosse", "facteur", "atelier", "quadri", "avant_rs", "gti7", "gti7_m", "gti7_230", "gti7_230m", "gti7_245", "gti7_245m", "gti7_265", "gti7_265m", "gti7_290", "tarn7_gtd", "tarn7_gtdm", "tarn7_xsw", "tarn7_x", "tarn7_xa", "zephyr_r", "gti", "altair", "m4", "vipere", "rallye", "citadine", "libellule", "luciole"].includes(m.id) || Boolean(portrait?.retro);
       const fin = ["supercar", "corsaire", "tempete", "absolue", "nevada", "eclair_r2"].includes(m.id);
       so.geo(new THREE.BoxGeometry(0.062, 0.026, 0.05), M.LAQUE, NOIR, place(new THREE.Vector3(s * (x + 0.03), y - 0.01, z + 0.005), [0, 0, s * 0.15]), P.RETRO);
-      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (m.signature !== "berl2" && !portrait?.retroPeint && (h >>> 9) % 4 === 0) ? NOIR : couleur, place(new THREE.Vector3(s * (x + (s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro)), y + 0.028, z - 0.004), [0, s * 0.22, 0], s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro]), P.RETRO);
-      so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + (fin ? 0.101 : 0.112 * grosRetro)), y + 0.028, z + (fin ? 0.040 : 0.044 * grosRetro)), [0, s * 0.14, 0], fin ? [0.060, 0.038, 1] : [0.072 * grosRetro, 0.046 * grosRetro, 1]), P.RETRO);
+      // Coquille (demi-axes, écart au flanc) fermée à l'arrière par un cadre noir ; la glace est posée dessus : rien ne peut la percer.
+      const [rx, ry, rz] = s16 ? [0.07, 0.048, 0.055] : fin ? [0.072, 0.046, 0.040] : [0.085 * grosRetro, 0.058 * grosRetro, 0.042 * grosRetro], ecart = s16 ? 0.095 : fin ? 0.10 : 0.11 * grosRetro;
+      so.geo(coque, ancien ? M.CHROME : M.PEINTURE, ancien ? CHROME : s16 || retroNoir || (m.signature !== "berl2" && !portrait?.retroPeint && (h >>> 9) % 4 === 0) ? NOIR : couleur, place(new THREE.Vector3(s * (x + ecart), y + 0.028, z + 0.018), [0, s * 0.16, 0], [rx, ry, rz * 1.5]), P.RETRO);
+      so.geo(new THREE.CircleGeometry(1, seg), M.PLASTIQUE, NOIR, place(new THREE.Vector3(s * (x + ecart + 0.0005 * 0.16), y + 0.028, z + 0.018 + 0.0005), [0, s * 0.16, 0], [rx * 1, ry * 1, 1]), P.RETRO);
+      so.geo(new THREE.CircleGeometry(1, seg), M.CHROME, 0x8fa0b0, place(new THREE.Vector3(s * (x + ecart + 0.003 * 0.16), y + 0.028, z + 0.018 + 0.003), [0, s * 0.16, 0], [rx * 0.9, ry * 0.9, 1]), P.RETRO);
     }
     // Poignées : affleurantes sur les modernes, palettes chromées sur les anciennes.
     const poignee = (z: number) => {

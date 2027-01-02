@@ -15,7 +15,7 @@ import { arreter, flaner, humeur, tourner, lisserPas } from "./flanerie.ts";
 import type { Obstacle } from "./chocs.ts";
 import { centreObstacle } from "./chocs.ts";
 import type { Carte, DonneesMonde } from "./carte/types.ts";
-import { coinsDePlage } from "./carte/rivages.ts";
+import { coinsDePlage, riveEau, toilesDe } from "./carte/rivages.ts";
 import { DECOR_LIEU, EMPRISE_LIEU, GENRES, type GenreLieu, type LieuTaxi } from "./lieux.ts";
 import { accueils } from "./accueilGarages.ts";
 import { DEMI_AIRE, estGenreRelais, genresRelais, type LieuFond, lieuRelais, PLANS_RELAIS } from "./relaisFonds.ts";
@@ -32,7 +32,11 @@ export type Matiere = "bitume" | "dalle" | "paves" | "gravier" | "sable" | "bois
 /** Rangée de places : centre `u`, début `w0`, places de 2,5 m ; `pris` = numéros occupés. */
 export interface Parc { u: number; w0: number; n: number; pris: readonly number[]; modeles?: Partial<Record<number, ModeleGare>> }
 /** Passant : trajet parcouru dans les deux sens, ou pose fixe tournée vers `vers` (degrés, 0 = dos à la route). */
-export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute" | "assis" | "allonge" | "transat" | "attable"; baignade?: boolean; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean }
+export interface Passant { pts: readonly (readonly [number, number])[]; pose?: "telephone" | "discute" | "assis" | "allonge" | "transat" | "attable"; baignade?: boolean; vers?: number; enfant?: boolean; ete?: boolean; travail?: boolean;
+  /** Installés ensemble sur le sable : ils viennent et repartent ensemble. */
+  coin?: number;
+  /** Marche à côté du précédent de la liste, main dans la main. */
+  tient?: boolean }
 /** Deux convives face à face par table (chaises de `Chantier.table`) ; les tables se remplissent dans le désordre. */
 const attables = (u: number, tables: readonly number[]): Passant[] => {
   const l = tables.flatMap((w) => [-1, 1].map((k): Passant => ({ pts: [[u, w + k * 0.78]], pose: "attable", vers: -90 * k })));
@@ -140,7 +144,7 @@ export const PLANS: Partial<Record<GenreLieu, Plan>> = {
     boites: [[[12, 16, -19, -11.5], BAT], [[12, 14, 7, 18.6], "les cabines de plage"], [[24.8, 26.2, -7.7, -6.3], MOB]],
     parcs: [{ u: 7.4, w0: -19, n: 11, pris: [0, 1, 3, 6, 9] }],
     autos: [[5.6, 18, 180, "campingcar"]],
-    gens: [{ pts: [[11, -3.1], [30, -3.1]], ete: true }, { pts: [[17, -9.6], [17, -18]], ete: true }, { pts: [[19, 13.6]], pose: "discute", vers: 90, ete: true }, { pts: [[19, 14.6]], pose: "discute", vers: -90, ete: true }, { pts: [[31, -14], [31, 15]], ete: true }, { pts: [[17.4, 4]], pose: "telephone", vers: 0, ete: true }, { pts: [[27, 12], [22, 17]], enfant: true, ete: true }],
+    gens: [{ pts: [[11, -3.1], [30, -3.1]], ete: true }, { pts: [[17, -9.6], [17, -18]], ete: true }, { pts: [[19, 13.6]], pose: "discute", vers: 90, ete: true }, { pts: [[19, 14.6]], pose: "discute", vers: -90, ete: true }, { pts: [[33.2, -14], [33.2, 15]], ete: true }, { pts: [[17.4, 4]], pose: "telephone", vers: 0, ete: true }, { pts: [[27, 12], [22, 17]], enfant: true, ete: true }, { pts: [[11.6, 5.9], [30, 5.9]], ete: true }, { pts: [[11.6, 5.9]], enfant: true, ete: true, tient: true }],
   },
   panorama: {
     P: 22, w0: -14, w1: 14, acces: 9.4, entree: -3,
@@ -257,7 +261,9 @@ export function solsFond(f: Fond): { r: Rect; m: Matiere }[] {
   if (!f.plan) return out;
   if (f.large) out.push({ r: [f.xRoute, f.x0, f.zA - f.large / 2, f.zA + f.large / 2], m: f.plan.sols[0][1] === "gravier" ? "gravier" : "bitume" });
   if (f.passage) out.push({ r: [f.l.bord + EMPRISE_LIEU.profondeur, f.x0, f.passage.z - f.passage.large / 2, f.passage.z + f.passage.large / 2], m: "paves" });
-  for (const [[u0, u1, w0, w1], m] of f.plan.sols) out.push({ r: [f.x0 + u0, f.x0 + u1, f.z0 + Math.min(f.m * w0, f.m * w1), f.z0 + Math.max(f.m * w0, f.m * w1)], m });
+  // Un chemin de planches s'arrête avant l'eau.
+  const A = (f.l as LieuTaxi).anse, sec = A ? riveEau(A, f.z0) - f.x0 - 3.5 : Infinity;
+  for (const [[u0, fin, w0, w1], m] of f.plan.sols) { const u1 = m === "bois" ? Math.min(fin, sec) : fin; out.push({ r: [f.x0 + u0, f.x0 + u1, f.z0 + Math.min(f.m * w0, f.m * w1), f.z0 + Math.max(f.m * w0, f.m * w1)], m }); }
   return out;
 }
 
@@ -478,18 +484,22 @@ export function habiller(carte: Carte, fonds: readonly Fond[], lieux: readonly F
 }
 
 const MILIEUX: Partial<Record<GenreLieu, Milieu>> = { plage: "plage", stade: "sport" };
-/** Ceux de la plage, jusqu'à l'eau : installés sur le sable, en promenade au bord, les pieds dans l'eau. */
+/** Promeneurs du plan : au bord d'une lagune, personne en habits dans l'eau. */
+const horsEau = (f: Fond, gens: readonly Passant[]): readonly Passant[] => { const A = (f.l as LieuTaxi).anse; return A ? gens.map((p) => ({ ...p, pts: p.pts.map(([u, w]) => [Math.min(u, riveEau(A, f.z0 + f.m * w) - f.x0 - 1.3), w] as const) })) : gens; };
+/** Installés au plus sur une plage, tous coins confondus : ceux près du joueur d'abord. */
+const INSTALLES = 26;
+/** Ceux de la plage, jusqu'à l'eau : en promenade au bord, les pieds dans l'eau, et installés sur le sable, chaque coin ensemble. */
 function baigneurs(f: Fond): Passant[] {
-  const A = (f.l as LieuTaxi).anse; if (!A) return []; const bord = A.eau - f.x0, W = (w: number) => (w - f.z0) * f.m, P = (u: number, w: number) => [u - f.x0, W(w)] as const;
-  const passage: Passant[] = [{ pts: [[bord - 2.6, W(-34)], [bord - 2.2, W(30)]], baignade: true }, { pts: [[bord - 3.6, W(26)], [bord - 3.4, W(-28)]], ete: true }, { pts: [[bord + 5.5, W(-9)]], pose: "discute", vers: 90 * f.m, baignade: true }, { pts: [[bord + 5.5, W(-8)]], pose: "discute", vers: -90 * f.m, baignade: true }];
-  return [...coinsDePlage(f.l as LieuTaxi, f.x0 + 34).flatMap((c) => c.qui.map((q): Passant => ({ pts: [P(c.u + q.du, c.w + q.dw)], pose: q.pose, vers: 0, enfant: q.enfant, baignade: true }))),
-    ...(f.l.sauvage ? passage.slice(1, 2) : passage)];
+  const A = (f.l as LieuTaxi).anse; if (!A) return []; const W = (w: number) => (w - f.z0) * f.m, bord = (w: number, du: number) => [riveEau(A, w) - f.x0 + du, W(w)] as const, long = (du: number, w0: number, w1: number) => [0, 1, 2, 3, 4].map((i) => bord(w0 + ((w1 - w0) * i) / 4, du));
+  const passage: Passant[] = [{ pts: long(-2.4, -34, 30), baignade: true }, { pts: long(-3.5, 26, -28), ete: true }, { pts: long(-3, -14, 32), ete: true }, { pts: [bord(-14, -3)], enfant: true, ete: true, tient: true }, { pts: [bord(-9, 5.5)], pose: "discute", vers: 90 * f.m, baignade: true }, { pts: [bord(-8, 5.5)], pose: "discute", vers: -90 * f.m, baignade: true }];
+  const coins = [...coinsDePlage(f.l as LieuTaxi, f.x0 + 34, f.z0).map((c) => c.qui.map((q) => ({ u: c.u - f.x0 + q.du, w: W(c.w + q.dw), vers: (q.vers ?? 0) * f.m, q }))), ...(f.l.sauvage ? [] : toilesDe(A, f.x0, f.z0, f.m).map((t) => t.qui.map((q) => ({ u: t.u + q.du, w: t.w + q.dw, vers: 0, q }))))];
+  return [...(f.l.sauvage ? passage.slice(1, 2) : passage), ...coins.flatMap((c, coin) => c.map(({ u, w, vers, q }): Passant => ({ pts: [[u, w]], pose: q.pose, vers, enfant: q.enfant, baignade: true, coin })))];
 }
 /** Passants des lieux : quelques allers et retours lents et des poses, seulement près du joueur. Ils s'écartent des véhicules. */
 export class Flaneurs {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly gens: Pieton[] = [];
-  private suivi: { f: Fond; p: Passant; g: Pieton; k: number; dx: number; dz: number }[] = []; private h: () => number = Math.random;
+  private suivi: { f: Fond; p: Passant; g: Pieton; k: number; dx: number; dz: number; pose?: boolean }[] = []; private coins: { l: Flaneurs["suivi"]; x: number; z: number; d: number }[] = []; private tri = 0; private h: () => number = Math.random;
   private fonds: readonly Fond[]; private carte: Carte; private ici: Fond | null = null; private obs: Obstacle[] = [];
   constructor(carte: Carte, fonds: readonly Fond[] = [...fondsDe(carte), ...accueils(carte)]) { this.carte = carte; this.fonds = fonds; }
 
@@ -502,15 +512,22 @@ export class Flaneurs {
     let f: Fond | null = null, d = 105;
     for (const q of this.fonds) { const e = Math.hypot(q.cx - x, q.cz - z) - q.r; if (e < (q === this.ici ? 125 : d)) { d = Math.min(d, e); f = q; } }
     const avant = this.ici; if (f !== this.ici) { this.ici = f; this.peupler(f); }
-    const petits = this.suivi.filter((s) => s.p.enfant).length, ferme = f?.ouvert && (this.heure < f.ouvert[0] || this.heure > f.ouvert[1]), monde = f && !f.ouvert && f.plan && !this.milieu ? moment(f.l.genre, this.heure, f.l.id).monde * part : part, n = ferme ? 0 : Math.round((this.suivi.length - petits) * monde + (monde > 0.02 ? 0.4 : 0)), m = Math.ceil(petits * monde * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
+    const libres = this.suivi.filter((s) => s.p.coin === undefined), petits = libres.filter((s) => s.p.enfant).length, ferme = f?.ouvert && (this.heure < f.ouvert[0] || this.heure > f.ouvert[1]), monde = f && !f.ouvert && f.plan && !this.milieu ? moment(f.l.genre, this.heure, f.l.id).monde * part : part, n = ferme ? 0 : Math.round((libres.length - petits) * monde + (monde > 0.02 ? 0.4 : 0)), m = Math.ceil(petits * monde * enfantsDehors(this.heure, f?.l.genre === "ecole")); let i = 0, k = 0;
     // Personne n'apparaît ni ne disparaît sous les yeux du joueur.
-    this.suivi.forEach((s) => { const la = s.p.enfant ? k++ < m : i++ < n; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; if (s.g.actif) this.avancer(s, dt, menaces); });
+    libres.forEach((s) => { const la = s.p.enfant ? k++ < m : i++ < n; if (la !== s.g.actif && (f !== avant || Math.hypot(s.g.x - x, s.g.z - z) > 60)) s.g.actif = la; if (s.g.avec && !s.g.avec.actif) s.g.actif = false; });
+    if (this.coins.length && ((this.tri -= dt) <= 0 || f !== avant)) { this.tri = 1; this.installer(x, z, f !== avant, Math.min(INSTALLES, this.suivi.length - libres.length) * monde, enfantsDehors(this.heure) > 0); }
+    for (const s of this.suivi) if (s.g.actif) this.avancer(s, dt, menaces);
+  }
+  /** Coins occupés : les plus proches du joueur d'abord, chacun avec tous ses gens. Là aussi, rien ne change à moins de 60 m. */
+  private installer(x: number, z: number, arrivee: boolean, places: number, enfants: boolean) {
+    for (const c of this.coins) c.d = Math.hypot(c.x - x, c.z - z); this.coins.sort((a, b) => a.d - b.d); let n = 0;
+    for (const c of this.coins) { const la = n + c.l.length / 2 <= places; if (arrivee || c.d > 60) for (const s of c.l) s.g.actif = la && (enfants || !s.p.enfant); if (c.l[0].g.actif) n += c.l.length; }
   }
   private peupler(f: Fond | null) {
-    this.suivi = []; this.gens.length = 0; if (!f) return;
+    this.suivi = []; this.coins = []; this.gens.length = 0; if (!f) return;
     let h = 11 + Math.abs(Math.round(f.l.x * 31 + f.l.z * 17)) % 99991; const hasard = () => (h = (h * 16807 + 11) % 2147483647) / 2147483647;
     this.obs = obstaclesFond(f);
-    const liste: readonly Passant[] = f.plan ? [...f.plan.gens, ...baigneurs(f)] : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
+    const liste: readonly Passant[] = f.plan ? [...horsEau(f, f.plan.gens), ...baigneurs(f)] : f.etals.map(([x0, , z0, z1], i) => ({ pts: [[x0 - 0.6 - f.x0, (z0 + z1) / 2 + (i % 2 ? 0.5 : -0.5)] as const], pose: i % 2 ? "discute" as const : "telephone" as const, vers: i % 2 ? 90 : 0 }));
     for (const p of liste) {
       const haut = milieuDe(this.carte.lireBiome?.(f.cx, f.cz), hasard), milieu = this.milieu ?? (p.travail ? "travail" : p.ete ? "plage" : haut === "froid" ? haut : MILIEUX[f.l.genre as GenreLieu] ?? haut);
       const tenue = tirerTenue(hasard, { milieu, age: p.enfant ? "enfant" : undefined, baignade: p.baignade });
@@ -519,6 +536,8 @@ export class Flaneurs {
       const s = { f, p, g, k: 1, ...this.ecarter(f, p, 1) };
       // Déjà en chemin quand on arrive
       if (p.pts.length > 1) { const b = pointFond(f, ...p.pts[1]), q = hasard(); g.x += (b.x - g.x) * q; g.z += (b.z - g.z) * q; }
+      if (p.tient) { const a = this.gens[this.gens.length - 1]; g.avec = a; g.x = a.x + Math.cos(a.cap) * 0.5; g.z = a.z + Math.sin(a.cap) * 0.5; g.allure = a.allure *= 0.85; }
+      if (p.coin !== undefined) { const c = this.coins.at(-1); if (c?.l[0].p.coin === p.coin) c.l.push(s); else this.coins.push({ l: [s], x: g.x, z: g.z, d: 0 }); }
       this.suivi.push(s); this.gens.push(g);
     }
   }
@@ -547,11 +566,15 @@ export class Flaneurs {
   }
   private avancer(s: Flaneurs["suivi"][number], dt: number, menaces: readonly Menace[]) {
     const { g, p, f } = s, marche = p.pts.length > 1; let vx = 0, vz = 0, urgent = false;
+    // Installé, et aucun véhicule ne vient : il ne fait que regarder autour de lui.
+    if (p.coin !== undefined && s.pose && !menaces.some((m) => { const r = 3 + 2 * (m.dL + m.dl) + 2.7 * Math.hypot(m.vx, m.vz), ex = g.x - m.x, ez = g.z - m.z; return ex * ex + ez * ez < r * r; })) { flaner(g, dt, this.h, false); return; }
     if (flaner(g, dt, this.h, marche) && this.h() < 0.16) { s.k = (2 * p.pts.length - 2 - s.k + 1) % (2 * p.pts.length - 2); Object.assign(s, this.ecarter(f, p, s.k)); }
     const n = p.pts.length, cible = pointFond(f, ...p.pts[n > 1 ? (s.k < n ? s.k : 2 * n - 2 - s.k) : 0]), dx = cible.x + s.dx - g.x, dz = cible.z + s.dz - g.z, d = Math.hypot(dx, dz);
     const coin = marche && s.k % (n - 1) !== 0; // un coin se coupe un peu, un bout de trajet s'atteint
     if (d > (coin ? 0.45 : 0.15)) { const v = Math.min(g.allure * g.elan * g.droit, d / Math.max(dt, 1e-3)); vx = (dx / d) * v; vz = (dz / d) * v; }
     else if (n > 1) { if (!coin && g.pause <= 0) { arreter(g, 1.5 + this.h() * 6, this.h() < 0.3 ? "telephone" : "aucun"); g.elan = 0; } s.k = (s.k + 1) % (2 * n - 2); Object.assign(s, this.ecarter(f, p, s.k)); }
+    // Main dans la main : l'enfant reste à hauteur de l'adulte, du même côté.
+    const a = g.avec; g.main = 0; if (a) { const c = Math.cos(a.cap), q = Math.sin(a.cap), ex = a.x + c * 0.5 - g.x, ez = a.z + q * 0.5 - g.z, e = Math.hypot(ex, ez), v = Math.min(1, 1.9 / Math.max(0.01, 2.2 * e)); vx = (a.va ?? 0) + ex * 2.2 * v; vz = (a.vb ?? 0) + ez * 2.2 * v; if (e < 0.3) { g.main = -1; a.main = 1; } }
     for (const m of menaces) {
       const ex = g.x - m.x, ez = g.z - m.z; if (ex * ex + ez * ez > (p.enfant ? 8100 : 1600)) continue;
       // Couloir balayé par le véhicule : on en sort par le côté le plus proche qui ne soit pas un mur
@@ -585,7 +608,8 @@ export class Flaneurs {
     g.pose = v > 0.3 ? "marche" : p.pose ?? "marche";
     // Même fondu que sur les trottoirs : lent, on regarde vers l'étape ; lancé, là où l'on va.
     const q = Math.max(0, Math.min(1, (v - 0.3) / 0.5)), w = (0.5 * (1 - q)) / Math.max(d, 0.01), allant = Math.atan2(vx * q + dx * w, -(vz * q + dz * w));
-    const vise = p.pose && !marche ? (v > 0.4 ? allant : capFond(f, p.vers ?? 0)) : v < 0.4 && (g.pause > 0 || d < 0.3) ? g.cap : allant;
+    s.pose = p.pose !== undefined && !marche && v < 0.01 && d < 0.15 && Math.abs(Math.sin(g.cap - capFond(f, p.vers ?? 0))) < 0.02;
+    const vise = a && !urgent ? a.cap : p.pose && !marche ? (v > 0.4 ? allant : capFond(f, p.vers ?? 0)) : v < 0.4 && (g.pause > 0 || d < 0.3) ? g.cap : allant;
     g.droit = tourner(g, vise, dt, urgent); if (urgent) g.droit = 1;
   }
 }

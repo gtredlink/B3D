@@ -938,7 +938,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
-    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
+    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, q.accident); }
 
     this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 8 * dpr, 3.8, dpr);
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
@@ -1065,7 +1065,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
-    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
+    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, q.accident); }
 
     // Trafic proche
     c.fillStyle = "rgba(255,255,255,0.8)";
@@ -1321,8 +1321,9 @@ function ecouterCarte(canvas: HTMLCanvasElement) {
  * Dessine la grande carte plein écran de l'île / piste et retourne un convertisseur
  * clic (clientX, clientY) → coordonnées monde (x, z), pour poser un repère ou se téléporter.
  */
-/** Zone de danger : un disque ambré sans repère au centre. */
-function voilerZone(c: CanvasRenderingContext2D, x: number, y: number, r: number, dpr: number) {
+/** Zone de danger : un disque ambré sans repère au centre. Un accident : le triangle des panneaux, toujours lisible. */
+function voilerZone(c: CanvasRenderingContext2D, x: number, y: number, r: number, dpr: number, accident = false) {
+  if (accident) { const t = 8 * dpr; c.save(); c.beginPath(); c.moveTo(x, y - t); c.lineTo(x + t, y + t * 0.75); c.lineTo(x - t, y + t * 0.75); c.closePath(); c.lineJoin = "round"; c.lineWidth = 4.5 * dpr; c.strokeStyle = "#fff"; c.stroke(); c.lineWidth = 2.4 * dpr; c.strokeStyle = "#d8322a"; c.fillStyle = "#fff"; c.fill(); c.stroke(); c.fillStyle = "#1b2432"; c.fillRect(x - 0.9 * dpr, y - t * 0.38, 1.8 * dpr, t * 0.58); c.fillRect(x - 0.9 * dpr, y + t * 0.32, 1.8 * dpr, 1.8 * dpr); c.restore(); return; }
   c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = "rgba(255, 150, 40, 0.24)"; c.fill(); c.setLineDash([5 * dpr, 4 * dpr]); c.lineWidth = 1.5 * dpr; c.strokeStyle = "rgba(255, 170, 70, 0.9)"; c.stroke(); c.restore();
 }
 /** Taille de la flèche du joueur selon l'agrandissement : 1,9 sur la carte entière, 0,8 de près. */
@@ -1428,7 +1429,7 @@ export function dessinerGrandeCarte(
     c.strokeStyle = "#1b2432"; c.lineWidth = 4 * dpr; c.stroke();
     c.strokeStyle = "#ffffff"; c.lineWidth = 2.2 * dpr; c.stroke();
   }
-  for (const q of dangers) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr);
+  for (const q of dangers) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr, q.accident);
   tracerItineraire(c, itineraire, toX, toY, 3.6 * dpr);
   if (carte.mention) {
     c.font = `500 ${11 * dpr}px ${POLICE}`; c.textAlign = "left"; const l = c.measureText(carte.mention).width;

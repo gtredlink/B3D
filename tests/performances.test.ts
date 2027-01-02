@@ -36,7 +36,7 @@ const REELS: Record<string, [number, number, number, number]> = {
   estuaire: [9.7, 196, 37.5, 0.85], belvedere: [9.1, 198, 37.5, 0.84], versant: [10.8, 192, 37.5, 0.83], plai: [10.5, 181, 36.5, 0.79],
   mirabelle: [13.1, 180, 36.3, 0.82], pastille: [14, 170, 39, 0.81], codru: [11.6, 175, 35, 0.79], biglia: [12.9, 160, 38.5, 0.80], rainette: [13.8, 150, 42.5, 0.77], noisette: [13.5, 158, 39.5, 0.80],
   mistral: [8.5, 220, 36.5, 0.86],
-  plaid: [2.4, 322, 35, 1.06], arc_perf: [3.1, 261, 34, 1.0], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], quaranta_lm: [3.2, 367, 29, 1.32], belcanto: [4.7, 292, 37.4, 0.98], cantata: [5.8, 280, 44, 0.85], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
+  plaid: [2.4, 322, 35, 1.06], arc_perf: [3.1, 261, 34, 1.0], mulet: [12.8, 145, 44.2, 0.7], quaranta: [4.4, 321, 37, 1], quaranta_lm: [3.2, 367, 29, 1.32], belcanto: [4.7, 292, 37.4, 0.98], cantata: [5.8, 280, 44, 0.85], selkie42: [7.4, 241, 46, 0.78], ravenscar: [4.8, 250, 38.5, 0.92], selkie_r: [4.2, 300, 36, 0.98], maelstrom: [4.0, 342, 36, 1.0], taxi_diesel: [10.2, 209, 37.5, 0.83], muscle_v8: [4.8, 250, 36.5, 0.95],
   // Fourgons : deux relevés de 0 à 100 assez différents, on vise entre les deux ; freinage et tenue estimés, comme pour les autres utilitaires.
   emissaire: [11.5, 182, 41, 0.75], emissaire_elec: [13.6, 130, 38.5, 0.75], musette: [18.5, 136, 43, 0.72],
   embrun: [6.6, 180, 36.5, 0.85], dorade: [9.1, 150, 38, 0.82], otarie: [5.9, 180, 36, 0.9], comete: [7.5, 180, 36.5, 0.87], iris: [7.5, 185, 37, 0.85], esker: [7.7, 170, 37, 0.84],

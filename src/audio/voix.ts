@@ -51,7 +51,7 @@ export function voixDe(architecture: string, genre: "moto" | "voiture"): Voix {
   if (/crossplane/.test(a)) return v("cp4", 4);
   if (/boxer/.test(a)) return genre === "moto" ? v("boxer2", 2) : v("boxer", 4);
   if (/v-twin/.test(a)) {
-    if (/75°/.test(a)) return { ...v("ltwin", 2), angles: [0, 285] };
+    const V = Number(/v-twin (7\d)°/.exec(a)?.[1]); if (V) return { ...v("ltwin", 2), angles: [0, 360 - V] };
     return /90°|270°/.test(a) || (cylindree > 850 && cylindree < 1000 && !/883/.test(propre)) ? v("ltwin", 2) : v("vtwin", 2);
   }
   // Bicylindre en ligne : 270° par défaut ; à 180°, deux coups rapprochés puis un long vide ; à 360°, un coup par tour.

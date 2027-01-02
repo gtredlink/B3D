@@ -436,7 +436,7 @@ test("DSP six en ligne : éclat de la même famille sur isar343 et kitsune_240, 
   };
   for (const part of [0.45, 0.65, 0.88]) { const ref = mesure("isar343", part), k = mesure("kitsune_240", part); if (process.env.VOIR) console.log(part, ref, k); assert.ok(k.eclat > ref.eclat * 0.3, `à ${part} du rupteur : éclat ${k.eclat.toFixed(3)} contre ${ref.eclat.toFixed(3)}`); assert.ok(k.deux < Math.max(0.1, ref.deux * 1.5), `à ${part} : ordre 2 ${k.deux.toFixed(3)} contre ${ref.deux.toFixed(3)}`); }
   // Trop d'aigus fatigue l'oreille : isar343 grésillait à −17,8 dB au-dessus de 1 500 Hz (avis du joueur), kitsune_370 plaît vers −30 dB.
-  for (const id of ["isar321", "isar343", "kitsune_240", "kitsune_370"]) for (const part of [0.35, 0.55, 0.75, 0.95]) {
+  for (const id of ["isar321", "isar343", "kitsune_240", "kitsune_370", "selkie42"]) for (const part of [0.35, 0.55, 0.75, 0.95]) {
     const f = VOITURES.find((v) => v.id === id)!, x = generer(id, f.typeSon, "voiture", f.rupteur * part, 1, f.rupteur, 25, 0, 24000).subarray(12000);
     const db = 10 * Math.log10(energieBande(x, SR, 1500, 6000, 4) / energieBande(x, SR, 60, 6000, 4)); assert.ok(db < -20, `${id} à ${part} du rupteur : aigus à ${db.toFixed(1)} dB, trop âpre`);
   }
@@ -521,6 +521,12 @@ test("DSP Karwendel : V-twins 75° (285°/435°) loup1290 et gipfel990, mono ren
     w.process([], [[out]]);
     for (let i = 0; i < out.length; i++) assert.ok(Math.abs(out[i] - s.echantillon(5500, 0.9, x.f.rupteur, 30, 0)) < 1e-3, `${x.f.id} diverge à ${i}`);
   }
+});
+
+test("V-twin 72° : allumages à 288° et 432°, plus rond et plus grave que les V à 75° et à 90°", async () => {
+  const { voixDe } = await import("../src/audio/voix.ts"); assert.deepEqual(voixDe("V-Twin 72° 996 cm³", "moto").angles, [0, 288]);
+  const de = (id: string) => { const f = MOTOS.find((m) => m.id === id)!; return profilPourVehicule(id, f.typeSon, "moto", f); }, gros = de("gipfel990");
+  for (const f of MOTOS.filter((m) => m.famille?.nom === "Burle 1000")) { const p = de(f.id); assert.deepEqual(p.angles, [0, 288], f.id); assert.ok(p.bodyHz < gros.bodyHz && p.cutoffMax < gros.cutoffMax && p.souffle < gros.souffle && p.grain! < gros.grain!, f.id); }
 });
 
 test("turbo : il s'entend sur tout moteur qui en a un, jamais sur un atmosphérique, et plus fort sur une grosse sportive", () => {

@@ -4,6 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
 import { geoStop, troisiemeFeu } from "./feuxStop.ts";
+import type { Gyro } from "./modeleSecours.ts";
 import { fichePolice } from "./voituresPolice.ts";
 import * as THREE from "three";
 import { geometrieVolume, OmbrePleine, relever, type RoueOmbre, tracerVolume } from "./volumeOmbre.ts";
@@ -55,6 +56,7 @@ const TAXI_SIGNE = new THREE.MeshBasicMaterial({ color: 0xf4c430, toneMapped: fa
 
 interface ModeleBase {
   geo: Geometries;
+  /** Place des gyrophares d'un véhicule de secours. */ gyros?: Gyro[];
   /** Triangles du conducteur dans la caisse : premier, nombre. */
   occupant?: readonly [number, number];
   halo: THREE.BufferGeometry; /** Éclat du freinage. */ stop: THREE.BufferGeometry;
@@ -180,7 +182,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture, pilote = f
       escamotables = { opaque: ge.opaque, phare: ge.phare, halo: h };
     }
     b = {
-      escamotables, geo, occupant, halo, stop, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
+      escamotables, geo, gyros: ca.secours?.gyros, occupant, halo, stop, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "galbee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" || ca.t.jante === "helice" || ca.t.jante === "lucarnes" ? "cinq" : ca.t.jante === "crampons" ? "six" : ca.t.jante === "sept" || ca.t.jante === "ramure" || ca.t.jante === "octave" || ca.t.jante === "rayons" ? "multi" : ca.t.jante === "eclats" || ca.t.jante === "bicolore" || ca.t.jante === "vrille" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : ca.t.jante === "eclats" ? 0x6d737b : 0xbcc2cc,
@@ -222,15 +224,18 @@ export const couleurGaree = (v: Garee) => (v.type >= 0 ? teinteDe(v.type, v.tein
 const cleGaree = (v: Garee) => `${v.type < 0 ? v.fiche : v.type}-${couleurGaree(v)}`;
 /** Carrosserie déjà bâtie, pour une autre place ou pour la circulation : la montrer ne coûte presque rien. */
 export const garePrete = (v: Garee) => garees.has(cleGaree(v)) || bases.has(cleGaree(v));
+/** Même caisse sans les triangles de ses occupants : les sommets restent partagés. Gardée : la jeter rendrait aussi les tampons de la caisse pleine. */
+const vides = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function sansOccupant(caisse: THREE.BufferGeometry, [d, n]: readonly [number, number]): THREE.BufferGeometry {
+  const deja = vides.get(caisse); if (deja) return deja;
+  const total = caisse.getAttribute("position").count, ix = new Uint32Array(total - n * 3); for (let i = 0; i < ix.length; i++) ix[i] = i < d * 3 ? i : i + n * 3;
+  const g = new THREE.BufferGeometry(); for (const a of Object.keys(caisse.attributes)) g.setAttribute(a, caisse.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(ix, 1)); vides.set(caisse, g); return g;
+}
 /** Modèle de la circulation sans son conducteur ; un modèle qui n'y roule pas est bâti à part, une seule fois. */
 export function piecesGarees(v: Garee): PiecesGarees {
   const cle = cleGaree(v), deja = garees.get(cle); if (deja) return deja;
   const b = v.type >= 0 ? baseUsager(v.type, v.teinte) : baseUsager(0, 0, VOITURES.find((f) => f.id === v.fiche)!);
-  let caisse = b.geo.opaque;
-  if (b.occupant?.[1]) {
-    const [d, n] = b.occupant, total = caisse.getAttribute("position").count, ix = new Uint32Array(total - n * 3); for (let i = 0; i < ix.length; i++) ix[i] = i < d * 3 ? i : i + n * 3;
-    const g = new THREE.BufferGeometry(); for (const a of Object.keys(caisse.attributes)) g.setAttribute(a, caisse.getAttribute(a)); g.setIndex(new THREE.BufferAttribute(ix, 1)); caisse = g;
-  }
+  const caisse = b.occupant?.[1] ? sansOccupant(b.geo.opaque, b.occupant) : b.geo.opaque;
   const p: PiecesGarees = { ombre: b.ombreVide, caisse, roues: b.roues ?? quatreRoues(b, geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5)), verre: b.geo.verre, feu: b.geo.feu, phare: b.geo.phare, clignos: b.geo.clignos };
   garees.set(cle, p); return p;
 }
@@ -238,13 +243,15 @@ export function piecesGarees(v: Garee): PiecesGarees {
 export class ModeleUsager {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   racine = new THREE.Group();
-  readonly av: number; readonly ar: number;
+  readonly av: number; readonly ar: number; readonly gyros: readonly Gyro[]; readonly rayonRoue: number;
   readonly couleur: number;
   endommage = false;
   readonly moto = false;
   /** Moteur touché : la carcasse fume. */
   fume = false;
   private largeur: number; private longueur: number;
+  /** Du milieu de la caisse à l'origine du modèle, le long du véhicule, m. */
+  get milieu() { const g = this.geo.opaque; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox!; return (b.min.z + b.max.z) / 2; }
   private geo: Geometries; private retirees = new Set<string>();
   private corpsMesh: THREE.Mesh;
   /** Triangles du conducteur et de son passager dans la caisse : premier, nombre. */
@@ -270,7 +277,7 @@ export class ModeleUsager {
     const g = expo ? gabaritExpo(expo) : TYPES[type];
     this.couleur = expo ? expo.visuel.couleur : teinteDe(type, teinte); this.largeur = g.l; this.longueur = g.L;
     const b = baseUsager(type, teinte, expo, pilote);
-    this.geo = b.geo; this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
+    this.geo = b.geo; this.gyros = b.gyros ?? []; this.rayonRoue = b.rayon; this.av = b.av; this.ar = b.ar; this.demi = b.voie / 2;
 
     const maille = (geo: THREE.BufferGeometry, m: THREE.Material, ombre = true) => {
       const o = new THREE.Mesh(geo, m);
@@ -318,6 +325,15 @@ export class ModeleUsager {
     this.racine.rotation.order = "YXZ";
   }
 
+  private plein: THREE.BufferGeometry | null = null;
+  /** Conducteur descendu : sa place se vide. Une tôle redécoupée par un choc ne sait plus quels triangles sont les siens : il y reste. */
+  vider(oui: boolean) {
+    if (oui === (this.plein !== null)) return;
+    if (!oui) { this.corpsMesh.geometry = this.enversMesh.geometry = this.plein!; this.plein = null; return; }
+    const g = this.corpsMesh.geometry; if (!this.occupant?.[1] || g.index || g.getAttribute("position").count !== this.geo.opaque.getAttribute("position").count) return;
+    this.plein = g; this.corpsMesh.geometry = this.enversMesh.geometry = sansOccupant(g, this.occupant);
+  }
+
   /** Géométries propres à ce modèle (hors roues, communes à tout le monde) : à libérer pour une voiture d'exposition. */
   geometriesExpo(): THREE.BufferGeometry[] {
     const roues = new Set(this.essieux.flatMap((e) => e.children)), l: THREE.BufferGeometry[] = [];
@@ -329,6 +345,7 @@ export class ModeleUsager {
   /** Tôle extérieure, pour y poser une livrée. */
   get caisse(): THREE.Mesh { return this.corpsMesh; }
   private froisseur() {
+    this.vider(false);
     if (!this.tole) {
       const cloner = (m: THREE.Mesh, genre: Genre) => {
         // Une tôle à grandes facettes se plie mal : on la recoupe, sauf si des pièces détachables y sont repérées par plages.

@@ -167,8 +167,16 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   kongque450rl: [{ nom: "Blanc rallye", couleur: 0xeef0f2, accent: 0xd3202c, jantes: 0x16171a }, { nom: "Noir désert", couleur: 0x1d1f22, accent: 0xd3202c, jantes: 0x16171a }],
   kongque800: [{ nom: "Blanc et or", couleur: 0xeef0f2, accent: 0xc9252d, jantes: 0xc39a3e }, { nom: "Gris ardoise", couleur: 0x5e646b, accent: 0x16171a, jantes: 0xc39a3e }],
   cuiniao450t: [{ nom: "Bleu brise", couleur: 0x2a4f8f, accent: 0x9fa6ad, jantes: 0x17181b }, { nom: "Noir étoilé", couleur: 0x1b1d22, accent: 0xc9a13b, jantes: 0x17181b }],
+  burle_rs: [{ nom: "Argent et noir", couleur: 0xb7bbc0, accent: 0x1a1b1f, jantes: 0xb9bdc2 }, { nom: "Rouge et gris", couleur: 0xa81d22, accent: 0x4a4e55, jantes: 0xb9bdc2 }],
+  burle_cr: [{ nom: "Argent", couleur: 0xbfc3c8, accent: 0x17191f, jantes: 0x3a3c42 }, { nom: "Rouge", couleur: 0xb51c20, accent: 0x17191f, jantes: 0x3a3c42 }],
+  burle_sc: [{ nom: "Noir", couleur: 0x1a1b1f, accent: 0xc3c7cc, jantes: 0xb9bdc2 }],
+  burle_ss: [{ nom: "Noir et gris", couleur: 0x1d1f23, accent: 0x54585f, jantes: 0x17181b }, { nom: "Rouge et noir", couleur: 0xb51c20, accent: 0x17181c, jantes: 0x17181b }],
+  burle_mn: [{ nom: "Noir et métal", couleur: 0x1b1c20, accent: 0x17181c, jantes: 0x17181b }],
   mesange_mt18: [{ nom: "Gris et rouge", couleur: 0xb9bdc1, accent: 0x15171b, jantes: 0xe2301c }, { nom: "Noir et jaune", couleur: 0x25272b, accent: 0x15171b, jantes: 0xc6df2a }, { nom: "Bleu course", couleur: 0x1a3fc4, accent: 0x15171b, jantes: 0x1c3fc0 }],
   mesange_mt: [{ nom: "Bleu course", couleur: 0x1a3fa8, accent: 0x15171b, jantes: 0x2456d6 }, { nom: "Gris orage", couleur: 0x8d949c, accent: 0xe8432a, jantes: 0xd63a22 }],
+  mesange_mt14: [{ nom: "Blanc", couleur: 0xe6e8ea, accent: 0x15171b, jantes: 0x1b1d21 }, { nom: "Bleu course", couleur: 0x1a3fa8, accent: 0x15171b, jantes: 0x1b1d21 }, { nom: "Rouge", couleur: 0xb3202a, accent: 0x15171b, jantes: 0x1b1d21 }, { nom: "Violet", couleur: 0x54306f, accent: 0x15171b, jantes: 0x1b1d21 }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x15171b, jantes: 0x1b1d21 }],
+  mesange_mt25: [{ nom: "Blanc glacier", couleur: 0xd9dcdf, accent: 0x24262a, jantes: 0x1f8fe0 }, { nom: "Bleu course", couleur: 0x1d3f9e, accent: 0x24262a, jantes: 0x1f5fe0 }, { nom: "Noir mat", couleur: 0x1c1d20, accent: 0x24262a, jantes: 0x17181b }],
+  mesange_mt25a: [{ nom: "Blanc glacier", couleur: 0xd9dcdf, accent: 0x24262a, jantes: 0x1f8fe0 }, { nom: "Bleu course", couleur: 0x1d3f9e, accent: 0x24262a, jantes: 0x1f5fe0 }, { nom: "Noir mat", couleur: 0x1c1d20, accent: 0x24262a, jantes: 0x17181b }],
   supersport600: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0xc9a13b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
   r1_cp4: [{ nom: "Blanc et rouge", couleur: 0xf0f1f3, accent: 0xc8202a, jantes: 0x17181b }, { nom: "Noir et or", couleur: 0x15171b, accent: 0xc9a13b, jantes: 0xc9a13b }],
   sportive: [{ nom: "Blanc, bleu et or", couleur: 0xf0f1f3, accent: 0x1f4fa0, jantes: 0xc9a13b }, { nom: "Noir mat", couleur: 0x1b1c20, accent: 0xc8202a, jantes: 0xc8202a }],
@@ -188,6 +196,7 @@ export const LIVREES: Record<string, readonly Livree[]> = {
   sterne800: [{ nom: "Bleu", couleur: 0x1666c4, accent: 0x16171a, jantes: 0x1a4f9e }, { nom: "Gris ivoire", couleur: 0xd9dad3, accent: 0x16171a, jantes: 0xc99c38 }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x1a1c20 }],
   fulmar800: [{ nom: "Bleu", couleur: 0x1456c8, accent: 0x16171a, jantes: 0xc4c8ce }, { nom: "Jaune pâle", couleur: 0xe6e07a, accent: 0x16171a, jantes: 0x1a1c20 }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0x3a3e46, jantes: 0x1a1c20 }],
   tiercelet650: [{ nom: "Rouge et noir", couleur: 0xc4161c, accent: 0xe9e9ec, jantes: 0x18191c }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0xc4161c, jantes: 0x18191c }],
+  tiercelet650_24: [{ nom: "Trois couleurs", couleur: 0xc4161c, accent: 0x1d3fa6, jantes: 0x18191c }, { nom: "Noir mat", couleur: 0x1b1d21, accent: 0xc4161c, jantes: 0x18191c }],
 };
 
 export interface PreparationVehicule {

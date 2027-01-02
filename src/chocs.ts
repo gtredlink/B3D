@@ -25,7 +25,7 @@ export interface TraficChocable {
   usagers: Usager[];
   liberer(o: Usager): void;
   /** Vrai s'il encaisse ce contact et continue sa route. */
-  toucher?(o: Usager, vn: number): boolean;
+  toucher?(o: Usager, vn: number, c?: Contact2D): boolean;
   /** Appelé avant que le choc ne dévie personne. */
   temoigner?(o: Usager): void;
   /** Circulation tenue par un autre joueur. */
@@ -108,7 +108,7 @@ export function chocs(
     trafic.temoigner?.(o);
     const vn = heurter(k, o, c); noter(vn, o.nom ?? TYPES[o.type].nom, c, o);
     // Chez un invité, l'hôte décide d'une chute incertaine : en attendant, il vacille.
-    if (vn > 1 && !trafic.toucher?.(o, vn) && !tientDebout(o, vn, trafic.miroir ? () => 0.999 : undefined)) trafic.liberer(o);
+    if (vn > 1 && !trafic.toucher?.(o, vn, c) && !tientDebout(o, vn, trafic.miroir ? () => 0.999 : undefined)) trafic.liberer(o);
   }
   for (const o of autour(k.x, k.z)) {
     if ("tombe" in o && o.tombe) continue;

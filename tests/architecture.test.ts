@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import * as THREE from "three";
 import { decorOsm } from "../src/carte/explo/osm.ts";
 import { habiller, hauteurTypique, REGIONS, styleRegional, type Habit } from "../src/carte/explo/architecture.ts";
 import { dresser, Lot, voisinage, type Detail } from "../src/carte/explo/bati.ts";
 import { AJOUT, budget, DecorExplo } from "../src/carte/explo/renduExplo.ts";
+import { HAUTE, HAUT_OCCUPE, PLAN, typeBati, type Baie } from "../src/carte/explo/facades.ts";
+import { ouvrirPaquet } from "../src/carte/region/paquetsTuiles.ts";
 import { partBrique } from "../src/carte/explo/donneesTuile.ts";
 import type { BatimentMonde } from "../src/carte/types.ts";
 
@@ -76,14 +79,15 @@ test("bâtiments : emprise et hauteur de mur de la carte, quel que soit le style
       const c = Math.cos(cap), s = Math.sin(cap), u: number[] = [], v: number[] = [], y: number[] = [];
       for (let i = 0; i < t.murs.pos.length; i += 3) { const dx = t.murs.pos[i] - q.x, dz = t.murs.pos[i + 2] - q.z; u.push(dx * c + dz * s); v.push(-dx * s + dz * c); y.push(t.murs.pos[i + 1]); }
       assert.ok(Math.abs(Math.max(...u) - Math.min(...u) - q.largeur) < 1e-6 && Math.abs(Math.max(...v) - Math.min(...v) - q.profondeur) < 1e-6, nom);
-      assert.ok(Math.abs(Math.max(...y) - (100 + q.hauteur)) < 1e-6, `${nom} gouttière`);
+      assert.ok(y.filter((h) => Math.abs(h - 100 - q.hauteur) < 1e-6).length >= 8 && Math.max(...y) < 105.1 + q.hauteur, `${nom} gouttière`);
     }
   }
 });
 
 test("bâtiments : un mur mitoyen ne se dresse pas", () => {
   const [a] = bati(50.63, 3.06, 20, 8), deux = [a, { ...a, x: a.x + 8 }], t = dresserTous(deux);
-  assert.equal(t.murs.triangles, 12);
+  // Six murs sur huit, et deux pignons ou plus.
+  const murs = t.murs.idx.filter((_, i) => i % 3 === 0).filter((_, i) => [0, 1, 2].every((j) => t.murs.pos[t.murs.idx[i * 3 + j] * 3 + 1] < 105.6)).length; assert.equal(murs, 12);
 });
 
 test("bâtiments : budget de triangles, nus puis ornés", () => {
@@ -102,8 +106,34 @@ test("bâtiments : les ornements d'une case se construisent de près seulement, 
   for (const _ of d.etapes()); const vus = () => d.groupe.children.filter((o) => o.visible).length, nus = vus();
   d.suivre(2000, 0); assert.equal(d.aOrner(2000, 0, 0, 0), null);
   d.suivre(100, 100); const o = d.aOrner(100, 100, 10, 0)!; assert.ok(o); for (const _ of o.etapes()) assert.equal(vus(), nus);
-  assert.equal(vus(), nus); assert.equal(d.groupe.children.length, nus * 2); assert.equal(d.aOrner(100, 100, 0, 0), null);
+  assert.equal(vus(), nus); assert.equal(d.groupe.children.length, nus * 2); assert.ok(d.groupe.children.slice(nus).every((o) => o.visible), "ornements montrés aussitôt"); assert.equal(d.aOrner(100, 100, 0, 0), null);
   d.suivre(2000, 0); assert.equal(d.groupe.children.length, nus);
+});
+
+/** Ouvertures peintes qu'un mur du lot montre vraiment, au moins à moitié : relevées dans le plan de l'image d'après ses coordonnées. */
+function ouvertures(t: Lot, v: number, sol: number): number {
+  const u0 = t.uv[v * 2] * 8, u1 = t.uv[v * 2 + 2] * 8, v0 = t.uv[v * 2 + 1] * HAUTE, v1 = t.uv[v * 2 + 5] * HAUTE, y0 = t.pos[v * 3 + 1], y1 = t.pos[v * 3 + 7]; let n = 0;
+  for (const p of Object.values(PLAN)) if (v1 > p.y && v1 <= p.y + p.etages * 56 + 1) for (let c = Math.round(u0); c < Math.round(u1); c++) p.cases.forEach((l, e) => { for (const b of l[c % 8] as Baie[]) { const m = p.y + e * 56 + b.y + b.h / 2; if (m > v0 && m < v1 && y0 + ((m - v0) / (v1 - v0)) * (y1 - y0) > sol) n++; } });
+  return n;
+}
+test("façades : la pile tient dans l'image, chaque bloc a une entrée et aucune travée d'habitation n'est nue", () => {
+  assert.ok(HAUT_OCCUPE <= HAUTE);
+  for (const [nom, p] of Object.entries(PLAN)) { assert.ok(p.cases[0].some((c) => c.some((b) => b.genre === "porte" || b.genre === "portail")), nom); for (const l of p.cases) for (const c of l) { if (nom !== "eglise") assert.ok(c.length, nom); for (const b of c) assert.ok(b.x >= 0 && b.x + b.l <= 64 && b.y >= 0, nom); } }
+  assert.deepEqual([[0, 6, 6, 2.6], [0, 9, 8, 5.5], [1, 14, 12, 15], [2, 50, 30, 9], [2, 50, 14, 7], [2, 40, 30, 6], [3, 6, 6, 20], [4, 30, 12, 9], [0, 18, 11, 6]].map(([s, l, p, h]) => typeBati(s, l, p, h, s === 2 && l === 40 ? 0.9 : s === 0 && l === 18 ? 0.9 : 0.3)), ["garage", "maison", "immeuble", "hangar", "ecole", "commerce", "tour", "eglise", "grange"]);
+});
+test("façades : aucun bâtiment des tuiles livrées sans ouverture, sur aucun de ses murs dressés, même en pente", async () => {
+  const D = new URL("../public/cartes/eifel-region/", import.meta.url), types = new Map<string, number>(); let nb = 0;
+  for (const f of ["b4_5.bin", "b4_4.bin", "b2_2.bin", "b7_8.bin"]) for (const t of (await ouvrirPaquet(new Uint8Array(fs.readFileSync(new URL(f, D))))).values()) {
+    const sol = (x: number, z: number) => 300 + x * 0.11 - z * 0.07, l: BatimentMonde[] = [];
+    for (let i = 0; i < t.bat.length; i += 7) { const [x, z, cap, L, P, h, s] = t.bat.slice(i, i + 7), taille = [L / 10, P / 10, h / 10] as const, archi = habiller({ lat: 50.38, lon: 6.94, alt: 300, usage: s === 2 ? "activite" : "village", x, z, genre: s, brique: 0.08, taille }); l.push({ x: x / 10, z: z / 10, cap: (cap * Math.PI) / 180, largeur: taille[0], profondeur: taille[1], hauteur: taille[2], ilot: 0, style: s === 1 ? "immeuble" : s === 2 ? "hangar" : s > 2 ? "clocher" : "maison", mur: archi.mur, toit: archi.toit, archi }); }
+    for (const b of l) {
+      const lots = { murs: new Lot(), rdc: new Lot(), toits: new Lot() }; dresser(b, lots, { sol, boutique: () => false, rue: () => [3, 9] }, () => false); nb++; types.set(b.archi!.type!, (types.get(b.archi!.type!) ?? 0) + 1);
+      for (let i = 0; i < lots.toits.pos.length / 3; i++) assert.ok(Math.abs(lots.toits.nor[i * 4 + 1]) > 1, "mur nu dans le lot des toits");
+      for (let v = 0; v < 16; v += 4) { const sols = [0, 1].map((k) => sol(lots.murs.pos[(v + k) * 3], lots.murs.pos[(v + k) * 3 + 2])); if (lots.murs.pos[v * 3 + 7] - Math.min(...sols) < 1.5) continue; /* mur d'une halle de 400 m, enterré par la pente d'essai */ assert.ok(ouvertures(lots.murs, v, Math.min(...sols)) > 0, `${b.archi!.type} ${b.largeur} × ${b.profondeur} × ${b.hauteur}, mur ${v / 4}`); }
+      assert.ok(b.mur !== 0xffffff && lots.murs.triangles <= 14 + Math.max(0, b.hauteur - 20), `${lots.murs.triangles} triangles de mur`);
+    }
+  }
+  assert.ok(nb > 400, String(nb)); assert.ok(types.size >= 5, [...types].join(" "));
 });
 
 test("OpenStreetMap : la hauteur au faîte perd le toit, les niveaux et l'absence sont comblés sans grandir", () => {

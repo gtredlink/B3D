@@ -47,6 +47,8 @@ export interface Pieton extends Humeur {
   numero: number; avec?: Pieton; avecNo?: number; evite: number; veille: number; droit: number;
   /** Pente du sol devant soi (rad, positive vers le bas) : un corps allongé la suit. */
   pente?: number;
+  /** Buste incliné pour regarder de près, rad. */
+  penche?: number;
   /** Côté de la main donnée (1 à droite, −1 à gauche), 0 sinon. */
   main?: number;
   /** Côté choisi pour s'écarter du véhicule qui arrive (1 : façades, −1 : bordure). */
@@ -60,14 +62,16 @@ const distanceObstacle = (o: Obstacle, x: number, z: number): number => {
   if (o.forme === "boite") { const c = Math.cos(o.cap), s = Math.sin(o.cap), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - o.dl), Math.max(0, Math.abs(dx * s - dz * c) - o.dL)); }
   return Math.hypot(x - o.x, z - o.z) - o.r;
 };
-const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, MAILLE = 1.5, FACADE = 2.75, FOND_MAX = 5.4, PRES = 28, LOIN = 150, OUBLI = 185;
+const LAT_ENFANT = 0.3, LAT_MIN = -0.8, LAT_MAX = 3.7, MAILLE = 1.5, FACADE = 2.75, FOND_MAX = 5.4, PRES = 28, LOIN = 115, OUBLI = 140;
+/** Devant un commerce : à moins de tant de mètres de sa façade ; et taille d'un petit groupe, au-delà de laquelle on va plus loin. */
+const DEVANTURE = 9, GRAPPE = 6;
 const PEAUX = [0xf3d0b2, 0xecc19c, 0xe0ae86, 0xd09a70, 0xb9835a, 0x98643f, 0x7a4c30, 0x553422];
 const CHEVEUX = [0x1c1714, 0x2a1d16, 0x3d2919, 0x5a3b22, 0x7a5230, 0xa67a42, 0xcfa868, 0x8a4426];
 /** Cheveux vraisemblables : noirs à bruns sur une peau foncée. */
 const cheveuxPour = (peau: number) => (PEAUX.indexOf(peau) > 3 ? CHEVEUX.slice(0, 3) : CHEVEUX);
 const GRIS = [0xe4e1db, 0xc3c0ba, 0x97948f];
 const CLAIRS = [0xf6f3ea, 0xf6f3ea, 0xece2cc, 0xb9d6e6, 0xf2c9c4, 0xf4dd9a, 0xbfdcc4, 0xd8cbe6];
-const VIFS = [0xe8604c, 0x1f8fb8, 0xf2b632, 0x2fa58c, 0xe07aa0, 0x3566b0, 0xf08a3c, 0x7fb84e, 0xc63f4e];
+const VIFS = [0xe0705a, 0x4a94c8, 0xefbb4e, 0x45a58e, 0xdb86a0, 0x3f68ac, 0xe99550, 0x84b05c, 0xc4525a];
 const SOBRES = [0x24303f, 0x3d5a80, 0x6f7f6a, 0x8b8f94, 0x9c5a48, 0x2c2e33];
 const TOILES = [0xe8dcc0, 0xd3bf98, 0xb59f78, 0xf2efe6, 0x8fa9bd, 0x54708e, 0x2f4262, 0x7d8a6a, 0xc98a72];
 const JEANS = [0x3b5475, 0x2b3a55, 0x5d7796, 0x46566e];
@@ -128,6 +132,8 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
     t.dessus = null; t.rayures = null; t.sac = "aucun"; t.canne = false; t.glace = null; t.ceinture = null; t.pieds = "sandales"; t.manches = enfant ? "courtes" : "aucune"; t.jambes = femme && !enfant ? "maillot" : "short"; t.bas = de(ou(0.6) ? VIFS : MARINS);
     if (!enfant) { t.haut = femme ? t.bas : t.peau; t.bretelles = femme; } if (t.couvre === "casquette") t.couvre = "aucun"; t.chaussures = t.semelle = t.peau;
   }
+  // Couleurs accordées : à un haut vif, un bas clair, de toile ou marine ; à un haut clair, un bas de couleur.
+  else if ((milieu === "ville" || milieu === "plage") && t.jambes !== "robe" && VIFS.includes(t.haut) && !TOILES.includes(t.bas) && !JEANS.includes(t.bas)) { const meme = t.lisere === t.bas; t.bas = de([0xf2efe6, 0xe8dcc0, 0xd3bf98, 0x2f4262, 0x54708e]); if (meme) t.lisere = t.bas; }
   // Encolure : nue, col assorti ou contrasté.
   t.col = t.haut === t.peau ? t.peau : milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
   if (t.canne && (t.sac === "main" || t.sac === "plage")) t.sac = "aucun";
@@ -154,6 +160,12 @@ export class Pietons {
   readonly trottoirs: Trottoir[] = [];
   /** Heure du jeu et écoles : il y a plus d'enfants autour d'elles, surtout à l'entrée et à la sortie. */
   heure = 12; ecoles: readonly { x: number; z: number }[] = [];
+  /** Commerces : centre et demi-étendue ; on flâne surtout devant. */
+  private boutiques = new Map<string, { x: number; z: number; dx: number; dz: number }[]>();
+  set commerces(l: readonly { x: number; z: number; dx: number; dz: number }[]) { this.boutiques.clear(); for (const b of l) { const q = this.cle(b.x, b.z); (this.boutiques.get(q) ?? this.boutiques.set(q, []).get(q)!).push(b); } }
+  private commercant(x: number, z: number) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of this.boutiques.get(this.cle(x + i * 100, z + j * 100)) ?? []) if (Math.hypot(Math.max(0, Math.abs(x - b.x) - b.dx), Math.max(0, Math.abs(z - b.z) - b.dz)) < DEVANTURE) return true; return false; }
+  /** Où regarde le joueur, et dernier endroit peuplé : les suivants s'y joignent. */
+  private ici = { ax: 0, az: 0 }; private appel: { t: number; s: number; n: number } | null = null;
   private grille = new Map<string, number[]>();
   private h: () => number; private sol: (x: number, z: number) => number; private attente = 0; private numero = 0; private biome?: (x: number, z: number) => Biome; private autour?: Autour;
 
@@ -214,11 +226,22 @@ export class Pietons {
     return q;
   }
 
+  /** Où faire venir quelqu'un : près de ceux qui viennent d'arriver, sinon le meilleur de quelques endroits tirés au hasard : proche du joueur, devant lui, devant un commerce, sans foule. */
+  private choisir(proches: number[], x: number, z: number, dMin: number): { t: number; s: number } {
+    const A = this.appel; if (A && A.n > 0) { A.n--; const T = this.trottoirs[A.t], s = A.s + (this.h() < 0.5 ? -1 : 1) * (1.8 + this.h() * 3.4); if (T && s > T.s0 + 1.5 && s < T.s1 - 1.5) return { t: A.t, s }; }
+    let mieux = { t: proches[0], s: 0 }, note = -Infinity;
+    for (let i = 0; i < 7; i++) {
+      const t = proches[Math.floor(this.h() * proches.length)], T = this.trottoirs[t], s = T.s0 + 1.5 + this.h() * (T.s1 - T.s0 - 3), P = T.r.points; let a = T.i0, b = T.i1; while (b - a > 1) { const m = (a + b) >> 1; if (P[m].s < s) a = m; else b = m; }
+      const q = P[a], l = (T.r.largeur / 2 + 2) * T.c, px = q.x + q.tx * (s - q.s) - q.tz * l, pz = q.z + q.tz * (s - q.s) + q.tx * l, dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); let foule = 0; for (const g of this.gens) if (g.actif && Math.abs(g.x - px) < 9 && Math.abs(g.z - pz) < 9) foule++;
+      const n = this.h() * 0.5 - (d < dMin || d > LOIN - 3 ? 4 : d / LOIN) + 0.45 * ((dx * this.ici.ax + dz * this.ici.az) / Math.max(1, d)) + (this.commercant(px, pz) ? 0.6 : 0) - (foule >= GRAPPE ? 1.5 : 0); if (n > note) { note = n; mieux = { t, s }; }
+    }
+    this.appel = { ...mieux, n: this.h() < 0.55 ? 1 + Math.floor(this.h() * 2) : 0 }; return mieux;
+  }
   private naitre(x: number, z: number, effectif: number, dMin: number, menaces: readonly Menace[]) {
     const cx = Math.floor(x / 100), cz = Math.floor(z / 100), proches = new Set<number>();
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const n of this.grille.get(cx + i + "," + (cz + j)) ?? []) proches.add(n);
     if (!proches.size) return;
-    const t = [...proches][Math.floor(this.h() * proches.size)], T = this.trottoirs[t], s = T.s0 + 1.5 + this.h() * (T.s1 - T.s0 - 3);
+    const { t, s } = this.choisir([...proches], x, z, dMin), T = this.trottoirs[t];
     const P0 = T.r.points[T.i0], habiller = (age?: Age) => tirerTenue(this.h, { age, milieu: milieuDe(this.biome?.(P0.x, P0.z), this.h) });
     const libre = () => { let p = this.gens.find((g) => !g.actif); if (!p && this.gens.length < effectif) this.gens.push((p = {} as Pieton)); return p; };
     // Deux sur trois longent les façades, derrière les arbres ; les autres restent sur le trottoir, devant.
@@ -231,7 +254,7 @@ export class Pietons {
       if (d < dMin || d > LOIN || menaces.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < 5 + 2.7 * Math.hypot(m.vx, m.vz)) || this.gens.some((g) => g !== p && g.actif && g.t === t && Math.abs(g.s - p.s) < 0.6 && Math.abs(g.lat - p.lat) < 0.5)) { p.actif = false; return; }
       p.cap = Math.atan2(q.tx * p.sens, -q.tz * p.sens); return p;
     };
-    const sorte = this.h(), ici = T.r.points.find((q) => q.s >= s) ?? P0, ecole = this.ecoles.some((e) => Math.hypot(e.x - ici.x, e.z - ici.z) < 170), enfants = enfantsDehors(this.heure) * (ecole ? 0.1 + 0.6 * enfantsDehors(this.heure, true) : 0.06);
+    const sorte = this.h(), ici = T.r.points.find((q) => q.s >= s) ?? P0, ecole = this.ecoles.some((e) => Math.hypot(e.x - ici.x, e.z - ici.z) < 170), enfants = enfantsDehors(this.heure) * (ecole ? 0.1 + 0.6 * enfantsDehors(this.heure, true) : 0.1);
     // Un enfant marche toujours avec un adulte, du côté des façades.
     if (this.h() < enfants) { const l = facade && F > FACADE + 0.85 ? FACADE + 0.1 : 0.7, a = creer({ lat: l }); if (a) { a.allure *= 0.85; creer({ lat: l + 0.5, sens: a.sens, allure: a.allure, avec: a, avecNo: a.numero, tenue: habiller("enfant") }); } }
     else if (sorte < 0.14) { if (creer({ pose: "discute", sens: 1, lat: facade ? voie(0.6) : 0.95, s: s - 0.42 })) creer({ pose: "discute", sens: -1, lat: facade ? voie(0.6) : 0.95, s: s + 0.42 }); }
@@ -240,9 +263,10 @@ export class Pietons {
     else creer({});
   }
 
-  /** @param effectif nombre visé autour du joueur. */
-  pas(dt: number, x: number, z: number, effectif: number, menaces: readonly Menace[]) {
+  /** @param effectif nombre visé autour du joueur. @param cap où il regarde : on vient surtout devant lui. */
+  pas(dt: number, x: number, z: number, effectif: number, menaces: readonly Menace[], cap?: number) {
     let actifs = 0; for (const p of this.gens) p.main = 0;
+    if (cap !== undefined) { this.ici.ax = Math.sin(cap); this.ici.az = -Math.cos(cap); }
     for (const p of this.gens) {
       if (!p.actif) continue;
       if (Math.hypot(p.x - x, p.z - z) > OUBLI) { p.actif = false; continue; }

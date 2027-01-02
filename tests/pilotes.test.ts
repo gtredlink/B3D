@@ -206,16 +206,19 @@ test("pilotes : drapeau bleu, clignotant à droite et zéro klaxon sur karting",
   assert.ok(bleuLibre && bleuLibre.reste === 50);
 
   // En roulage libre sur Eifel, le plus lent met le clignotant à droite.
-  const t = new TraficCircuit({ points: cEifel, mouille: () => false, mode: "libre" });
-  const jLoin = joueurSur(cEifel, 18250, 60, 0);
-  poserPlateau(t, cEifel, [["citadine", 18380, 0], ["gt3rs", 18250, 1]], jLoin);
-  let clig = false;
-  for (let k = 0; k < 7000; k++) {
-    const p = cEifel.points[t.etats[1].i]; jLoin.x = p.x - p.tz * 60; jLoin.z = p.z + p.tx * 60;
-    t.pas(0.01, jLoin);
-    if (t.usagers[0].clignotant === 1) { clig = true; break; }
+  // Dix endroits du circuit : en plein virage il regarde la route, et peut ne voir l'autre qu'une fois doublé.
+  let cligs = 0;
+  for (let g = 1; g <= 10; g++) {
+    const s0 = 2000 + 1600 * (g - 1);
+    const t = new TraficCircuit({ points: cEifel, mouille: () => false, mode: "libre" }), jLoin = joueurSur(cEifel, s0, 60, 0); t.graine = g;
+    poserPlateau(t, cEifel, [["citadine", s0 + 130, 0], ["gt3rs", s0, 1]], jLoin);
+    for (let k = 0; k < 7000; k++) {
+      const p = cEifel.points[t.etats[1].i]; jLoin.x = p.x - p.tz * 60; jLoin.z = p.z + p.tx * 60;
+      t.pas(0.01, jLoin);
+      if (t.usagers[0].clignotant === 1) { cligs++; break; }
+    }
   }
-  assert.ok(clig, "clignotant à droite en roulage libre");
+  assert.ok(cligs >= 8, `clignotant à droite en roulage libre : ${cligs} fois sur 10`);
 });
 
 test("pilotes : temps au tour cohérent face au conducteur simulé existant (Eifel et karting)", () => {

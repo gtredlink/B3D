@@ -45,6 +45,7 @@ import { COURANTES } from "./portraits/courantes.ts";
 import { ARVENNE } from "./portraits/arvenne.ts";
 import { LARKMOOR } from "./portraits/larkmoor.ts";
 import { ASHDOWN } from "./portraits/ashdown.ts";
+import { JEVINGTON } from "./portraits/jevington.ts";
 import { VINTERSUND } from "./portraits/vintersund.ts";
 import { MONTALDI } from "./portraits/montaldi.ts";
 import { SORANO } from "./portraits/sorano.ts";
@@ -89,10 +90,14 @@ export interface Portrait {
   creux?: readonly (readonly [number, number, number, number, number])[];
   /** Cintre du pare-brise vu de dessus : recul des côtés au pied et au sommet (m). Un pied plus cintré que le sommet redresse les montants. */
   cintre?: readonly [number, number];
+  /** Capot d'une pièce avec les ailes : aucun joint générique sur le dessus, le visage dessine les vrais. */
+  capotAiles?: boolean;
   /** Pas d'antenne de toit. */
   sansAntenne?: boolean;
   /** Trappes des phares escamotables sur le capot : [d avant, d arrière, x dedans, x dehors]. */
   trappes?: readonly [number, number, number, number];
+  /** Trappes de phares ovales, inscrites dans le rectangle `trappes`. */
+  trappesOvales?: boolean;
   /** Contour des vitres latérales, convexe : [d, y] ; montants noirs [d bas, d haut, demi-largeur, vrai = teinte caisse] ; entourage. */
   vitres?: readonly Pt[]; montants?: readonly (readonly [number, number, number?, boolean?])[]; jonc?: number;
   /** Lunette vue de l'arrière (hayon) ou de dessus, au lieu du rectangle type ; `d` compté du bout arrière. Contour convexe. */
@@ -335,6 +340,6 @@ export class Outils {
 }
 
 /** Tous les portraits, par famille. Un nouveau fichier de src/portraits/ s'ajoute ici. */
-export const PORTRAITS: Record<string, Portrait> = { ...ESTUAIRES, ...PFALZER, ...ELECTRIQUES_B, ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...MONTALDI, ...VINTERSUND, ...SORANO, ...MOMIJIMA, ...ELECTRIQUES_A, ...CIERZO, ...CROTALE, ...KANADE };
+export const PORTRAITS: Record<string, Portrait> = { ...ESTUAIRES, ...PFALZER, ...ELECTRIQUES_B, ...BERLINES, ...COMPACTES, ...COUPES, ...ELECTRIQUES, ...SPORTIVES, ...ITALIENNES, ...ROBUSTES, ...YOUNGTIMERS, ...HYBRIDES, ...COURANTES, ...ARVENNE, ...LARKMOOR, ...ASHDOWN, ...JEVINGTON, ...MONTALDI, ...VINTERSUND, ...SORANO, ...MOMIJIMA, ...ELECTRIQUES_A, ...CIERZO, ...CROTALE, ...KANADE };
 
 export const portraitDe = (m: Pick<Mesures, "id" | "signature">): Portrait | undefined => PORTRAITS[m.signature ?? ""] ?? PORTRAITS[m.id];

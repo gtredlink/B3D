@@ -43,7 +43,7 @@ test("voiture : gaz à fond en virage, propulsion en tête-à-queue sans aide, t
 
 test("voiture : frein à main, burn et marche arrière", () => {
   let g = 0; rouler({ v: 18, duree: 3, niveau: "route", cmd: (t) => ({ freinMain: t > 0.5 && t < 1.3 ? 1 : 0, direction: t > 0.3 ? 1 : 0 }), suivi: (_t, c) => { g = Math.max(g, Math.abs(c.glissade)); } }); assert.ok(g > 0.4);
-  const b = rouler({ duree: 3, niveau: "route", cmd: () => ({ gaz: 1, freinAvant: 1 }) }); assert.ok(b.roues[2].w * COUPE.rayonRoue > 10 && Math.abs(b.z) < 1);
+  const b = rouler({ duree: 3, niveau: "route", aides: { antipatinage: false }, cmd: () => ({ gaz: 1, freinAvant: 1 }) }); assert.ok(b.roues[2].w * COUPE.rayonRoue > 10 && Math.abs(b.z) < 1);
   const r = rouler({ duree: 4, niveau: "route", cmd: () => ({ freinAvant: 1 }) }); assert.ok(r.u < -3 && r.rapport === -1);
 });
 

@@ -38,12 +38,14 @@ export interface Gabarit {
   dessinJante?: Jante;
   /** Teintes mécaniques propres au modèle : araignées de disque, étriers, bras oscillant, couronne, platines, fourreaux bas. */
   teintes?: { frette?: Matiere; etrier?: Matiere; bras?: Matiere; couronne?: Matiere; platine?: Matiere; fourreau?: Matiere; lisere?: Matiere };
-  /** Jante arrière d'une autre teinte, disque arrière sur une classique, rétroviseurs ronds sur tige haute, ancrages (y, z) des deux amortisseurs, recul de l'attache avant des platines. */
+  /** Jante arrière d'une autre teinte, disque arrière sur une classique, rétroviseurs du guidon (ronds sur tige haute ; hauteur 0 : portés par le carénage), ancrages (y, z) des deux amortisseurs, recul de l'attache avant des platines. */
   janteAr?: Matiere; disqueAr?: boolean; retros?: { rond: boolean; h: number }; amorto?: { haut: [number, number]; bas: [number, number] }; platine?: number;
   /** Machine d'avant-guerre : arrière sans suspension (axe tenu par le cadre), fourche à parallélogramme et freins à tambour. */
   rigide?: boolean; parallelogramme?: boolean;
   /** Maxi-scooter : position assise jambes devant sur marchepieds, sans platines moto ni sélecteur. */
   scooter?: boolean;
+  /** Boîte robotisée : ni levier d'embrayage ni sélecteur. */
+  robotisee?: boolean;
   /** Monobras à gauche ou à droite, quand le modèle en a un. */
   monobras?: boolean;
   /** Côté forcé ; sans lui, à droite pour les flats à cardan, à gauche pour les autres. */

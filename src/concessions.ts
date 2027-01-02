@@ -45,6 +45,7 @@ const ALLURES: Record<string, Allure> = {
   "voiture:Fairbrook": [0x6b4a2b, 0xf0d9a8, "sheds", `800 % ${SERIF}`],
   "voiture:Tamarack": [0xd9dee2, 0x2c8f6b, "boite", `500 % ${DROITE}`],
   "voiture:Larkmoor": [0x18422b, 0xefd044, "aile", `italic 800 % ${DROITE}`],
+  "voiture:Jevington": [0x3d1f2b, 0xd8c9a3, "portique", `600 % ${SERIF}`],
   "voiture:Vintersund": [0x1f3f66, 0xe8f3fb, "boite", `600 % ${DROITE}`],
   "voiture:Cierzo": [0x2a2e33, 0xc8894f, "portique", `700 % ${DROITE}`],
   "moto:Yukimori": [0x2b5b8f, 0xdff0fa, "aile", `italic 800 % ${DROITE}`],

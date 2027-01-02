@@ -97,6 +97,7 @@ tests/physique.test.ts|^accélération et vitesse ma|^slalom débrayé. sans air
 tests/convoi.test.ts
 tests/departCanon.test.ts
 tests/secoursReels.test.ts
+tests/secoursLourd.test.ts
 tests/habitations.test.ts
 tests/kartLocation.test.ts
 tests/ombresPleines.test.ts|^autos : pleine aussi
@@ -108,6 +109,7 @@ tests/plages.test.ts
 tests/maisons.test.ts
 tests/signalisation.test.ts
 tests/blocage.test.ts
+tests/constatPnj.test.ts
 tests/performancesMotos.test.ts
 tests/stabiliteMoto.test.ts
 tests/carte.test.ts|^monde procédural . Port.Azu
@@ -309,3 +311,6 @@ tests/paquetsRegion.test.ts
 tests/pneuSale.test.ts
 tests/region.test.ts
 tests/multiLisse.test.ts
+tests/burn.test.ts
+tests/erreurs.test.ts
+tests/duelsPilotes.test.ts

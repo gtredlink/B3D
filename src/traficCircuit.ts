@@ -28,7 +28,7 @@ import { voitureParId } from "./voitures.ts";
 
 /** Présence de chaque véhicule : surtout des sportives, quelques autos de tous les jours, une familiale égarée. */
 export const PLATEAU: Readonly<Record<string, number>> = {
-  gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar321: 3, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, brise_rf: 2, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
+  gti: 8, gti7: 6, zephyr_r: 7, gt3rs: 8, m4: 6, isar321: 3, selkie_r: 3, isar343: 5, mx: 5, coupe: 5, rallye: 4, brise: 3, brise_rf: 2, heritage: 3, avant_rs: 3, quadri: 3, altair: 3, stingray: 2, supercar: 2, belcanto: 1, kitsune_370: 2, kaminari: 2, godai34: 1, s16: 2, griffe19: 2, swift: 2,
   crotale5_piste: 2,
   boxer3_rs: 2,
   boxer4_rs: 2,
@@ -394,6 +394,10 @@ export class TraficCircuit {
     const u = i + avance / this.c.pas, a = Math.floor(u), T = this.trajectoire.d, n = this.n, d0 = T[(a + n) % n], sienne = (d0 + (T[(a + 1 + n) % n] - d0) * (u - a)) * ampleur;
     return d + (sienne - d) * f;
   }
+  /** Courbure de sa ligne à lui : qui utilise moins de largeur tourne plus serré, et cela se paie en adhérence. */
+  private courbureDe(k: number, i: number): number {
+    const { ampleur } = styleLigne(this.etats[k].pilote.trajectoire, k), c = this.c.points[i].courbure, t = this.trajectoire.k[i]; return ampleur > 0.995 ? t : c + (t - c) * ampleur;
+  }
   private ligne(i: number): number {
     const idx = i % this.n, d = this.trajectoire.d[idx];
     if (!this.o.cones?.()) return d;
@@ -411,7 +415,7 @@ export class TraficCircuit {
     // Moins de largeur utilisée, virage plus serré, donc passé moins vite.
     const { ampleur } = styleLigne(p.trajectoire, k); let v = a.ligne[i]; if (ampleur < 0.995) v = Math.min(v, a.axe[i] + (v - a.axe[i]) * ampleur);
     if (Math.abs(st.e) > 0.5 || st.tenu !== null) v = Math.min(v, a.axe[i] * (Math.abs(st.e) > 2 ? 0.96 : 1));
-    v *= Math.min(1, p.part * st.ia.rythme * (p.tard ? 1.02 : 1) * (st.ia.revanche > 0 && st.ia.double > 0 ? 1 + 0.04 * p.agressivite : 1)); // à l'attaque, il va chercher ce qui lui restait
+    v *= Math.min(1, p.part * st.ia.rythme * (p.tard ? 1.02 : 1) * (st.ia.revanche > 0 && st.ia.double > 0 ? 1 + 0.04 * p.agressivite : 1) * (1 + 0.012 * st.ia.adrenaline + (st.ia.revanche > 0 ? 0.015 : 0) + (st.ia.elan > 0 ? 0.01 : 0))); // à l'attaque, il va chercher ce qui lui restait
     if (this.o.cones?.()) {
       const reste = ZONE0 - o.s, nez = BARRE - o.s - o.dL;
       if (this.enZone(o.s)) v = Math.min(v, allureZone(o.s));
@@ -525,7 +529,7 @@ export class TraficCircuit {
       st.faute = ia.faute; st.fauteT = ia.fauteT; st.hors = ia.hors;
     }
     // Appui latéral déjà pris par le virage ; le reste sert à freiner ou à pousser.
-    const herbe = Math.abs(o.d) > this.demi(i) + 0.2, k0 = Math.abs(st.e) > 1 ? t.axe[i] : t.k[i], N = appuiEn(l, t.bosse[i], v * v), adh = l.lat * N * (herbe ? 0.42 : 1), lat = Math.abs(v * v * k0 + G * P.devers), q = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / adh) ** 2));
+    const herbe = Math.abs(o.d) > this.demi(i) + 0.2, kL = this.courbureDe(k, i), k0 = Math.abs(st.e) > 1 ? t.axe[i] : kL, N = appuiEn(l, t.bosse[i], v * v), adh = l.lat * N * (herbe ? 0.42 : 1), lat = Math.abs(v * v * k0 + G * P.devers), q = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / adh) ** 2));
     const sorti = st.emporte ? Math.abs(o.d) - this.demi(i) : -9, vise = Math.min(this.voulue(k), st.plafond, sorti > o.dl ? 5 : sorti > 0 && st.ev * o.d > 0 ? v * 0.95 : 99), pente = G * c.pentes[i], moteur = poussee(l, v), roule = l.air * v * v + 0.015 * G, long = l.lat * N * (herbe ? 0.42 : 1) * q;
     const aspi = ia.aspiration, piedEff = Math.min(1, st.pilote.pied + 0.18 * aspi + (ia.revanche > 0 ? 0.12 : 0));
     const pousseEff = ia.cede > 0 ? moteur * 0.5 : Math.min(moteur + 0.12, moteur * piedEff + aspi * l.air * v * v);
@@ -535,7 +539,7 @@ export class TraficCircuit {
     o.freine = a < -roule - pente - 0.6 || v < 0.3; o.vit = Math.max(0, v + a * dt); o.klaxon = 0;
     // Glissement d'un côté à l'autre : souple, et borné par ce qui reste d'adhérence.
     // S'il file vers l'extérieur de la piste, il se rattrape plus fermement, toujours dans la limite des pneus.
-    const large = ia.hors ? this.demi(i) + 1.15 : Math.max(0.1, this.demi(i) - o.dl - 0.12 + (st.perce ? DEBORDE : 0)), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > this.demi(i), reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = st.file ? 2.2 : v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * t.k[i] + G * P.devers, appui = lache ? Math.sqrt(Math.max(0.04 * adh * adh, adh * adh - Math.min(Math.abs(a), adh) ** 2)) : adh, perte = lache || st.angle || st.rot ? 1 - this.decrocher(k, dt, adh, pris) : 1, veut = w * w * (but - st.e) - 2 * w * (st.ev - glisse),
+    const large = ia.hors ? this.demi(i) + 1.15 : Math.max(0.1, this.demi(i) - o.dl - 0.12 + (st.perce ? DEBORDE : 0)), L0 = this.ligneDe(k, i), but = borne(st.tenu ?? L0 + st.vise, -large, large) - L0, L1 = this.ligneDe(k, i + 1), tenu = st.tenu !== null, glisse = tenu ? (-(L1 - L0) / c.pas) * v : 0, ramene = tenu ? (-(L1 - 2 * L0 + this.ligneDe(k, i + this.n - 1)) / c.pas ** 2) * v * v : 0, file = !ia.hors && st.ev * (o.d + st.ev * 1.5) > 0 && Math.abs(o.d + st.ev * 1.5) > this.demi(i), reste = file ? Math.max(4, adh * 0.6) : Math.max(0.5, Math.min(2.8, Math.sqrt(Math.max(0, adh * adh - lat * lat)) * 0.45)), w = st.file ? 2.2 : v < 4 ? 0.6 : tenu ? 1.9 : 1.5, pris = v * v * kL + G * P.devers, appui = lache ? Math.sqrt(Math.max(0.04 * adh * adh, adh * adh - Math.min(Math.abs(a), adh) ** 2)) : adh, perte = lache || st.angle || st.rot ? 1 - this.decrocher(k, dt, adh, pris) : 1, veut = w * w * (but - st.e) - 2 * w * (st.ev - glisse),
       // Emporté, il n'obtient que ce que les pneus donnent encore : au-delà, la voiture élargit.
       fa = lache ? borne(ramene + veut, -appui * perte - pris, appui * perte - pris) : borne(ramene + borne(veut, -reste, reste), Math.min(0, -adh - pris), Math.max(0, adh - pris));
     const biais = st.perce || st.file ? 0.42 : lache ? 0.35 : 0.16; st.ev = v < 0.4 && !st.perce ? 0 : borne(st.ev + fa * dt, (st.file ? glisse : 0) - biais * v, (st.file ? glisse : 0) + biais * v); st.e += st.ev * dt;

@@ -32,7 +32,7 @@ export function bloc(o: OutilsMoto, b: Bloc): P3[] {
   const cylindre = (incl: number, cote: number) => {
     F.dans(place([0, b.y + 0.06 * k, b.z - 0.03 * k], [-incl, 0, 0]), () => {
       F.de(m).galet([w - 0.02, hb + 0.05, d - 0.02], [0, hb / 2 - 0.02, 0], [0, 0, 0], 0.012, 1);
-      if (b.ailettes) for (let i = 0; i < 6; i++) F.galet([w + 0.01, 0.006, d + 0.012], [0, hb * (0.2 + i * 0.14), 0], [0, 0, 0], 0.003, 1);
+      if (b.ailettes) for (let i = 0; i < 6; i++) F.boite([w + 0.01, 0.006, d + 0.012], [0, hb * (0.2 + i * 0.14), 0]); // six millimètres : un arrondi ne se verrait pas et coûterait neuf fois plus
       F.de(cul).galet([w, hc, d + 0.012], [0, hb + hc / 2, 0], [0, 0, 0], 0.014, 2).galet([w - 0.012, 0.045 * k, d - 0.005], [0, hb + hc + 0.02 * k, 0], [0, 0, 0], 0.016, 2);
       F.de(couv).sym(() => { for (const s of [-1, 1]) F.barre([w / 2 - 0.006, hb + hc * 0.72, s * d * 0.26], [w / 2 + 0.01, hb + hc * 0.72, s * d * 0.26], 0.024 * k, 0.022 * k, 14); });
       F.de(ACIER).sym(() => { for (const s of [-1, 1]) for (const t of [0.12, 0.5]) F.barre([w / 2 - 0.004, hb + hc * t - 0.01, s * d * 0.42], [w / 2 + 0.006, hb + hc * t - 0.01, s * d * 0.42], 0.006, 0.006, 6); });

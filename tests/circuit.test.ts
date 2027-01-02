@@ -74,7 +74,7 @@ test("circuit : bâtiments hors dégagements, orientés et posés sur le relief"
   }
   // Vérifie que le rendu ancre chaque bâtiment sous le coin le plus bas et garde la toiture au-dessus du coin le plus haut.
   const mat = new THREE.MeshBasicMaterial(), box = new THREE.BoxGeometry(1, 1, 1);
-  const decor = new DecorReel(donnees, { facade: mat, rdc: mat, decor: mat, vegetation: mat, arbre: box, pin: box });
+  const decor = new DecorReel(donnees, { facade: mat, vitres: mat, rdc: mat, decor: mat, vegetation: mat, arbre: box, pin: box });
   let minY = Infinity, maxY = -Infinity;
   decor.groupe.traverse((o) => {
     if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh)) {

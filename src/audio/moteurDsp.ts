@@ -356,8 +356,8 @@ function decliner(p: ProfilMoteur, id: string, typeSon: TypeSonMoteur, genre: "m
  * propre voix qui se rouvre un instant. `isar343` garde sa voix gaz coupés, validée à l'oreille.
  */
 export const TALONS: Readonly<Record<string, readonly [number, number, number]>> = {
-  cantata: [0.85, 0.75, 0.42], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
-  belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], quaranta_lm: [0.6, 0.3, 0.32], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
+  cantata: [0.85, 0.75, 0.42], selkie42: [0.6, 0.35, 0.44], ravenscar: [0.7, 0.35, 0.32], selkie_r: [0.9, 0.5, 0.28], gransport: [1, 0.8, 0.26], tempete: [1, 0.75, 0.24], supercar: [1, 0.75, 0.23],
+  belcanto: [1, 0.7, 0.36], quaranta: [0.5, 0.25, 0.4], maelstrom: [0.55, 0.25, 0.34], quaranta_lm: [0.6, 0.3, 0.32], tirreno_s: [1, 0.45, 0.32], bramwell_s: [0.85, 0.45, 0.28], belgrave: [0.65, 0.35, 0.3], muscle_v8: [0.65, 0.3, 0.38], stingray: [0.8, 0.35, 0.25],
   gt3rs: [1, 0.35, 0.21], heritage: [0.85, 0.45, 0.4], isar321: [0.66, 0.15, 0.36], isar343: [0.7, 0, 0.34], kitsune_240: [0.65, 0.35, 0.42], kitsune_370: [0.85, 0.35, 0.34], fleuret430: [0.75, 0.35, 0.36], sirio_v6: [0.65, 0.3, 0.24],
   kanade: [1, 0.7, 0.2], kanade_piste: [1, 0.7, 0.18], crotale1: [0.5, 0.3, 0.42], crotale2: [0.5, 0.3, 0.42], crotale3: [0.5, 0.3, 0.4], crotale4: [0.55, 0.3, 0.38], crotale4_piste: [0.55, 0.3, 0.36], crotale5: [0.6, 0.35, 0.34], crotale5_piste: [0.6, 0.35, 0.34],
   sorano2000: [0.7, 0.35, 0.36], brise: [0.62, 0.32, 0.34], brise_rf: [0.58, 0.30, 0.34],
@@ -483,7 +483,7 @@ function ligneLibre(p: ProfilMoteur): ProfilMoteur {
 const HYBRIDES_SONORES: Record<string, number> = { shizuku2: 0.88, kotori: 0.85, shizuku3: 0.95, hayama: 0.88 };
 
 /** Même moteur, autre génération : la voix de la première fiche inscrite, pour ne pas en inventer une. */
-const MEME_MOTEUR: Readonly<Record<string, string>> = { mesange_mt18: "mesange_mt" };
+const MEME_MOTEUR: Readonly<Record<string, string>> = { mesange_mt18: "mesange_mt", mesange_mt14: "mesange_mt", mesange_mt25: "mesange_mt", mesange_mt25a: "mesange_mt", tiercelet650_24: "tiercelet650" };
 /**
  * Vie de la voix par architecture, pour les voitures : plus les explosions se resserrent, plus le chant tend à se figer. Monos, bicylindres et trois cylindres vivent déjà coup par coup.
  * Un turbo d'époque pousse par vagues : sa voix erre davantage.
@@ -588,6 +588,11 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
       case "loup1290":
         // Gros V-twin 75° 1 301 cm³ (285° / 435°) : coups épais, râpe grave et franche, jamais stridente ni soufflante.
         return { ...p, angles: [0, 285], poids: [1.14, 0.90], freqDebut: 118, freqPot: 58, decay: 21, detache: 1.75, chute: 36, h2: 0.36, h3: 0.17, pulseGain: 1.24, ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.42, 0.44, 0.24, 0.12], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.72, admission: 0.20, bodyHz: 78, bodyDb: 8.2, barkHz: 460, barkDb: 4.8, cutoffBase: 760, cutoffMax: 2450, pop: 0.88, gain: 0.85 };
+      case "burle_rs": case "burle_cr": case "burle_sc": case "burle_ss": case "burle_mn": case "burle_gn": {
+        // V-twin 72° 996 cm³ à maneton unique (288° / 432°) : coups ronds et pleins, presque pas de râpe ; les gros silencieux sous la selle descendent encore, le scrambler assagi se retient.
+        const v = { ...p, angles: [0, 288], poids: [1.10, 0.94], freqDebut: 112, freqPot: 55, decay: 19, detache: 1.6, chute: 34, h2: 0.40, h3: 0.13, pulseGain: 1.22, ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.46, 0.42, 0.22, 0.08], harmoniqueGain: 0.11, souffle: 0.045, grain: 0.5, admission: 0.15, bodyHz: 74, bodyDb: 8.6, barkHz: 370, barkDb: 3.4, cutoffBase: 700, cutoffMax: 2050, pop: 0.72, gain: 0.85 };
+        return id === "burle_mn" || id === "burle_gn" ? { ...v, freqPot: 51, bodyHz: 69, bodyDb: 9.2, pop: 0.86 } : id === "burle_sc" ? { ...v, freqPot: 58, bodyHz: 78, cutoffMax: 1900, pop: 0.6 } : v;
+      }
       case "gipfel990":
         // V-twin 75° 999 cm³ de trail rallye (285° / 435°) : double pot haut, voix sèche et grave, un peu plus haute que la 1290.
         return { ...p, angles: [0, 285], poids: [1.12, 0.92], freqDebut: 132, freqPot: 68, decay: 24, detache: 1.75, chute: 36, h2: 0.34, h3: 0.15, pulseGain: 1.18, ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.40, 0.44, 0.24, 0.11], harmoniqueGain: 0.12, souffle: 0.055, grain: 0.64, admission: 0.16, bodyHz: 88, bodyDb: 7.4, barkHz: 520, barkDb: 4.2, cutoffBase: 720, cutoffMax: 2350, pop: 0.78, gain: 0.85 };
@@ -715,6 +720,23 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
     case "kitsune_240":
       // Six en ligne 2,4 à carburateurs (1970), deux collecteurs de trois : le grain de `kitsune_370`, apprécié à l'écoute, en plus ancien : l'ordre 1,5 des collecteurs presque aussi fort que l'ordre 3, l'éclat retenu, l'admission rauque. Un ordre 3 seul s'entend comme un quatre cylindres.
       return { ...p, poids: [1.18, 0.80, 1.14, 0.82, 1.17, 0.79], freqDebut: 196, freqPot: 112, decay: 32, h2: 0.30, h3: 0.18, pulseGain: 0.66, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.46, 0.46, 0.32, 0.16], harmoniqueGain: 0.38, souffle: 0.05, grain: 0.36, admission: 0.26, bodyHz: 140, bodyDb: 3, barkHz: 720, barkDb: 5.2, cutoffBase: 820, cutoffMax: 3000, metal: 1.6, metalHz: 1180, pop: 0.58, gain: 0.8 };
+    case "selkie_r":
+      // Même V8 5.0 à compresseur que `ravenscar`, échappement à clapets ouvert : coups plus inégaux et plus détachés, médium qui aboie, râle au lever de pied
+      return {
+        ...p, angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.26, 0.72, 0.76, 1.20, 0.74, 1.24, 1.16, 0.74], cames: 0.28,
+        freqDebut: 146, freqPot: 72, decay: 24, chute: 26, h2: 0.38, h3: 0.20, pulseGain: 0.82, ordres: [1.5, 2.0, 2.5, 4.0], ordresGain: [0.34, 0.42, 0.28, 0.46], harmoniqueGain: 0.54,
+        grain: 0.48, admission: 0.20, souffle: 0.045, metal: 1.0, metalHz: 1060, metalSeuil: 0.42, bodyHz: 100, bodyDb: 6, barkHz: 640, barkDb: 4.6, cutoffBase: 660, cutoffMax: 3050, pop: 1, gain: 0.68,
+      };
+    case "ravenscar":
+      // V8 5.0 à vilebrequin en croix suralimenté par compresseur : gras et bien rond, plus ouvert qu'un biturbo puisqu'aucune turbine ne hache l'échappement ; les ordres 1,5 et 2,5 battent sous l'ordre 4
+      return {
+        ...p, angles: [0, 90, 180, 270, 360, 450, 540, 630], poids: [1.20, 0.78, 0.82, 1.15, 0.80, 1.18, 1.12, 0.80], cames: 0.24,
+        freqDebut: 138, freqPot: 70, decay: 26, chute: 26, h2: 0.36, h3: 0.18, pulseGain: 0.76, ordres: [1.5, 2.0, 2.5, 4.0], ordresGain: [0.26, 0.38, 0.22, 0.44], harmoniqueGain: 0.50,
+        grain: 0.40, admission: 0.20, souffle: 0.045, metal: 0.8, metalHz: 1020, metalSeuil: 0.44, bodyHz: 96, bodyDb: 5.8, barkHz: 580, barkDb: 3.6, cutoffBase: 600, cutoffMax: 2800, pop: 0.7, gain: 0.68,
+      };
+    case "selkie42":
+      // Six en ligne 4,2 à longue course et trois carburateurs (1965) : plus grave et plus plein que `kitsune_240`, l'ordre 3 en tête, l'ordre 1,5 des deux collecteurs pour le grain, peu d'éclat puisqu'il ne dépasse guère 6 000 tr/min
+      return { ...p, poids: [1.15, 0.86, 1.10, 0.84, 1.13, 0.85], freqDebut: 158, freqPot: 86, decay: 28, h2: 0.32, h3: 0.17, pulseGain: 0.74, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.40, 0.54, 0.28, 0.20], harmoniqueGain: 0.38, souffle: 0.04, grain: 0.38, admission: 0.26, bodyHz: 112, bodyDb: 5, barkHz: 620, barkDb: 5, cutoffBase: 760, cutoffMax: 2500, metal: 1.1, metalHz: 1060, pop: 0.56, gain: 0.8 };
     case "brise":
     case "brise_rf": {
       // Quatre cylindres 2.0 atmosphérique qui tourne jusqu'à 7 500 tr/min : grain chaud d'admission dès 3 000 tr/min, montée franche et ronde, échappement d'origine. Le toit rigide feutre un peu le haut du spectre.
@@ -867,6 +889,13 @@ function profilDeBase(id: string, typeSon: TypeSonMoteur, genre: "moto" | "voitu
         grain: 0.32, admission: 0.24, souffle: 0.045, metal: 1.05, metalHz: 1120, metalSeuil: 0.52,
         bodyHz: 92, bodyDb: 6.2, barkHz: 760, barkDb: 5.4,
         cutoffBase: 540, cutoffMax: 3350, pop: 0.82, gain: 0.75,
+      };
+    case "maelstrom":
+      // V6 3.5 à 90° biturbo venu de la compétition : grave, rocailleux et sourd derrière ses turbines ; ordre 3 plein, ordre 1,5 du vilebrequin bien présent, aigu éteint
+      return {
+        ...p, angles: [0, 120, 240, 360, 480, 600], poids: [1.24, 0.78, 1.20, 0.76, 1.22, 0.80],
+        freqDebut: 138, freqPot: 70, decay: 25, h2: 0.34, h3: 0.17, pulseGain: 0.76, ordres: [1.5, 3.0, 4.5, 6.0], ordresGain: [0.50, 0.58, 0.24, 0.12], harmoniqueGain: 0.48,
+        grain: 0.46, admission: 0.16, souffle: 0.05, metal: 0.7, metalHz: 980, metalSeuil: 0.5, bodyHz: 96, bodyDb: 6, barkHz: 600, barkDb: 4.6, cutoffBase: 520, cutoffMax: 2550, pop: 0.8, gain: 0.76,
       };
     case "sirio_v6":
       // V6 3.0 90° biturbo central arrière : tendu, plein et musical jusqu'à 8 000 tr/min, souffle contenu, aucune stridence.

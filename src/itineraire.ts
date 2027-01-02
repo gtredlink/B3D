@@ -38,6 +38,9 @@ export class Guide {
   private places: Float64Array;
   private debuts: number[] = [];
 
+  /** Routes encombrées : l'endroit du bouchon sur chacune, et ce qu'il coûte à traverser, s. */
+  private genes = new Map<number, { s: number; retard: number; /** Chaussée séparée : le seul sens touché. */ sens: number }[]>();
+
   constructor(routes: readonly TronconRoute[]) {
     this.routes = routes;
     this.places = new Float64Array(2 * routes.reduce((n, r) => n + r.points.length, 0));
@@ -57,6 +60,19 @@ export class Guide {
     let lent = 0; for (const h of r.hameaux ?? []) lent += (h.s1 - h.s0) * Math.max(0, 3.6 / 50 - 3.6 / r.vitesseMax); for (const a of r.approches ?? []) if (!a.sens) lent += (a.s1 - a.s0) * Math.max(0, 3.6 / a.limite - 3.6 / r.vitesseMax); lent *= longueur / (r.points[r.points.length - 1].s || 1);
     return lent + longueur / (r.vitesseMax / 3.6) * (r.id.startsWith("circuit") ? 4 : r.surface === "terre" || r.surface === "gravier" ? 1.6 : 1);
   }
+
+  /** Accidents à éviter : le tracé suivant les contourne quand le détour prend moins de temps que l'attente. */
+  gener(l: readonly { x: number; z: number; retard: number }[]) {
+    this.genes.clear(); for (const q of l) { const a = this.accrocher(q.x, q.z); if (!a || a.ecart > 25) continue; const g = this.genes.get(a.route) ?? []; g.push({ s: this.routes[a.route].points[a.i].s, retard: q.retard, sens: this.chaussee(a) }); this.genes.set(a.route, g); }
+  }
+  private chaussee(a: Accroche) { return this.routes[a.route].terrePlein ? Math.sign(a.d) : 0; }
+  /** Mètres avant ce point s'il est sur l'itinéraire, et du même côté du terre-plein ; sinon null. */
+  avant(it: Itineraire | null, x: number, z: number): number | null {
+    const a = it && this.accrocher(x, z); if (!a || !it) return null; const c = this.chaussee(a), id = this.routes[a.route].id;
+    return c && !it.etapes?.some((e) => e.route === id && e.sens === c) ? null : distanceSur(it, x, z);
+  }
+  /** Attente aux accidents entre deux abscisses de cette route, s. */
+  private gene(route: number, sens: number, a = -Infinity, b = Infinity) { const g = this.genes.get(route); return g ? g.reduce((n, q) => ((!q.sens || q.sens === sens) && q.s >= Math.min(a, b) && q.s <= Math.max(a, b) ? n + q.retard : n), 0) : 0; }
 
   private accrocher(x: number, z: number, seule?: string): Accroche | null {
     // Tous les points de la carte à la suite : lus à chaque recalcul du guidage, ils doivent l'être vite
@@ -106,7 +122,7 @@ export class Guide {
     };
     const sA = depart ? [depart.sens] : this.sensEn(A), sB = this.sensEn(B), etape = (route: number, sens: 1 | -1): Etape => ({ route: this.routes[route].id, sens });
     const direct = A.route === B.route ? sA.find((s) => sB.includes(s) && (B.i - A.i) * s >= 0) : undefined;
-    if (direct) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)], duree: this.duree(A.route, Math.abs(rb.points[B.i].s - ra.points[A.i].s)) };
+    if (direct && !this.gene(A.route, direct, ra.points[A.i].s, ra.points[B.i].s)) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)], duree: this.duree(A.route, Math.abs(rb.points[B.i].s - ra.points[A.i].s)) };
     if (A.route === B.route && Math.abs(B.i - A.i) < 3) return { ...finir([[]]), etapes: [etape(A.route, sA[0])], duree: 0 }; // en face, de l'autre côté du terre-plein
 
     const s = (r: TronconRoute, i: number) => r.points[i].s - r.points[0].s, nA = this.arcs.length;
@@ -119,15 +135,17 @@ export class Guide {
     const essayer = (a: Arc, k: number, c: number) => {
       for (const sens of sB) if ((sens > 0 ? rb.noeudDepart : rb.noeudArrivee) === a.vers) {
         const b: Arc = { route: B.route, sens, cout: 0, vers: -1 }; if (!this.enchaine(a, b)) continue;
-        const t = c + this.duree(B.route, sens > 0 ? s(rb, B.i) : longueurRoute(rb) - s(rb, B.i)); if (t < fin) { fin = t; arcFin = k; sensFin = sens; }
+        const t = c + this.duree(B.route, sens > 0 ? s(rb, B.i) : longueurRoute(rb) - s(rb, B.i)) + this.gene(B.route, sens, rb.points[B.i].s, sens > 0 ? -Infinity : Infinity); if (t < fin) { fin = t; arcFin = k; sensFin = sens; }
       }
     };
     const suivre = (a: Arc, k: number, c: number) => {
       essayer(a, k, c);
-      for (const q of this.departs.get(a.vers) ?? []) { const b = this.arcs[q], t = c + b.cout; if (t < cout[q] && this.enchaine(a, b)) { cout[q] = t; de[q] = k; pousser(t, q); } }
+      for (const q of this.departs.get(a.vers) ?? []) { const b = this.arcs[q], t = c + b.cout + this.gene(b.route, b.sens); if (t < cout[q] && this.enchaine(a, b)) { cout[q] = t; de[q] = k; pousser(t, q); } }
     };
-    for (const sens of sA) { const n = sens > 0 ? ra.noeudArrivee : ra.noeudDepart; if (n !== undefined) suivre({ route: A.route, sens, cout: 0, vers: n }, sens > 0 ? -1 : -2, this.duree(A.route, sens > 0 ? longueurRoute(ra) - s(ra, A.i) : s(ra, A.i))); }
+    for (const sens of sA) { const n = sens > 0 ? ra.noeudArrivee : ra.noeudDepart; if (n !== undefined) suivre({ route: A.route, sens, cout: 0, vers: n }, sens > 0 ? -1 : -2, this.duree(A.route, sens > 0 ? longueurRoute(ra) - s(ra, A.i) : s(ra, A.i)) + this.gene(A.route, sens, ra.points[A.i].s, sens > 0 ? Infinity : -Infinity)); }
     while (tas.length) { const [c, k] = tirer(); if (c >= fin) break; if (c <= cout[k]) suivre(this.arcs[k], k, c); }
+    // Sur la même route, au-delà du bouchon : on y reste si le tour est plus long que l'attente.
+    if (direct) { const d = this.duree(A.route, Math.abs(rb.points[B.i].s - ra.points[A.i].s)); if (d + this.gene(A.route, direct, ra.points[A.i].s, ra.points[B.i].s) <= fin) return { ...finir([troncon(A.route, A.i, B.i)]), etapes: [etape(A.route, direct)], duree: d }; }
     if (fin === Infinity) return null;
     const morceaux = [troncon(B.route, sensFin > 0 ? 0 : rb.points.length - 1, B.i)];
     let k = arcFin;
@@ -139,6 +157,10 @@ export class Guide {
   }
 }
 
+/** Mètres à parcourir avant de passer à moins de 20 m de ce point ; null si l'itinéraire n'y passe pas. */
+export function distanceSur(it: Itineraire | null, x: number, z: number): number | null {
+  if (!it) return null; let l = 0; for (let i = 0; i < it.points.length; i++) { if (i) l += Math.hypot(it.points[i].x - it.points[i - 1].x, it.points[i].z - it.points[i - 1].z); if (Math.hypot(it.points[i].x - x, it.points[i].z - z) < 20) return l; } return null;
+}
 /** Retire la partie déjà parcourue. Rend l'écart à l'itinéraire, pour savoir s'il faut recalculer. */
 export function avancerItineraire(it: Itineraire, x: number, z: number): number {
   let mieux = Infinity, k = 0;

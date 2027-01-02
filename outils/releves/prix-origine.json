@@ -3,6 +3,9 @@
  "voiture": {
   "crotale1": 79000,
   "crotale2": 88000,
+  "ravenscar": 118700,
+  "selkie_r": 104800,
+  "maelstrom": 535000,
   "crotale3": 105000,
   "crotale4": 115000,
   "crotale4_piste": 135000,
@@ -170,6 +173,15 @@
   "brightway": 16400,
   "etincelle": 13000,
   "energica": 28900,
-  "mesange_mt18": 7099
+  "burle_rs": 11990,
+  "burle_cr": 12022,
+  "burle_sc": 10990,
+  "burle_ss": 11990,
+  "burle_mn": 15000,
+  "burle_gn": 18990,
+  "mesange_mt18": 7099,
+  "mesange_mt": 7299,
+  "mesange_mt14": 6199,
+  "tiercelet650": 8899
  }
 }
