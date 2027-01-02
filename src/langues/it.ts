@@ -3454,9 +3454,9 @@ const it: Record<string, string> = {
   "Aller sur circuit": "Vai in pista",
   "Roulez à plusieurs au même endroit, chocs compris": "Guidate insieme nello stesso posto, urti compresi",
   "Au menu principal : Continuer, Solo, Multijoueur, Réglages. Missions, atelier et véhicules sont sur la page de la partie, celle qui s'ouvre aussi quand vous faites pause.": "Menu principale: Continua, In solitaria, Multigiocatore, Impostazioni. Missioni, officina e veicoli sono nella pagina della partita, che si apre anche in pausa.",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Crea una partita, in pista o in un luogo reale, poi condividi il codice o il link. Dieci giocatori al massimo; in pista, l'host sceglie il traffico comune.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Crea una partita, sull'isola, in pista o in un luogo reale, poi condividi il codice o il link. Dieci giocatori al massimo; in pista, l'host sceglie il traffico comune.",
   "Dans un vrai lieu choisi par l'hôte": "In un luogo reale scelto dall'host",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Crea una partita, in pista o in un luogo reale, poi condividi il codice o il link. Dieci giocatori al massimo; l'host sceglie il traffico comune.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Crea una partita, sull'isola, in pista o in un luogo reale, poi condividi il codice o il link. Dieci giocatori al massimo; l'host sceglie il traffico comune.",
   "Le circuit et 1 600 km² de routes autour • Essai": "Il circuito e 1.600 km² di strade intorno • Prova",
   "Retour du volant": "Ritorno del volante",
   "Immédiat": "Immediato",
@@ -3588,5 +3588,7 @@ const it: Record<string, string> = {
   "sans suite en bac à sable": "senza conseguenze in modalità libera",
   "Vous avez semé la police": "Ha seminato la polizia",
   "Une fois la carte agrandie, glissez-la, tenez les flèches, ou prenez le stick droit ; les gâchettes règlent le zoom.": "Con la mappa ingrandita, trascinala, tieni premute le frecce o usa lo stick destro; i grilletti regolano lo zoom.",
+  "Changer de carte": "Cambia mappa",
+  "Circuit ou carte": "Pista o mappa",
 };
 export default it;

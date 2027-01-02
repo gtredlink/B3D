@@ -10,7 +10,7 @@ import type { Commandes, Vehicule } from "../physique/vehicule.ts";
 import type { Usager } from "../trafic.ts";
 import { corpsDe, type Corps } from "../physique/collisions.ts";
 import { corpsDistants, joueurDe, PERIME, releverChocs } from "./contact.ts";
-import { ConvoiPartage, lireConvoi, coupPlausible, type Convoi, type Coup } from "./convoi.ts";
+import { ConvoiPartage, lireConvoi, coupPlausible, type Convoi, type Coup, LOIN_CONVOI } from "./convoi.ts";
 import { DRAPEAUX, type EtatVehicule } from "./etat.ts";
 import { liaisonDirecte, type Liaison } from "./liaison.ts";
 import { JOUEURS_MAX, PartieMulti, type Bosse, type Casse, type ChocRecu, type Joueur, type Presentation, type Salle } from "./partie.ts";
@@ -51,6 +51,7 @@ export class JeuMulti {
   abimerPilote(k: number, c: Coup) { this.convoi.noter(k, c, this.p!.horloge.maintenant()); this.p!.annoncerTole(k, c); }
   /** Distance de l'hôte, sur route ouverte ; sur circuit, tout le monde partage la même piste. */
   private loinHote(): number { const h = this.a.ouverte() ? this.p!.joueurs.get(this.p!.hote ?? "")?.distant?.etat : null, v = this.a.vehicule(); return h ? Math.hypot(h.x - v.x, h.z - v.z) : 0; }
+  /** Trop loin de l'hôte pour recevoir sa circulation ? */ get seul() { return this.p !== null && !this.estHote && !this.convoi.suit && this.loinHote() > LOIN_CONVOI; }
   /** La partie a-t-elle une circulation commune ? */ get avecPilotes() { const q = this.p?.salle?.pilotes; return q !== undefined && q !== "aucune"; }
   /** Voitures des autres, pour que les pilotes en tiennent compte. */ voisins(): Usager[] { const t = this.fin, l: Usager[] = []; if (this.p) for (const j of this.p.joueurs.values()) if (j.distant && !j.distant.absent(t)) l.push(j.distant.corps as unknown as Usager); return l; }
 

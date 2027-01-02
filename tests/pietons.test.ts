@@ -99,7 +99,7 @@ test("piétons : hommes et femmes, tenues variées, modèle instancié borné", 
   assert.ok(T.every((t) => t.femme || t.jambes === "pantalon" || t.jambes === "short"));
   const { p, r } = ville(); p.pas(1 / 60, r.x, r.z, 60, []); const m = new ModelePietons(80); m.suivre(p.gens, 0);
   let tri = 0; for (const o of m.racine.children as unknown as { count: number; visible: boolean; geometry: { index: { count: number } | null; getAttribute(n: string): { count: number } } }[]) if (o.visible) tri += o.count * (o.geometry.index?.count ?? o.geometry.getAttribute("position").count) / 3;
-  assert.ok(m.racine.children.length <= 29 && tri / p.gens.filter((g) => g.actif).length < 5000, `${m.racine.children.length} pièces, ${tri} triangles pour ${p.gens.filter((g) => g.actif).length} passants`); m.dispose();
+  assert.ok(m.racine.children.length <= 42 && tri / p.gens.filter((g) => g.actif).length < 5000, `${m.racine.children.length} pièces, ${tri} triangles pour ${p.gens.filter((g) => g.actif).length} passants`); m.dispose();
 });
 
 test("piétons : garde-robe d'été, couverte en altitude seulement, variée et répétable", () => {
@@ -235,9 +235,11 @@ test("occupants de la circulation : en moyenne pas plus lourds qu'un conducteur 
 test("piétons : groupés près du joueur et devant les commerces, sans être plus nombreux", () => {
   const { r } = ville(), immeubles = donnees.batiments.filter((b) => b.style === "immeuble").map((b) => ({ x: b.x, z: b.z, dx: b.largeur / 2, dz: b.profondeur / 2 }));
   const mesure = (avec: boolean) => {
-    const p = new Pietons(carte.routes, carte.hauteurSol, hasard(12), undefined, carte.autour); if (avec) p.commerces = immeubles; let n = 0, pres = 0, devant = 0, groupe = 0;
+    let n = 0, pres = 0, devant = 0, groupe = 0;
+    // Trois foules : une seule ne départage pas toujours les deux réglages.
+    for (const graine of [12, 13, 14]) { const p = new Pietons(carte.routes, carte.hauteurSol, hasard(graine), undefined, carte.autour); if (avec) p.commerces = immeubles;
     for (let i = 0; i < 60 * 60; i++) { p.pas(1 / 60, r.x, r.z, 36, []); if (i % 120) continue; const A = p.gens.filter((g) => g.actif); assert.ok(A.length <= 36); n += A.length;
-      for (const g of A) { assert.ok(Math.hypot(g.x - r.x, g.z - r.z) < 141); if (Math.hypot(g.x - r.x, g.z - r.z) < 75) pres++; if (immeubles.some((b) => Math.abs(g.x - b.x) < b.dx + 9 && Math.abs(g.z - b.z) < b.dz + 9)) devant++; if (A.filter((o) => Math.hypot(o.x - g.x, o.z - g.z) < 9).length >= 3) groupe++; } }
+      for (const g of A) { assert.ok(Math.hypot(g.x - r.x, g.z - r.z) < 141); if (Math.hypot(g.x - r.x, g.z - r.z) < 75) pres++; if (immeubles.some((b) => Math.abs(g.x - b.x) < b.dx + 9 && Math.abs(g.z - b.z) < b.dz + 9)) devant++; if (A.filter((o) => Math.hypot(o.x - g.x, o.z - g.z) < 9).length >= 3) groupe++; } } }
     return { pres: pres / n, devant: devant / n, groupe: groupe / n };
   };
   const a = mesure(true), b = mesure(false); console.log(JSON.stringify({ a, b }));

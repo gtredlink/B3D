@@ -3454,9 +3454,9 @@ const de: Record<string, string> = {
   "Aller sur circuit": "Auf eine Rennstrecke",
   "Roulez à plusieurs au même endroit, chocs compris": "Fahrt zusammen am selben Ort, Zusammenstöße inklusive",
   "Au menu principal : Continuer, Solo, Multijoueur, Réglages. Missions, atelier et véhicules sont sur la page de la partie, celle qui s'ouvre aussi quand vous faites pause.": "Hauptmenü: Fortsetzen, Solo, Mehrspieler, Einstellungen. Aufträge, Werkstatt und Fahrzeuge stehen auf der Seite des Spiels, die sich auch bei Pause öffnet.",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Erstelle ein Spiel, auf der Strecke oder an einem echten Ort, und teile Code oder Link. Höchstens zehn Spieler; auf der Strecke wählt der Gastgeber den Verkehr.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Erstelle ein Spiel, auf der Insel, auf der Strecke oder an einem echten Ort, und teile Code oder Link. Höchstens zehn Spieler; auf der Strecke wählt der Gastgeber den Verkehr.",
   "Dans un vrai lieu choisi par l'hôte": "An einem echten Ort nach Wahl des Gastgebers",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Erstelle ein Spiel, auf der Strecke oder an einem echten Ort, und teile Code oder Link. Höchstens zehn Spieler; der Gastgeber wählt den gemeinsamen Verkehr.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Erstelle ein Spiel, auf der Insel, auf der Strecke oder an einem echten Ort, und teile Code oder Link. Höchstens zehn Spieler; der Gastgeber wählt den gemeinsamen Verkehr.",
   "Le circuit et 1 600 km² de routes autour • Essai": "Die Strecke und 1.600 km² Straßen ringsum • Test",
   "Retour du volant": "Lenkradrückstellung",
   "Immédiat": "Sofort",
@@ -3588,5 +3588,7 @@ const de: Record<string, string> = {
   "sans suite en bac à sable": "ohne Folgen im Sandkasten",
   "Vous avez semé la police": "Sie haben die Polizei abgehängt",
   "Une fois la carte agrandie, glissez-la, tenez les flèches, ou prenez le stick droit ; les gâchettes règlent le zoom.": "Ist die Karte vergrößert, ziehen Sie sie, halten Sie die Pfeile oder nehmen Sie den rechten Stick; die Trigger regeln den Zoom.",
+  "Changer de carte": "Karte wechseln",
+  "Circuit ou carte": "Strecke oder Karte",
 };
 export default de;

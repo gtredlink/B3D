@@ -136,7 +136,7 @@ import type { Coup } from "./multi/convoi.ts";
 import { encaisser } from "./multi/contact.ts";
 import { JeuMulti, tempsCourt } from "./multi/jeu.ts";
 import { direCode, nouveauCode } from "./multi/liaison.ts";
-import { lireLieu, lireSalle, mondeLieu, lireNom, type Bosse, type Casse, type Joueur, type Salle } from "./multi/partie.ts";
+import { lireLieu, GRANDE_CARTE, lireSalle, mondeLieu, lireNom, type Bosse, type Casse, type Joueur, type Salle } from "./multi/partie.ts";
 import { allumerFeux, creerUsager, ModeleVoiture, type UsagerVisible } from "./modeleVoiture.ts";
 import { Effets, Monde } from "./monde.ts";
 import { limiteEn, limiteRelevee, limiteLegale } from "./carte/limites.ts";
@@ -1099,6 +1099,8 @@ const CLE_NOM_MULTI = "b3d.multi.1", CLE_NOMS_VUS = "b3d.noms.1";
 /** Sans nom choisi, un numéro évite deux « Joueur » dans la même partie. */
 const NOM_TIRE = `Joueur ${10 + Math.floor(Math.random() * 90)}`;
 const nomMulti = () => { try { const n = stockage?.getItem(CLE_NOM_MULTI); return n ? lireNom(n) : NOM_TIRE; } catch { return NOM_TIRE; } };
+/** Cartes d'une partie à plusieurs : l'île, les circuits, la région. */
+const cartesMulti = () => [...MONDES_PRETS, ...MONDES_REELS, { id: ID_REGION, nom: NOM_REGION }].map((m) => ({ id: m.id, nom: m.nom }));
 const multi: JeuMulti = new JeuMulti({
   scene: monde.scene, retirer: (o) => retirerModele(o), dire: (t, s) => dire(t, s), vehicule: () => v,
   sol: (x, z, y) => solVu(x, z, y + 0.5),
@@ -1115,13 +1117,13 @@ const multi: JeuMulti = new JeuMulti({
   presentation: () => ({ nom: nomMulti(), genre: v.genre, vehicule: v.fiche.id, couleur: auKart() ? reglageKarts.livree : v === moto ? moto.fiche.visuel.couleur : voiture.fiche.visuel.couleur, mobile: matchMedia("(pointer: coarse)").matches }),
   entrer: (s) => {
     if (!avantMulti) avantMulti = { modeHeure, heure, pluie: voulue };
-    if ((lieuCharge ?? carteActive.id) === s.monde && !chargement) { if (s.monde === ID_REGION) lieuCharge = ID_REGION; reglerCirculation(circulationCircuit); placerDepart(departTour ?? undefined); reparerVehicule(v, true); $("depannage").hidden = true; ambianceMulti(s, true); serrerDepart(); mettrePause(false); }
+    if ((lieuCharge ?? carteActive.id) === s.monde && !chargement) { if (s.monde === ID_REGION) lieuCharge = ID_REGION; reglerCirculation(circulationCircuit); if (!surIle()) placerDepart(departTour ?? undefined); reparerVehicule(v, true); $("depannage").hidden = true; ambianceMulti(s, true); serrerDepart(); mettrePause(false); allerVersHote(); }
     else if (s.monde === ID_REGION || lireLieu(s.monde)) entrerLieu(s);
-    else { const m = MONDES_REELS.find((q) => q.id === s.monde); if (m) activerMonde(m.graine, m.id, m.nom); else { multi.quitter(); dire("Ce circuit demande une version plus récente du jeu : rechargez la page", 6); } }
+    else { const m = [...MONDES_PRETS, ...MONDES_REELS].find((q) => q.id === s.monde); if (m) activerMonde(m.graine, m.id, m.nom, { reprendrePos: !m.id.startsWith("reel-") }); else { multi.quitter(); dire("Ce circuit demande une version plus récente du jeu : rechargez la page", 6); } }
   },
   ambiance: (s) => ambianceMulti(s, false),
   sortir: () => {
-    verrouGomme.suivre(aides, undefined); const a = avantMulti; avantMulti = null; if (!a) return; heure = a.heure; reglerHeure(a.modeHeure); pluie(a.pluie); if (carteActive.id === ID_REGION) reglerCirculation(circulation); else if (carteActive.circuit) reglerCirculation(circulationCircuit);
+    verrouGomme.suivre(aides, undefined); const a = avantMulti; avantMulti = null; if (!a) return; heure = a.heure; reglerHeure(a.modeHeure); pluie(a.pluie); if (carteActive.id === ID_REGION || surIle()) reglerCirculation(circulation); else if (carteActive.circuit) reglerCirculation(circulationCircuit);
   },
   bosse: (j, b) => abimerJoueur(j, b), casse: (c) => briserAussi(c),
   circulation: () => ((traficActif instanceof TraficCircuit || traficActif instanceof TraficReseau) && !chargement ? traficActif : null), ouverte: () => traficActif instanceof TraficReseau,
@@ -1170,6 +1172,21 @@ try { multi.vue.noms = stockage?.getItem(CLE_NOMS_VUS) !== "non"; } catch { /* n
 function serrerDepart() {
   stationnement.garer(v); setTimeout(() => { if (v.parking) dire("Frein serré : accélérez pour partir", 5); }, 1200);
 }
+const surIle = () => carteActive.id === GRANDE_CARTE;
+/** L'île est grande : l'invité arrive près de l'hôte, dès que sa place est connue et tant qu'il n'a pas démarré. */
+let versHote = 0, essaiHote = 0;
+function allerVersHote() { versHote = surIle() && !multi.estHote ? performance.now() + 15000 : 0; }
+/** Seul loin de l'hôte, sa circulation ne nous parvient pas : on calcule la sienne, qui s'efface en le retrouvant. */
+let seulQuand = 0;
+function suivreIle() {
+  const t = performance.now(), p = multi.p; if (!p || multi.phase !== "partie" || chargement || multi.estHote || !surIle()) return;
+  if (versHote) {
+    const h = p.hote && p.joueurs.get(p.hote)?.distant?.etat ? p.hote : ""; if (t > versHote || !v.parking && v.vitesse > 2) versHote = 0;
+    else if (h && t > essaiHote) { essaiHote = t + 400; if (retrouverJoueur(h, true)) versHote = 0; } return; // sa place n'est sûre qu'après quelques messages
+  }
+  if (t < seulQuand) return; seulQuand = t + 2000;
+  if (multi.seul && traficActif instanceof TraficReseau && !traficActif.usagers.length && multi.avecPilotes) reglerCirculation(pilotesMulti(p.salle!), true);
+}
 /** Première place libre en remontant depuis le départ : on n'arrive jamais sur un autre. */
 function placeLibre<D extends { x: number; z: number; cap: number }>(d: D): D {
   const l = [...multi.p!.joueurs.values()].flatMap((j) => (j.distant?.etat ? [j.distant.corps] : [])), rang = multi.p!.ids.sort().indexOf(multi.p!.id), s = Math.sin(d.cap), c = Math.cos(d.cap), g = v.gabarit;
@@ -1206,7 +1223,7 @@ function ouvrirMulti(code?: string) {
   if (multi.phase === "partie") { multiOuvert = false; $("depannage").hidden = true; mettrePause(false); session.ouvrir(true); return; }
   const lieu = lieuIci(); multiOuvert = true; codeVu = code; vuMulti = etatMulti(); $("menu").hidden = true;
   const boite = document.createElement("div"); boite.className = "multi-fenetre"; boite.append(...fenetreMulti(multi, {
-    invite: code, circuits: [...(lieu ? [{ id: lieu.id, nom: `Lieu réel : ${lieu.nom}` }] : []), ...MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), { id: ID_REGION, nom: NOM_REGION }], circuit: lieu?.id ?? carteActive.id, circulations: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })), circulation: "legere", vehicule: v.fiche.nom, nom: nomMulti, dire: (t, s) => dire(t, s),
+    invite: code, circuits: [...(lieu ? [{ id: lieu.id, nom: `Lieu réel : ${lieu.nom}` }] : []), ...cartesMulti()], circuit: lieu?.id ?? carteActive.id, circulations: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })), circulation: "legere", vehicule: v.fiche.nom, nom: nomMulti, dire: (t, s) => dire(t, s),
     choisirVehicule: () => { enBac(); multiOuvert = false; $("depannage").hidden = true; choisirPour(() => ouvrirMulti(code)); },
     nommer: (n) => { try { stockage?.setItem(CLE_NOM_MULTI, lireNom(n)); } catch { /* stockage refusé : le nom ne sera pas retenu */ } },
     creer: (c, pilotes, memeGomme) => { enBac(); montrerSession = true; void multi.ouvrir(nouveauCode(), { monde: c, lieu: c === lieu?.id ? lieu.nom : undefined, heure, t: performance.now(), cadence: cadenceHeure(), pluie: voulue, pilotes, conduite: conduiteCircuit, gomme: memeGomme ? GOMME_COMMUNE : undefined }); }, rejoindre: (c) => { enBac(); void multi.ouvrir(c, null); },
@@ -1224,7 +1241,7 @@ function choisirPour(suite: () => void) { apresChoix = suite; montrerShowroom();
 const session = new MenuSession(document.body, {
   vue: (): VueSession => {
     const q = multi.phase === "partie" ? multi.p : null, s = q?.salle, bac = mode === "bac" && !epreuve, regle = !epreuve && (q ? multi.estHote : true), r: VueSession["reglages"] = [];
-    if (regle && bac) r.push({ cle: "circuit", nom: enExploration ? "Aller sur circuit" : "Circuit", valeur: carteActive.id, choix: [...(enExploration && carteActive.id !== ID_REGION ? [{ id: carteActive.id, nom: carteActive.nom }] : []), ...MONDES_REELS.map((m) => ({ id: m.id, nom: m.nom })), { id: ID_REGION, nom: NOM_REGION }] });
+    if (regle && bac) r.push({ cle: "circuit", nom: enExploration || surIle() ? "Changer de carte" : "Circuit ou carte", valeur: carteActive.id, choix: [...(enExploration && carteActive.id !== ID_REGION ? [{ id: carteActive.id, nom: carteActive.nom }] : []), ...cartesMulti()] });
     if (regle && (traficActif instanceof TraficCircuit || (s && traficActif instanceof TraficReseau))) r.push({ cle: "circulation", nom: "Circulation", valeur: s ? pilotesMulti(s) : circulationCircuit, choix: Object.keys(PILOTES).map((id) => ({ id, nom: CIRCULATIONS[id][0] })) });
     if (regle && bac) r.push({ cle: "heure", nom: "Heure", valeur: modeHeure, choix: (Object.keys(MODES_HEURE) as ModeHeure[]).map((id) => ({ id, nom: MODES_HEURE[id].nom })) }, { cle: "meteo", nom: "Météo", valeur: voulue ? "pluie" : "sec", choix: [{ id: "sec", nom: "Sec" }, { id: "pluie", nom: "Pluie" }] });
     if (s && regle) { const g = s.gomme, l = [...new Set([...Object.values(NIVEAUX).map((n) => n.aides.adherence), verrouGomme.propre(aides), ...(g ? [g * GRIP] : [])].map((x) => Math.round((x / GRIP) * 100)))].sort((a, b) => a - b); r.push({ cle: "gomme", nom: "Adhérence des pneus", valeur: g ? String(Math.round(g * 100)) : "libre", choix: [...l.map((n) => ({ id: String(n), nom: `${n} % pour tous` })), { id: "libre", nom: "Libre, chacun la sienne" }] }); }
@@ -1235,14 +1252,14 @@ const session = new MenuSession(document.body, {
   agir: agirSession, regler: reglerSession, exclure: (id, tous) => multi.exclure(id, tous), retrouver: retrouverJoueur, bouge: () => $("session").classList.toggle("tactile", entrees.mobile.actif),
 });
 /** Se poser sur la route près d'un autre joueur, derrière lui si la place est libre, frein serré. Vaut pour toute carte. */
-function retrouverJoueur(id: string) {
-  const j = multi.p?.joueurs.get(id), q = j?.distant?.etat ? j.distant.corps : null; if (!j || !q || teleportationBloquee()) return;
+function retrouverJoueur(id: string, muet = false): boolean {
+  const j = multi.p?.joueurs.get(id), q = j?.distant?.etat ? j.distant.corps : null; if (!j || !q || teleportationBloquee()) return false;
   // Lieu réel : il roule hors de la carte chargée ici. Elle s'ouvre autour de lui, dans le même repère, puis on se pose près de lui.
-  if (enExploration && exploration && lieuCharge && !exploration.charge(q.x, q.z)) { if (versJoueur) return; versJoueur = id; lieuVoulu = lieuCharge; session.ouvrir(false); multi.proteger(true); void exploration.allerEn(q.x, q.z, q.cap, j.p?.nom ?? "Un joueur"); return; }
-  const lieu = lieuPres(q, carteActive, carteActive.departs); if (lieu) { placerDepart(lieu); departTour = lieu; serrerDepart(); sauverPositionCourante(); return; }
+  if (enExploration && exploration && lieuCharge && !exploration.charge(q.x, q.z)) { if (versJoueur) return false; versJoueur = id; lieuVoulu = lieuCharge; session.ouvrir(false); multi.proteger(true); void exploration.allerEn(q.x, q.z, q.cap, j.p?.nom ?? "Un joueur"); return true; }
+  const lieu = lieuPres(q, carteActive, carteActive.departs); if (lieu) { placerDepart(lieu); departTour = lieu; serrerDepart(); sauverPositionCourante(); return true; }
   const d = placePres(q, carteActive, [...multi.p!.joueurs.values()].flatMap((o) => (o.distant?.etat ? [o.distant.corps] : [])).concat(tousUsagers as never[]), v.gabarit.demiLongueur);
-  if (!d) { dire("Pas de place libre près de ce joueur : réessayez dans un instant", 3); return; }
-  placerPoint(d.x, d.z, d.cap, 0, d.y); multi.proteger(true); serrerDepart(); sauverPositionCourante();
+  if (!d) { if (!muet) dire("Pas de place libre près de ce joueur : réessayez dans un instant", 3); return false; }
+  placerPoint(d.x, d.z, d.cap, 0, d.y); multi.proteger(true); serrerDepart(); sauverPositionCourante(); return true;
 }
 function agirSession(a: ActionSession) {
   if (a === "inviter") { void inviter(multi.code, { dire: (t, s) => dire(t, s) }); return; }
@@ -1257,8 +1274,8 @@ function agirSession(a: ActionSession) {
 function reglerSession(c: CleSession, x: string) {
   const s = multi.p?.salle;
   if (c === "circuit") {
-    const m = x === ID_REGION ? { graine: 0, id: ID_REGION, nom: NOM_REGION } : MONDES_REELS.find((q) => q.id === x); if (!m || m.id === carteActive.id) return;
-    if (s && !multi.estHote) return; if (x === ID_REGION) void ouvrirExploration().then((e) => e.explorerRegion(s ? null : undefined)); else { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom); }
+    const m = x === ID_REGION ? { graine: 0, id: ID_REGION, nom: NOM_REGION } : [...MONDES_PRETS, ...MONDES_REELS].find((q) => q.id === x); if (!m || m.id === carteActive.id) return;
+    if (s && !multi.estHote) return; if (x === ID_REGION) void ouvrirExploration().then((e) => e.explorerRegion(s ? null : undefined)); else { sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { reprendrePos: m.id === GRANDE_CARTE }); }
   } else if (c === "circulation") choisirCirculation(x);
   else if (c === "gomme") { if (s && multi.estHote) multi.p!.reglerSalle({ ...s, gomme: x === "libre" ? undefined : Number(x) / 100 }); }
   else if (c === "noms") { multi.vue.noms = x === "oui"; try { stockage?.setItem(CLE_NOMS_VUS, x); } catch { /* stockage refusé : valable jusqu'au rechargement */ } }
@@ -1280,10 +1297,10 @@ function choisirConduite(c: string, circuit: boolean) {
   if (circuit) conduiteCircuit = c; else conduite = c;
   if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.changerErreurs(circuit ? erreursCircuit(c) : CONDUITES[c][1]); garder();
 }
-function reglerCirculation(c: string) {
+function reglerCirculation(c: string, seul = false) {
   if (traficActif instanceof TraficCircuit) { if (!multi.actif) circulationCircuit = c; } else if (!multi.actif) circulation = c;
   // À plusieurs sur route ouverte : le choix de l'hôte, calculé chez lui seul.
-  if (multi.actif && traficActif instanceof TraficReseau) { const s = multi.p?.salle; c = s && multi.estHote ? pilotesMulti(s) : "aucune"; }
+  if (multi.actif && traficActif instanceof TraficReseau) { const s = multi.p?.salle; c = s && (multi.estHote || seul) ? pilotesMulti(s) : "aucune"; }
   usagers.forEach((m) => m && retirerModele(m.racine));
   if (traficActif instanceof Trafic) {
     traficActif.regler(Math.round(CIRCULATIONS[c][1] * LONGUEUR / 3100), projeter(v.x, v.z)?.s ?? 0);
@@ -2330,7 +2347,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   else placerDepart(departTour ?? undefined);
 
   reglerCirculation(traficActif instanceof TraficCircuit ? circulationCircuit : circulation);
-  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); serrerDepart(); mettrePause(false); arriverMulti(); }
+  if (multi.actif) { for (const c of multi.p!.aTerre) briserAussi(c); $("depannage").hidden = true; ambianceMulti(multi.p!.salle!, true); serrerDepart(); mettrePause(false); allerVersHote(); arriverMulti(); }
   // Aller au circuit ou en revenir : le véhicule arrive comme il est parti.
   if (!sejour) demiPlein();
   const facture = sejour ? "" : replacer(v);
@@ -5685,7 +5702,7 @@ function image(t: number) {
   }
   if (v.energie?.avis) { dire(v.energie.avis, 2.4); v.energie.avis = ""; }
   panneauEnergie.suivre(v);
-  session.suivre(pause || !(circuitIci() || (multi.phase === "partie" && enExploration)) || Boolean(panneauOuvert())); if (montrerSession && multi.phase === "partie" && !chargement && !pause) { montrerSession = false; session.ouvrir(true); }
+  session.suivre(pause || !(circuitIci() || (multi.phase === "partie" && (enExploration || surIle()))) || Boolean(panneauOuvert())); suivreIle(); if (montrerSession && multi.phase === "partie" && !chargement && !pause) { montrerSession = false; session.ouvrir(true); }
   panneauAides.suivre(v, aides, pause || Boolean(panneauOuvert()) || camera.libre);
   if (regulDe !== regulNomme) { regulNomme = regulDe; const t = (a: Action) => nomTouche(entrees.touches[a][0]); panneauRegul.nommerTouches({ regul: t("regul"), moins: t("regulMoins"), plus: t("regulPlus"), reprise: t("regulReprise"), voie: t("voie"), ecart: t("regulEcart"), autonome: t("autonome"), allure: t("regulEcart") }); }
   suivreLimite(); panneauRegul.suivre(regul, v === moto, v === moto ? "absent" : maintien.etat, maintien.mains, !autonomeEquipee() ? "absent" : !autonome.active ? "eteint" : autonome.etat === "rappel" || autonome.etat === "alerte" || autonome.etat === "arret" ? "alerte" : "actif", ALLURES[autonome.allure]);

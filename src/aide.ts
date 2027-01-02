@@ -216,7 +216,7 @@ export const AIDE: readonly Rubrique[] = [
     "« Régler les rétroviseurs » : images par seconde, définition, et jusqu'où l'on voit le décor, les véhicules, les arbres et les piétons.",
   ] },
   { titre: "Multijoueur (bêta)", actions: [], texte: [
-    "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.",
+    "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.",
     "Chacun conduit chez soi : si la liaison coupe, vous continuez à rouler et votre place vous attend une minute. Un joueur translucide est en pause ou coupé, on passe au travers.",
     "Sur circuit, le bouton Session ouvre un menu en roulant : véhicule, stands, joueurs (et les rejoindre), noms, temps et code. L'hôte y règle circulation, météo et adhérence commune.",
     "Les joueurs se relient directement : chacun peut voir l'adresse IP des autres. Le même réseau Wi-Fi donne la meilleure précision. L'hôte peut exclure un joueur.",

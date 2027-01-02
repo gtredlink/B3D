@@ -3454,9 +3454,9 @@ const en: Record<string, string> = {
   "Aller sur circuit": "Go to a track",
   "Roulez à plusieurs au même endroit, chocs compris": "Drive together in the same place, collisions included",
   "Au menu principal : Continuer, Solo, Multijoueur, Réglages. Missions, atelier et véhicules sont sur la page de la partie, celle qui s'ouvre aussi quand vous faites pause.": "Main menu: Continue, Solo, Multiplayer, Settings. Missions, workshop and vehicles are on your game's page, which also opens when you pause.",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Create a game, on track or in a real place, then share its code or link. Ten players at most; on track, the host chooses the shared traffic.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Create a game, on the island, on track or in a real place, then share its code or link. Ten players at most; on track, the host chooses the shared traffic.",
   "Dans un vrai lieu choisi par l'hôte": "In a real place chosen by the host",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Create a game, on track or in a real place, then share its code or link. Ten players at most; the shared traffic is chosen by the host.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Create a game, on the island, on track or in a real place, then share its code or link. Ten players at most; the shared traffic is chosen by the host.",
   "Le circuit et 1 600 km² de routes autour • Essai": "The circuit and 1,600 km² of roads around it • Trial",
   "Retour du volant": "Steering wheel return",
   "Immédiat": "Immediate",
@@ -3588,5 +3588,7 @@ const en: Record<string, string> = {
   "sans suite en bac à sable": "no consequences in sandbox mode",
   "Vous avez semé la police": "You lost the police",
   "Une fois la carte agrandie, glissez-la, tenez les flèches, ou prenez le stick droit ; les gâchettes règlent le zoom.": "Once the map is zoomed in, drag it, hold the arrows or use the right stick; the triggers set the zoom.",
+  "Changer de carte": "Change map",
+  "Circuit ou carte": "Track or map",
 };
 export default en;

@@ -449,6 +449,10 @@ export type Faute = "distrait" | "priorite" | "ecart" | "vite";
 /** Réaction d'humain à ce que fait le joueur : décalage dans la file, allure et coup de frein, le temps du geste. */
 interface Geste { nom: "rabat" | "sursaut" | "derive" | "serre" | "accelere" | "tape" | "evite" | "laisse"; t: number; d: number; v: number; frein: number; tetu?: boolean }
 
+/** Voie barrée à l'abscisse `s` : `bouche`, sens de la file arrêtée ; `sens`, celle qui passe ; `reste`, voitures de ce groupe encore à passer. */
+interface Alternat { route: number; s: number; bouche: number; sens: number; reste: number; fin: number; vu: number; passes: Set<Usager> }
+/** Attente (s) avant de s'entendre, voitures par groupe, durée d'un tour (s), recul de qui attend (m), portée (m), et temps (s) sans personne de bloqué avant d'oublier. */
+const ALTERNAT = { attente: 6, groupe: 3, duree: 18, recul: 28, loin: 90, oubli: 4 } as const;
 interface EtatReseau {
   /** Couloir de péage choisi : gare, et rang depuis la droite. */
   couloir?: { gare: string; rang: number };
@@ -474,6 +478,7 @@ interface EtatReseau {
   ebloui?: number;
   /** Conducteur d'en face, bloqué derrière un obstacle, à qui il laisse la place, et jusqu'à quand (s de simulation). */
   cede?: number; cedeFin?: number; cedeRepos?: number;
+  /** Passage alterné où il est pris, et vrai passage qu'il laisse aux autres en ce moment. */ tour?: Alternat; patiente?: Alternat;
   route: number;
   /** Distance parcourue depuis le début de la route, dans le sens de marche. */
   s: number;
@@ -1441,7 +1446,12 @@ export class TraficReseau {
     for (const serre of presse ? [0.35, 0.12] : [0.35]) for (let d = normal; d <= demi + herbe + 0.01; d += 0.2) if (this.fileLibre(i, d, 2, fin + o.dL + 1, j, serre) && (d <= demi || this.solLibre(i, d, fin + o.dL * 2 + 2))) { o.deport = true; st.evite = d; return true; }
     if (r.sensUnique && this.files(st.route) > 1) return false;
     // Par la gauche, il faut une place où se rabattre et personne en face, sinon on boucherait les deux sens.
-    const L0 = fin + 2.5; if (!this.fileLibre(i, normal, -L0, L0 + o.dL * 2 + 5, j) || !this.faceLibre(i, j)) return false;
+    const L0 = fin + o.dL + 2.5; if (!this.fileLibre(i, normal, -L0, L0 + o.dL * 2 + 5, j) || !this.faceLibre(i, j)) return false;
+    // Quelqu'un d'arrêté dans la voie d'en face : on ne se glisse pas de l'autre côté de lui, on attend qu'il soit passé.
+    const s = Math.sin(o.cap), c = Math.cos(o.cap); if (this.usagers.some((a, k) => { if (k === i || a.libre || Math.cos(a.cap - o.cap) > -0.5) return false; const dx = a.x - o.x, dz = a.z - o.z, lo = dx * s - dz * c; return lo > -o.dL - a.dL - 6 && lo < Math.max(26, fin + o.dL + 6) + a.dL + 3 && Math.abs(dx * c + dz * s) < 6 && -a.d < normal - 1; })) return false;
+    // Quelqu'un passe déjà devant lui : il le suit dans sa trace s'il y tient, et ne cherche pas à le déborder.
+    const k = this.usagers.findIndex((a, n) => { if (n === i || a.libre || !a.deport || this.etats[n].route !== st.route || a.sens !== o.sens) return false; const e = this.etats[n].s - st.s; return e > 0 && e < 36 && this.etats[n].evite < normal - 1; });
+    if (k >= 0) { const a = this.usagers[k], e = this.etats[k]; if (a.vit < 1.5 || e.s - st.s < o.dL + a.dL + 3 || o.dl > a.dl + 0.15) return false; o.deport = true; st.evite = e.evite; return true; }
     for (const serre of presse ? [0.35, 0.12] : [0.35]) for (let d = Math.min(normal, 0.6); d >= -demi - (T.lourd || r.niveau !== 0 || !presse ? 0 : 1.1); d -= 0.3) if (this.fileLibre(i, d, 6, Math.max(26, fin + o.dL + 6), j, serre) && (d >= -demi || this.solLibre(i, d, fin + o.dL * 2 + 2))) { o.deport = true; st.evite = d; return true; }
     return false;
   }
@@ -1461,8 +1471,9 @@ export class TraficReseau {
       return lo > -4 && la < 8 && v > 0.3 && lo - dL < 24 + (v + 4) * delai;
     };
     if (arrive(j.x, j.z, j.u * Math.sin(j.cap), -j.u * Math.cos(j.cap), 2)) return false;
-    // Quelqu'un d'en face contourne déjà : chacun son tour.
-    return !this.usagers.some((a, k) => k !== i && this.etats[k].cede !== i && (arrive(a.x, a.z, a.vx, a.vz, a.dL)
+    // Quelqu'un d'en face contourne déjà : chacun son tour. Qui attend le sien ne compte pas.
+    const tour = this.etats[i].tour; if (tour && (tour.sens !== o.sens || (tour.reste <= 0 && !tour.passes.has(o)))) return false;
+    return !this.usagers.some((a, k) => k !== i && this.etats[k].cede !== i && !(tour && this.etats[k].patiente === tour && (a.vit < 1 || a.freine)) && (arrive(a.x, a.z, a.vx, a.vz, a.dL)
       || (a.deport && Math.cos(a.cap - o.cap) < -0.5 && Math.hypot(a.x - o.x, a.z - o.z) < 60)));
   }
 
@@ -2082,7 +2093,8 @@ export class TraficReseau {
     if (this.coupure || this.barrage_.length || this.lignesSecours.length) { const q = this.ligneFermee(i); if (q < 170) { arret = Math.min(arret, Math.max(0, q)); st.rouge = true; if (o.deport && q < 40) { o.deport = false; st.double = 0; } } }
     if (st.course) { const a = this.usagers[st.course.avec]; if ((st.course.reste -= o.vit * DECISION) <= 0 || a.libre || Math.hypot(a.x - o.x, a.z - o.z) > 350) st.course = null; }
     // Route rétrécie devant : il laisse passer celui d'en face qui attend depuis longtemps, puis reprend son tour.
-    if (st.engage) st.cede = undefined;
+    arret = Math.min(arret, this.alterner(i, st.engage, j));
+    if (st.engage || st.tour) st.cede = undefined;
     else {
       if (st.cede !== undefined) {
         const a = this.usagers[st.cede], lo = (a.x - o.x) * Math.sin(o.cap) - (a.z - o.z) * Math.cos(o.cap);
@@ -2187,6 +2199,45 @@ export class TraficReseau {
     if (o.constat) st.attente = 0; else if (!st.plan && st.attente > 3) this.debloquer(i, chef, j);
   }
 
+  // --- Passage alterné : devant une voie barrée, les deux files s'entendent et passent par petits groupes, sans chef ni règle écrite.
+  private alternats: Alternat[] = [];
+  /** Distance (m) jusqu'où il doit s'arrêter pour laisser passer l'autre file ; infini s'il peut avancer. */
+  private alterner(i: number, engage: boolean, j: Vehicule): number {
+    const o = this.usagers[i], st = this.etats[i], { r, L } = this.routes[st.route]; st.tour = st.patiente = undefined;
+    if (engage || o.libre || o.constat || o.secours || r.sensUnique || this.files(st.route) > 1 || this.coupure || this.lignesSecours.length || this.sirenes.length) return Infinity;
+    const ou = (a: Usager, e: EtatReseau) => (a.sens > 0 ? e.s : this.routes[e.route].L - e.s), ici = ou(o, st);
+    let t = this.alternats.find((q) => q.route === st.route && Math.abs(q.s - ici) < ALTERNAT.loin);
+    if (!t) {
+      // Le premier de la file bouchée attend depuis un moment, et en face cela ne cesse d'arriver : on passe chacun son tour.
+      if (o.bloque < ALTERNAT.attente || o.deport || o.vit > 0.5 || st.rouge || this.usagers.some((a, k) => k !== i && this.etats[k].route === st.route && a.sens === o.sens && Math.abs(ou(a, this.etats[k]) - ici) < 12 && (ou(a, this.etats[k]) - ici) * o.sens > 0 && !enPanne(a))) return Infinity;
+      // Déjà emmêlés, nez à nez hors de leur voie : il faut d'abord se dégager.
+      if (!this.barrage(o, j) || this.usagers.some((a, k) => a.deport && !a.libre && this.etats[k].route === st.route && Math.abs(ou(a, this.etats[k]) - ici) < 45)) return Infinity;
+      t = { route: st.route, s: Math.max(0, Math.min(L, ici + o.sens * (o.dL + 7))), bouche: o.sens, sens: o.sens, reste: ALTERNAT.groupe, fin: this.temps + ALTERNAT.duree, vu: this.temps, passes: new Set() }; this.alternats.push(t);
+    }
+    st.tour = t; const avant = (t.s - ici) * o.sens;
+    if (o.bloque > 0 && o.sens === t.bouche && avant > 0) t.vu = this.temps;
+    if (avant < 0) { st.tour = undefined; return Infinity; }
+    // Il passe à droite sans gêner personne : plus besoin de s'entendre.
+    if (o.deport && o.sens === t.bouche && (st.evite ?? 0) > 0 && (st.evite ?? 0) >= this.decalage(st.route, st.voie) - 0.1) { this.alternats = this.alternats.filter((q) => q !== t); st.tour = undefined; return Infinity; }
+    // Compté dès qu'il s'élance : le quatrième attend le tour suivant.
+    if (o.sens === t.sens && t.reste > 0 && !t.passes.has(o) && (o.deport || (o.sens !== t.bouche && avant < o.dL + ALTERNAT.recul + 2))) { t.passes.add(o); t.reste--; }
+    if (o.sens === t.sens && (t.reste > 0 || t.passes.has(o))) return Infinity;
+    // L'autre file passe, ou finit de passer. Trop près pour s'arrêter en douceur : il passe encore.
+    const bord = avant - o.dL - ALTERNAT.recul; if (bord < (o.vit * o.vit) / 6 - 0.5 && (o.vit > 1 || bord < -6)) return Infinity;
+    st.patiente = t; return o.sens === t.bouche ? Infinity : Math.max(0, bord);
+  }
+  /** Change de sens quand le groupe est passé, et s'efface quand plus personne n'est bloqué. */
+  private suivreAlternats() {
+    this.alternats = this.alternats.filter((t) => {
+      const la = this.usagers.filter((a, k) => this.etats[k].route === t.route && !a.libre && Math.abs((a.sens > 0 ? this.etats[k].s : this.routes[t.route].L - this.etats[k].s) - t.s) < 45), devant = (a: Usager) => (t.s - (a.sens > 0 ? this.etats[this.usagers.indexOf(a)].s : this.routes[t.route].L - this.etats[this.usagers.indexOf(a)].s)) * a.sens, attend = (sens: number) => la.some((a) => a.sens === sens && !t.passes.has(a) && devant(a) > 0);
+      if (this.temps - t.vu > ALTERNAT.oubli || this.coupure || this.sirenes.length || this.lignesSecours.length) return false;
+      if (t.reste > 0 && this.temps < t.fin && attend(t.sens)) return true;
+      t.reste = 0; if (la.some((a) => a.sens === t.sens && (a.deport || (t.passes.has(a) && devant(a) > 0)))) return true; // le dernier regagne d'abord sa voie
+      if (attend(-t.sens)) { t.sens = -t.sens; } else if (!attend(t.sens)) return true;
+      t.reste = ALTERNAT.groupe; t.fin = this.temps + ALTERNAT.duree; t.passes.clear(); return true;
+    });
+  }
+
   // --- Blocage : chacun cherche la petite manœuvre qui le sort de là, comme un vrai conducteur.
 
   private prochainEssai = 0;
@@ -2197,20 +2248,23 @@ export class TraficReseau {
     const normal = this.decalage(st.route, st.voie), dehors = Math.abs(o.d - normal) > 0.6, a = chef && chef.qui >= 0 ? this.usagers[chef.qui] : null;
     const fixe = chef !== null && chef.qui !== -5 && Math.abs(chef.v) < 0.5 && (a ? enPanne(a) || Math.cos(a.cap - o.cap) < 0.8 : true);
     if (!dehors && !fixe) return;
+    // Chacun son tour : il garde la place de braquer et attend le sien, sans se coller à l'obstacle.
+    if (!dehors && st.tour && (st.tour.sens !== o.sens || o.bloque < 20)) return;
     // Celui qui est chez lui laisse d'abord l'autre se ranger.
     const patience = (dehors ? 4 : 8) * (st.genre === "presse" || st.genre === "sportif" ? 0.8 : st.genre === "flaneur" ? 1.3 : 1) * (1 + 0.5 * Math.min(3, st.essais ?? 0));
     if (st.attente < patience) return;
     this.prochainEssai = this.temps + 0.4;
-    const demi = r.largeur / 2 - o.dl, herbe = r.niveau !== 0 || T.lourd ? -0.1 : r.agglo ? 1 : 1.8, places = [normal];
+    const demi = r.largeur / 2 - o.dl, herbe = r.niveau !== 0 || (T.lourd && (st.essais ?? 0) < 2) ? -0.1 : r.agglo || T.lourd ? 1 : 1.8, places = [normal];
     for (let e = 0.5; e < 8; e += 0.5) for (const d of [normal + e, normal - e]) if (d <= demi + herbe && d >= -demi - herbe && (!r.sensUnique || Math.abs(d) <= demi)) places.push(d);
     let mieux: NonNullable<EtatReseau["plan"]> | null = null, note = 2.5; const D = this.ligne(st.route, o.sens) - st.s, voisins = this.autourDe(i, j, 3), vient = this.faceLibre(i, j) ? 0 : 1;
     for (const recul of [0, 1.2, 2.5, 4.5]) for (const d of places) {
       // Par la voie d'en face, seulement si personne n'y roule vers lui ; y rester arrêté ne vaut rien.
       if (vient && d < Math.min(0.4, o.d - 0.1)) continue;
+      if (!dehors && Math.abs(d - normal) < 0.3) continue; // tout droit, il irait seulement se coller à l'obstacle
       const prix = 1.5 * recul + 0.9 * Math.abs(d - normal) + (d < 0.4 ? 2 : 0); if (recul > st.s - o.dL - 1 || 14 - prix <= note) continue;
       const f = this.essayer(o, st, recul, Math.min(14, L - st.s - 1, D - 1), d, voisins); if (!f) continue;
       // Ce qui compte : le chemin gagné, et se retrouver dans sa voie.
-      const gain = f.avance - prix + (dehors && Math.abs(f.d - normal) < 0.5 ? 5 : 0); if (f.avance > recul + 1.5 && gain > note) { note = gain; mieux = { recul, avance: f.avance, d }; }
+      const gain = f.avance - prix + (dehors && Math.abs(f.d - normal) < 0.5 ? 5 : 0); if (f.avance > recul + (st.tour && !dehors && chef ? Math.max(1.5, chef.ecart + 2) : 1.5) && gain > note) { note = gain; mieux = { recul, avance: f.avance, d }; }
     }
     // Rien devant : hors de sa voie, il recule pour faire de la place, à condition d'en avoir derrière lui.
     if (!mieux && (dehors || (st.essais ?? 0) > 1)) for (const recul of [6, 4, 2.5, 1.2]) if (recul < st.s - o.dL - 1 && this.essayer(o, st, recul, 0, normal, voisins)) { mieux = { recul, avance: 0, d: normal }; break; }
@@ -2220,7 +2274,7 @@ export class TraficReseau {
   /** Coincé entre deux pare-chocs : ceux qui le suivent reculent, le dernier de la file d'abord. */
   private demanderPlace(i: number, j: Vehicule, rang = 0): boolean {
     const o = this.usagers[i], st = this.etats[i]; let k = -1, pres = 3.5;
-    this.usagers.forEach((a, n) => { const e = this.etats[n], v = st.s - o.dL - e.s - a.dL; if (n !== i && e.route === st.route && !e.engage && a.sens === o.sens && Math.abs(a.d - o.d) < 1.6 && v > -1 && v < pres) { pres = v; k = n; } });
+    this.usagers.forEach((a, n) => { const e = this.etats[n], v = st.s - o.dL - e.s - a.dL; if (n !== i && e.route === st.route && !e.engage && a.sens === o.sens && Math.abs(a.d - o.d) < o.dl + a.dl && v > -1 && v < pres) { pres = v; k = n; } });
     if (k < 0 || rang > 7) return false; const a = this.usagers[k], e = this.etats[k]; if (a.vit > 0.15 || a.libre || a.constat || e.plan || e.recul) return false;
     const voisins = this.autourDe(k, j, 3);
     for (const recul of [3, 1.5]) if (recul < e.s - a.dL - 1 && this.essayer(a, e, recul, 0, a.d, voisins)) { e.plan = { recul, avance: 0, d: a.d, pause: 10 }; return true; }
@@ -2332,14 +2386,14 @@ export class TraficReseau {
       // Obstacle vu de loin et personne en face : il ralentit et passe sans s'arrêter.
       o.deport = true; st.evite = -this.decalage(st.route, 0) * 0.8;
     } else if (!o.deport && o.bloque > 2 && D > Math.max(12, (chef?.ecart ?? 0) + 9)) {
-      if (obstacle) this.contourner(i, chef!.ecart, j);
+      if (obstacle && this.contourner(i, chef!.ecart, j) && st.tour) st.plan = undefined;
     }
     if (o.deport) {
       // On se rabat une fois l'obstacle dépassé.
       if (st.double) st.double = Math.max(0, st.double - DECISION);
       const face = -this.decalage(st.route, 0) * 0.8;
       // Passé par l'accotement d'en face, il retraverse la voie opposée : elle doit être vide elle aussi.
-      if (this.fileLibre(i, normal, o.dL + 3, st.double ? 6 : 16, j) && !this.surprendrait(i, normal) && (st.evite > face - 1 || this.fileLibre(i, face, -8, 80, j)) && !(st.double && st.double > 9)) { o.deport = false; o.bloque = 0; st.double = 0; }
+      if (this.fileLibre(i, normal, o.dL + 3, st.double ? 6 : 16, j) && !this.surprendrait(i, normal) && (st.evite > face - 1 || (this.fileLibre(i, face, -8, 14, j) && this.faceLibre(i, j))) && !(st.double && st.double > 9)) { o.deport = false; o.bloque = 0; st.double = 0; }
       // Quelqu'un en face : il renonce et freine pour se remettre derrière.
       else if (st.double) { if (!this.voieLibre(i, st.evite, 70 + o.vit * 2, j)) st.acc = Math.min(st.acc, -5); }
       else st.acc = Math.min(st.acc, o.vit < 6 ? 1.2 : -1);
@@ -2496,6 +2550,7 @@ export class TraficReseau {
 
   pas(dt: number, j: Vehicule, onChocUsagers?: CallbackChocUsagers) {
     this.appelT = this.appel ? MEMOIRE_APPEL : Math.max(0, this.appelT - dt);
+    this.suivreAlternats();
     this.silence -= dt;
     this.capJ = j.cap; this.temps += dt;
     if (this.miroir) return;

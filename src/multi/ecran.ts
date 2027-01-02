@@ -22,7 +22,7 @@ export function lignesJoueurs(m: JeuMulti, a: { nom(): string }): { id: string; 
   return l.sort((x, y) => (x.meilleur || Infinity) - (y.meilleur || Infinity));
 }
 export function fenetreMulti(m: JeuMulti, a: AccesEcran): HTMLElement[] {
-  const avis = el("p", "Fonctionnalité en bêta : bac à sable, sur circuit ou dans un lieu réel ; votre carrière reste où elle en est. Les joueurs se relient directement entre eux, sans serveur : chacun peut donc voir l'adresse IP des autres. N'invitez que des gens que vous connaissez.", "info-discret");
+  const avis = el("p", "Fonctionnalité en bêta : bac à sable, sur l'île, sur circuit ou dans un lieu réel ; votre carrière reste où elle en est. Les joueurs se relient directement entre eux, sans serveur : chacun peut donc voir l'adresse IP des autres. N'invitez que des gens que vous connaissez.", "info-discret");
   if (m.phase === "aucune") {
     const nom = el("input"); nom.value = a.nom(); nom.maxLength = 15; nom.placeholder = "Votre nom"; nom.setAttribute("aria-label", "Votre nom"); nom.onchange = () => { a.nommer(nom.value); nom.value = a.nom(); };
     const choix = el("select"); choix.setAttribute("aria-label", "Où rouler"); for (const c of a.circuits) { const o = el("option", c.nom); o.value = c.id; choix.append(o); } if (a.circuits.some((c) => c.id === a.circuit)) choix.value = a.circuit;

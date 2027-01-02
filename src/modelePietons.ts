@@ -6,14 +6,14 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { facetter, toon } from "./formes.ts";
 import { OMBRE_SEULE } from "./ombres.ts";
-import type { Pieton } from "./pietons.ts";
+import type { Pieton, Tenue } from "./pietons.ts";
 
 /**
  * Passants dessinés par pièces instanciées : une vingtaine d'appels de dessin pour toute la foule. Cotes pour 1,75 m, avant = −z.
  * Chaque pièce porte jusqu'à trois teintes par personne (`zone` 0, 1, 2) : manche courte et bras nu, chaussure et semelle, rayures…
  * sortent ainsi du même maillage.
  */
-const HANCHE = 0.9, CUISSE = 0.42, TIBIA = 0.4, PIED = 0.08, EPAULE = 1.375, BRAS = 0.28, COU = 1.47;
+const HANCHE = 0.9, CUISSE = 0.42, TIBIA = 0.4, PIED = 0.08, PIED_TALON = 0.12, EPAULE = 1.375, BRAS = 0.28, COU = 1.47;
 
 /** Anneau d'une forme : hauteur, demi-largeur, demi-profondeur, recul, carré (2 = ellipse), zone de la bande au-dessus. */
 type Anneau = [y: number, x: number, z: number, c?: number, n?: number, zone?: number];
@@ -57,10 +57,77 @@ const BUSTE_F: Anneau[] = [[0.845, 0.174, 0.143, 0, 2.5], [0.98, 0.151, 0.114, 0
 const soulier = (): [THREE.BufferGeometry, number, number][] => [
   [tendre([[-0.462, 0.043, 0.122, -0.044, 2.5], [-0.436, 0.04, 0.106, -0.036, 2.4], [-0.398, 0.034, 0.055, -0.002], [-0.365, 0.029, 0.035, 0.004]], 8), 1, 1], [tendre([[-0.4801, 0.002, 0.005, -0.044], [-0.48, 0.045, 0.126, -0.044, 2.5], [-0.456, 0.046, 0.127, -0.044, 2.5], [-0.455, 0.034, 0.11, -0.044, 2.4]], 8), 0.9, 2],
   [new THREE.CylinderGeometry(1, 1, 0.026, 6, 1, true).rotateX(Math.PI / 2).rotateZ(Math.PI / 6).scale(0.052, 0.054, 1).translate(0, -0.456, -0.078), 1, 2]].map(([g, n, z]) => { const G = g as THREE.BufferGeometry; G.deleteAttribute("zone"); return [G, n as number, z as number]; });
-/** Haut à bretelles : épaules nues (zone 1), ceinture (zone 2), fermé sur les hanches. */
-const bustier = (): THREE.BufferGeometry => unir([tendre([[0.79, 0.04, 0.05], [0.86, 0.13, 0.11, 0, 2.3], [0.96, 0.148, 0.11, 0, 2.3], [1.05, 0.135, 0.099, 0, 2.3, 2], [1.09, 0.132, 0.096, 0, 2.3], [1.22, 0.15, 0.108, -0.004, 2.3], [1.315, 0.164, 0.105, 0, 2.4, 1], [1.378, 0.156, 0.09, 0.004, 2.3, 1], [1.43, 0.098, 0.07, 0.008, 2.1, 1], [1.446, 0.066, 0.059, 0.008, 2, 1], [1.47, 0.052, 0.053, 0.008]], 8)],
-  ...[-1, 1].flatMap((c) => [[-0.108, 1.3, -0.085, 1.385], [-0.085, 1.385, 0, 1.438], [0, 1.438, 0.092, 1.385], [0.092, 1.385, 0.108, 1.3]].map(([z0, y0, z1, y1]) => [new THREE.BoxGeometry(0.024, Math.hypot(y1 - y0, z1 - z0) + 0.01, 0.014).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(c * 0.072, (y0 + y1) / 2, (z0 + z1) / 2), 1, 0] as [THREE.BufferGeometry, number, number])));
+/** Seins un peu plus galbés, en douceur : deux lobes légers à l'avant, sans une facette de plus. */
+const galbePoitrine = (p: THREE.Vector3, a: number) => {
+  const dy = Math.exp(-(((p.y - 1.272) / 0.058) ** 2)), lobe = Math.exp(-(((a - 0.68) / 0.52) ** 2));
+  p.z -= 0.032 * dy * lobe;
+};
+/** Fesses et hanches un peu plus rondes, en douceur : léger recul à l'arrière, hanches à peine élargies. */
+const galbeHanches = (p: THREE.Vector3, a: number) => {
+  const dy = Math.exp(-(((p.y - 0.875) / 0.07) ** 2)), dos = Math.max(0, -Math.cos(a)) ** 2;
+  p.z += 0.028 * dy * dos; p.x *= 1 + 0.035 * Math.exp(-(((p.y - 0.875) / 0.075) ** 2));
+};
+/** Bretelles du haut à bretelles (zone 0 : même teinte que le haut), fines et posées sur les épaules. */
+const bretellesDe = (largeur = 0.02, epaisseur = 0.012): [THREE.BufferGeometry, number, number][] => [-1, 1].flatMap((c) => [[-0.103, 1.295, -0.082, 1.385], [-0.082, 1.385, 0, 1.438], [0, 1.438, 0.082, 1.385], [0.082, 1.385, 0.103, 1.295]].map(([z0, y0, z1, y1]) => [new THREE.BoxGeometry(largeur, Math.hypot(y1 - y0, z1 - z0) + 0.008, epaisseur).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(c * 0.078, (y0 + y1) / 2, (z0 + z1) / 2), 1, 0] as [THREE.BufferGeometry, number, number]));
+/** Ficelles d'un bikini string : mêmes attaches, deux fois plus fines. */
+const ficellesDe = (): [THREE.BufferGeometry, number, number][] => bretellesDe(0.009, 0.009);
+const RINGS_BUSTIER: Anneau[] = [[0.79, 0.04, 0.05], [0.86, 0.13, 0.11, 0, 2.3], [0.96, 0.148, 0.11, 0, 2.3], [1.05, 0.135, 0.099, 0, 2.3, 2], [1.09, 0.132, 0.096, 0, 2.3], [1.22, 0.15, 0.108, -0.004, 2.3], [1.315, 0.164, 0.105, 0, 2.4, 1], [1.378, 0.156, 0.09, 0.004, 2.3, 1], [1.43, 0.098, 0.07, 0.008, 2.1, 1], [1.446, 0.066, 0.059, 0.008, 2, 1], [1.47, 0.052, 0.053, 0.008]];
+/** Haut court : s'arrête à la taille, pour un haut à bretelles porté avec une jupe, un short ou un pantalon. */
+const RINGS_HAUT: Anneau[] = RINGS_BUSTIER.slice(2);
+const RINGS_BUSTE_SURF: Anneau[] = [[1.09, 0.132, 0.096, 0, 2.3], [1.22, 0.15, 0.108, -0.004, 2.3], [1.315, 0.164, 0.105, 0, 2.4], [1.378, 0.156, 0.09, 0.004, 2.3]];
+const RINGS_BASSIN: Anneau[] = [[0.8, 0.06, 0.07, 0, 2.3], [0.86, 0.15, 0.115, 0, 2.5], [0.955, 0.135, 0.094, 0, 2.5], [0.985, 0.08, 0.06]];
+/** Point de la peau tendue sur des anneaux, à une hauteur et un angle donnés (même loi que `tendre`). */
+const pointAnneaux = (A: Anneau[], y: number, angle: number, ecart = 1.015) => {
+  let i = 0; while (i + 1 < A.length && A[i + 1][0] < y) i++;
+  const a = A[Math.min(i, A.length - 2)], b = A[Math.min(i + 1, A.length - 1)], f = Math.max(0, Math.min(1, (y - a[0]) / Math.max(1e-6, b[0] - a[0])));
+  const x = a[1] + (b[1] - a[1]) * f, z = a[2] + (b[2] - a[2]) * f, c = (a[3] ?? 0) + ((b[3] ?? 0) - (a[3] ?? 0)) * f, n = (a[4] ?? 2) + ((b[4] ?? 2) - (a[4] ?? 2)) * f;
+  const fn = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / n), s = Math.sin(angle), k = Math.cos(angle);
+  return new THREE.Vector3(-x * fn(s) * ecart, y, c - z * fn(k) * ecart);
+};
+const rayonAnneaux = (A: Anneau[], y: number) => { let i = 0; while (i + 1 < A.length && A[i + 1][0] < y) i++; const a = A[Math.min(i, A.length - 2)], b = A[Math.min(i + 1, A.length - 1)], f = Math.max(0, Math.min(1, (y - a[0]) / Math.max(1e-6, b[0] - a[0]))); return { x: a[1] + (b[1] - a[1]) * f, n: (a[4] ?? 2) + ((b[4] ?? 2) - (a[4] ?? 2)) * f }; };
+/** Empiècement tendu sur le devant ou le dos (signe −1 devant, +1 derrière), en forme de pointe ou de V, tous les sommets dans la même zone. */
+function facade(A: Anneau[], yBas: number, yHaut: number, largeur: number, signe: number, lignes = 5, colonnes = 4, pointe = 1.1) {
+  const pos: number[] = [], idx: number[] = [], centre = signe < 0 ? 0 : Math.PI;
+  for (let r = 0; r <= lignes; r++) {
+    const t = r / lignes, y = yBas + (yHaut - yBas) * t, w = 0.004 + (largeur - 0.004) * t ** pointe, { x, n } = rayonAnneaux(A, y);
+    const ab = Math.asin(Math.max(0.02, Math.min(0.95, (w / Math.max(0.01, x)) ** (n / 2))));
+    for (let j = 0; j <= colonnes; j++) { const p = pointAnneaux(A, y, centre - ab + (2 * ab * j) / colonnes); pos.push(p.x, p.y, p.z); }
+  }
+  for (let r = 0; r < lignes; r++) for (let j = 0; j < colonnes; j++) { const a = r * (colonnes + 1) + j, b = a + colonnes + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Décolleté propre : une pièce de peau tendue sur l'avant, en V discret, sans dégradé sur le tissu. */
+const decolleteV = () => facade(RINGS_BUSTE_SURF, 1.205, 1.32, 0.064, -1, 5, 4, 1.05);
+/** Haut à bretelles : épaules nues (zone 1), ceinture (zone 2), fermé sur les hanches ; `haut` : s'arrête à la taille ; `galbe` : poitrine un peu plus pleine ; `decollete` : encolure en V. */
+const bustier = (galbe = false, decollete = false, haut = false): THREE.BufferGeometry => {
+  const parts: [THREE.BufferGeometry, number?, number?][] = [[tendre(haut ? RINGS_HAUT : RINGS_BUSTIER, 8, galbe ? { relief: galbePoitrine } : {})]];
+  if (decollete) parts.push([decolleteV(), 1, 1]);
+  return unir(...parts, ...bretellesDe());
+};
+const RINGS_MAILLOT_DEUX: Anneau[] = [[0.985, 0.08, 0.06, 0, 2, 1], [1.06, 0.132, 0.096, 0, 2.3, 1], [1.21, 0.15, 0.108, -0.004, 2.3], [1.315, 0.164, 0.105, 0, 2.4, 1], [1.378, 0.156, 0.09, 0.004, 2.3, 1], [1.43, 0.098, 0.07, 0.008, 2.1, 1], [1.446, 0.066, 0.059, 0.008, 2, 1], [1.47, 0.052, 0.053, 0.008]];
+/** Bikini deux pièces : le bas est le bassin (`bassin`), le torse reprend à la taille, ventre nu (zone 1 = peau). `ficelle` : bretelles fines. */
+const maillotDeux = (galbe = false, ficelle = false): THREE.BufferGeometry => unir([tendre(RINGS_MAILLOT_DEUX, 8, galbe ? { relief: galbePoitrine } : {})], ...(ficelle ? ficellesDe() : bretellesDe()));
+/** Bas de bikini string : bassin en peau (zone 0), petits triangles devant et derrière, ficelle aux hanches (zone 1). */
+const bassinString = (): THREE.BufferGeometry => {
+  const lien = new THREE.TorusGeometry(1, 0.032, 3, 10).rotateX(Math.PI / 2).scale(0.141, 0.17, 0.1).translate(0, 0.95, 0);
+  return unir([tendre(RINGS_BASSIN, 8)], [facade(RINGS_BASSIN, 0.795, 0.94, 0.07, -1, 4, 4, 1.15), 1, 1], [facade(RINGS_BASSIN, 0.835, 0.945, 0.058, 1, 4, 4, 1.15), 1, 1], [lien, 1, 1]);
+};
+/** Chaussure à talon aiguille (zone 1) ou sandale à talons (peau en zone 0, lanières en zone 1) ; semelle et talon en zone 2. */
+const soulierTalon = (ouvert: boolean): [THREE.BufferGeometry, number, number][] => {
+  const penche = -0.42, cy = -0.455, cz = -0.045, r = 0.046, ep = 0.031, long = 0.125;
+  const pied = boule(r, ep, long, 0, 0, 0, 8, 5).rotateX(penche).translate(0, cy, cz);
+  const semelle = boule(0.04, 0.009, 0.075, 0, 0, 0, 7, 3).rotateX(penche).translate(0, cy - 0.024, cz - 0.04);
+  const talon = new THREE.CylinderGeometry(0.014, 0.007, 0.1, 6).rotateX(0.06).translate(0, -0.47, 0.054);
+  const morceaux: [THREE.BufferGeometry, number, number][] = [[pied, 1, ouvert ? 0 : 1], [semelle, 1, 2], [talon, 1, 2]];
+  if (ouvert) {
+    const laniere = boule(0.045, 0.011, 0.015, 0, 0, 0, 6, 3).rotateX(penche + 0.1).translate(0, cy + 0.002, cz - 0.088);
+    const cheville = new THREE.TorusGeometry(0.034, 0.006, 3, 8).rotateX(Math.PI / 2).scale(1, 1, 1.05).translate(0, -0.395, 0.002);
+    morceaux.push([laniere, 1, 1], [cheville, 1, 1]);
+  }
+  return morceaux;
+};
 
+const TIGE_MOLLET: Anneau[] = [[-0.4, 0.033, 0.036, 0.004], [-0.3, 0.036, 0.039, 0.005], [-0.14, 0.05, 0.057, 0.011], [-0.005, 0.0475, 0.0505], [0.045, 0.012, 0.012]];
 const GEOS = {
   // Zone 1 : sourcils ; zone 2 : barbe, ou la peau. Visage à huit pans : menton, mâchoire, pommettes, front.
   tete: () => unir([tendre([[1.505, 0.032, 0.044, -0.032], [1.533, 0.056, 0.072, -0.011, 2.3], [1.585, 0.07, 0.087, -0.004, 2.3], [1.64, 0.077, 0.095, 0, 2.3], [1.7, 0.068, 0.084, 0.005], [1.73, 0.002, 0.002, 0.006]], 8)], [tendre([[1.405, 0.072, 0.058, 0.01], [1.47, 0.047, 0.049, 0.01], [1.56, 0.047, 0.05, 0.01]], 6), 0.95], [boule(0.013, 0.025, 0.02, 0, 1.598, -0.094, 4, 3), 0.98],
@@ -76,19 +143,33 @@ const GEOS = {
   lunettes: () => unir([pave(0.046, 0.03, 0.008, -0.031, 1.628, -0.093)], [pave(0.046, 0.03, 0.008, 0.031, 1.628, -0.093)], [pave(0.15, 0.008, 0.006, 0, 1.637, -0.091)], [pave(0.006, 0.008, 0.095, -0.079, 1.636, -0.045)], [pave(0.006, 0.008, 0.095, 0.079, 1.636, -0.045)]),
   busteH: () => unir([tendre(BUSTE_H, 8)]),
   busteF: () => unir([tendre(BUSTE_F, 8)]),
-  bretelles: bustier,
-  maillot: bustier,
+  busteF2: () => unir([tendre(BUSTE_F, 8, { relief: galbePoitrine })]),
+  bretelles: () => bustier(false, false, true),
+  bretellesDecollete: () => bustier(false, true, true),
+  bretelles2: () => bustier(true, true, true),
+  maillot: () => bustier(),
+  maillotDeux: () => maillotDeux(),
+  maillotDeux2: () => maillotDeux(true),
+  maillotString: () => maillotDeux(false, true),
+  maillotString2: () => maillotDeux(true, true),
+  levres: () => unir([boule(0.019, 0.005, 0.0055, 0, 1.555, -0.0895, 6, 3)]),
   /** Torse nu : rentre dans la ceinture du short. */
   torse: () => unir([tendre([[0.9, 0.13, 0.09], [0.97, 0.15, 0.108, 0, 2.5], ...BUSTE_H.slice(2)], 8)]),
   // Chemise ou blouson ouvert : pans séparés devant ; zone 1 : bandes des gilets.
   veste: () => unir([tendre([[0.81, 0.182, 0.15, 0, 2.5], [0.98, 0.17, 0.128, 0, 2.5, 1], [1.02, 0.17, 0.128, 0, 2.5], [1.2, 0.186, 0.132, -0.006, 2.5, 1], [1.24, 0.19, 0.134, -0.006, 2.5], [1.33, 0.204, 0.132, 0, 2.5], [1.41, 0.166, 0.104, 0.006, 2.3], [1.475, 0.074, 0.07, 0.012]], 10, { arc: 0.62 })]),
-  bassin: () => unir([tendre([[0.8, 0.06, 0.07, 0, 2.3], [0.86, 0.15, 0.115, 0, 2.5], [0.955, 0.135, 0.094, 0, 2.5], [0.985, 0.08, 0.06]], 8)]),
+  bassin: () => unir([tendre(RINGS_BASSIN, 8)]),
+  bassin2: () => unir([tendre(RINGS_BASSIN, 8, { relief: galbeHanches })]),
+  bassinString,
   jupe: () => unir([tendre([[0.52, 0.235, 0.215, 0, 2, 1], [0.556, 0.229, 0.208], [0.78, 0.193, 0.165], [0.985, 0.153, 0.115]], 14, { relief: (p) => { const k = 1 + 0.055 * Math.cos(Math.atan2(p.x, p.z) * 7) * Math.min(1, (0.985 - p.y) * 3); p.x *= k; p.z *= k; } })]),
+  /** Jupe courte et moulante : suit les hanches et les cuisses, sans plis ni évasement. */
+  jupe2: () => unir([tendre([[0.52, 0.166, 0.136, 0, 2.4, 1], [0.62, 0.172, 0.141, 0, 2.4, 1], [0.78, 0.181, 0.146, 0, 2.4], [0.9, 0.169, 0.13, 0, 2.4], [0.985, 0.152, 0.114]], 12)]),
   cuisse: () => unir([tendre([[-0.452, 0.03, 0.03], [-0.428, 0.053, 0.056], [-0.2, 0.067, 0.072], [-0.03, 0.08, 0.088], [0.06, 0.03, 0.03]], 7)]),
   // Jambe de short, évasée, et genou nu (zone 1).
   bermuda: () => unir([tendre([[-0.452, 0.03, 0.03, 0, 2, 1], [-0.428, 0.052, 0.055, 0, 2, 1], [-0.3, 0.058, 0.062, 0, 2, 1], [-0.318, 0.091, 0.097, 0, 2.3], [-0.03, 0.078, 0.088, 0, 2.3], [0.06, 0.03, 0.03]], 7)]),
   jambe: () => unir([tendre([[-0.425, 0.054, 0.058, -0.002], [-0.12, 0.053, 0.057, 0.002], [-0.005, 0.049, 0.052], [0.05, 0.012, 0.012]], 7)], ...soulier()),
-  mollet: () => unir([tendre([[-0.4, 0.033, 0.036, 0.004], [-0.3, 0.036, 0.039, 0.005], [-0.14, 0.05, 0.057, 0.011], [-0.005, 0.0475, 0.0505], [0.045, 0.012, 0.012]], 7)], ...soulier()),
+  mollet: () => unir([tendre(TIGE_MOLLET, 7)], ...soulier()),
+  molletTalon: () => unir([tendre(TIGE_MOLLET, 7)], ...soulierTalon(false)),
+  molletSandale: () => unir([tendre(TIGE_MOLLET, 7)], ...soulierTalon(true)),
   // Manche courte, ample à l'ourlet, puis bras (zone 1).
   bras: () => unir([tendre([[-0.305, 0.024, 0.024, 0, 2, 1], [-0.28, 0.036, 0.038, 0, 2, 1], [-0.16, 0.041, 0.043, 0, 2, 1], [-0.172, 0.054, 0.059], [-0.03, 0.053, 0.062], [0.014, 0.041, 0.05], [0.03, 0.016, 0.022]], 7)]),
   avant: () => unir([tendre([[-0.245, 0.023, 0.026], [-0.08, 0.037, 0.04], [0.0, 0.034, 0.036], [0.025, 0.018, 0.018]], 6)],
@@ -123,9 +204,11 @@ interface Cliche { x: number; y: number; z: number; cap: number; tenue: Pieton["
 export type Piece = keyof typeof GEOS;
 export const PIECES = Object.keys(GEOS) as Piece[];
 export const geometriePiece = (nom: Piece): THREE.BufferGeometry => GEOS[nom]();
-const DOUBLES = new Set<Piece>(["cuisse", "bermuda", "jambe", "mollet", "bras", "avant", "molletLoin", "avantLoin"]), OUVERTES = new Set<Piece>(["veste", "jupe", "parapluie"]), SANS_OMBRE = new Set<Piece>(["lunettes", "barre", "meche", "glace", "teteLoin", "molletLoin", "avantLoin"]);
+const DOUBLES = new Set<Piece>(["cuisse", "bermuda", "jambe", "mollet", "molletTalon", "molletSandale", "bras", "avant", "molletLoin", "avantLoin"]), OUVERTES = new Set<Piece>(["veste", "jupe", "jupe2", "parapluie"]), SANS_OMBRE = new Set<Piece>(["lunettes", "levres", "barre", "meche", "glace", "teteLoin", "molletLoin", "avantLoin"]);
+/** Talons portés seulement avec une tenue d'été femme (jambe nue), jamais par un enfant ni une personne âgée. */
+const aTalons = (t: Tenue) => t.femme && t.age === "adulte" && (t.pieds === "talons" || t.pieds === "sandalesTalons") && (t.jambes === "robe" || t.jambes === "jupe" || t.jambes === "short");
 /** Distance (m de la caméra) où les pièces légères remplacent les autres, sans changement visible. */
-const LOIN = 30, LEGERES: Partial<Record<Piece, Piece>> = { tete: "teteLoin", mollet: "molletLoin", avant: "avantLoin" };
+const LOIN = 30, LEGERES: Partial<Record<Piece, Piece>> = { tete: "teteLoin", mollet: "molletLoin", molletTalon: "molletLoin", molletSandale: "molletLoin", avant: "avantLoin" };
 /** Deux teintes de plus par personne, choisies par la `zone` du sommet. `raies` : rayures de la troisième teinte, peintes sur le buste sans une facette de plus. */
 function matiere(o: THREE.MeshStandardMaterialParameters = {}, raies = false) {
   const m = toon({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
@@ -171,7 +254,7 @@ export class ModelePietons {
     const ombre = (g: THREE.BufferGeometry, mat: THREE.Material, n: number, tuile: number) => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.castShadow = true; m.layers.set(OMBRE_SEULE); m.userData.tuile = tuile; this.racine.add(m); return m; };
     if (tri) { const G = Object.fromEntries(Object.entries(SILHOUETTES).map(([nom, f]) => [nom, f()])), n = { membre: max * 8, pied: max * 2 } as Record<string, number>; for (const i of [0, 1]) this.silhouettes.push(Object.fromEntries(Object.entries(G).map(([nom, g]) => [nom, ombre(g, this.matTissu, n[nom] ?? max, i)])) as Silhouettes); }
     for (const nom of PIECES) {
-      const n = max * (DOUBLES.has(nom) ? 2 : 1), g = geometriePiece(nom), m = new THREE.InstancedMesh(g, OUVERTES.has(nom) ? this.matTissu : nom === "busteH" || nom === "busteF" ? this.matBuste : this.mat, n);
+      const n = max * (DOUBLES.has(nom) ? 2 : 1), g = geometriePiece(nom), m = new THREE.InstancedMesh(g, OUVERTES.has(nom) ? this.matTissu : nom === "busteH" || nom === "busteF" || nom === "busteF2" ? this.matBuste : this.mat, n);
       g.setAttribute("teinteB", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("teinteC", new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
       m.setColorAt(0, this.c); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !tri && !SANS_OMBRE.has(nom); m.receiveShadow = true;
       if (tri && !SANS_OMBRE.has(nom)) { const o = (this.ombres[nom] = ombre(g, m.material as THREE.Material, 1, 0)); o.instanceMatrix = m.instanceMatrix; }
@@ -182,7 +265,7 @@ export class ModelePietons {
   private teinte(n: number) { let c = this.lin.get(n); if (!c) this.lin.set(n, (c = new THREE.Color(n))); return c; }
   private mettre(nom: Piece, m: THREE.Matrix4, A: number, B = A, C = A) {
     this.cliche?.P.push({ nom, M: m.clone(), A, B, C });
-    if (this.leger) { if (nom === "lunettes") return; nom = LEGERES[nom] ?? nom; }
+    if (this.leger) { if (nom === "lunettes" || nom === "levres") return; nom = LEGERES[nom] ?? nom; }
     const p = this.pieces[nom], i = p.count; if (i >= p.instanceMatrix.count) return; p.count++;
     m.toArray(p.instanceMatrix.array, i * 16); this.teinte(A).toArray(p.instanceColor!.array, i * 3); this.teinte(B).toArray(p.geometry.attributes.teinteB.array, i * 3); this.teinte(C).toArray(p.geometry.attributes.teinteC.array, i * 3);
   }
@@ -232,17 +315,17 @@ export class ModelePietons {
 
   /** Place le corps (`corps`) et règle les jambes, d'après l'allure ou la pose. */
   private camper(p: Pieton) {
-    const t = p.tenue, court = p.vit > 2.4, aine = t.age === "aine", enfant = t.age === "enfant", brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif) * (aine ? 0.74 : enfant ? 1.08 : 1), e = t.taille / 1.75, robe = t.jambes === "robe", jupe = t.jambes === "jupe" || robe;
+    const t = p.tenue, court = p.vit > 2.4, aine = t.age === "aine", enfant = t.age === "enfant", talon = aTalons(t), brut = Math.min(1, p.vit / 1.2) * (court ? 1.7 : 1), ample = brut * (court ? 1 : 0.86 + 0.28 * p.vif) * (aine ? 0.74 : enfant ? 1.08 : 1), e = t.taille / 1.75, robe = t.jambes === "robe", jupe = t.jambes === "jupe" || robe;
     const jambe = (c: number) => { const f = p.phase + (c > 0 ? 0 : Math.PI), h = 0.4 * Math.sin(f) * ample * (jupe && !court ? 0.6 : 1); return { h: h + (court ? 0.12 : aine ? 0.07 : 0.03), g: -((aine ? 0.13 : 0.07) + Math.max(0, Math.cos(f)) * (court ? 0.95 : 0.72) * Math.min(1, ample)) }; };
     const pose = auSol(p) ? p.pose : null, plie = pose === "allonge" ? [[0.05, -0.02], [0.75, -1.35]] : pose === "transat" ? [[1.5, -0.06], [1.95, -1.05]] : pose === "attable" ? [[1.52, 0.06], [1.46, -0.12]] : [[1.42, -0.12], [1.95, -1.25]], cote = p.decale % 2 > 1 ? 1 : 0;
-    const J = pose ? [0, 1].map((i) => ({ h: plie[(i + cote) % 2][0], g: plie[(i + cote) % 2][1] })) : [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + PIED;
+    const J = pose ? [0, 1].map((i) => ({ h: plie[(i + cote) % 2][0], g: plie[(i + cote) % 2][1] })) : [jambe(-1), jambe(1)], appui = Math.max(...J.map(({ h, g }) => CUISSE * Math.cos(h) + TIBIA * Math.cos(h + g))) + (talon ? PIED_TALON : PIED);
     this.o.position.set(p.x, p.y + (appui - HANCHE) * e, p.z);
     // Debout, le poids passe d'une jambe à l'autre ; en marche, le corps balance et les épaules contrent le bassin.
     const repos = 1 - Math.min(1, p.vit), pas = Math.sin(p.phase) * brut, berce = 0.022 * Math.sin(p.tic * (0.42 + 0.25 * p.vif) + p.decale) * repos + (0.018 + 0.016 * t.ventre + (aine ? 0.012 : 0)) * pas; this.o.rotation.set(0, -p.cap - 0.05 * pas, berce); this.o.scale.set(e * t.carrure, e, e * t.carrure); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1);
     if (pose) { // Bassin posé, ou corps à plat dos.
       this.o.position.set(p.x, p.y + (pose === "assis" ? 0.13 - HANCHE * e : pose === "transat" ? 0.42 - HANCHE * e : pose === "attable" ? 0.55 - HANCHE * e : 0.16), p.z); this.o.rotation.set((pose === "allonge" ? Math.PI / 2 : 0) - (p.pente ?? 0), -p.cap, 0, "YXZ"); this.o.updateMatrix(); this.corps.copy(this.o.matrix); this.o.scale.set(1, 1, 1); this.o.rotation.order = "XYZ"; if (pose === "allonge") { this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); this.corps.multiply(this.o.matrix); }
     }
-    return { court, aine, enfant, brut, ample, e, robe, jupe, pose, cote, J, pas };
+    return { court, aine, enfant, talon, brut, ample, e, robe, jupe, pose, cote, J, pas };
   }
 
   /** Installés un peu loin : leurs pièces, calculées une fois, sont reposées telles quelles tant qu'ils ne bougent pas. */
@@ -253,23 +336,29 @@ export class ModelePietons {
   }
 
   private dessiner(p: Pieton, temps: number, pluie: boolean) {
-    const t = p.tenue, { court, aine, enfant, brut, ample, e, robe, jupe, pose, cote, J, pas } = this.camper(p);
+    const t = p.tenue, { court, aine, enfant, talon, brut, ample, e, robe, jupe, pose, cote, J, pas } = this.camper(p);
     const abri = pluie && t.averse === "parapluie" && !court && p.main !== -1, capuche = pluie && t.averse === "coupevent", dessus = capuche ? t.teinteAverse : t.dessus, couvert = dessus !== null && (capuche || t.dessusManches);
     const M = this.corps, gx = 1 + 0.12 * t.ventre, gz = 1 + 0.36 * t.ventre, nu = jupe || t.jambes === "short" || t.jambes === "maillot", bas = robe ? t.haut : t.bas;
-    this.mettre("bassin", this.etirer(M, gx, 1, gz), bas);
-    if (jupe) { this.mettre("jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985), bas, t.lisere); this.ombrer("jupe", this.d); }
+    const string = t.jambes === "maillot" && t.bikini && t.string;
+    if (string) this.mettre("bassinString", this.etirer(M, gx, 1, gz), t.peau, t.bas);
+    else this.mettre(t.hanches && t.femme && !enfant ? "bassin2" : "bassin", this.etirer(M, gx, 1, gz), bas);
+    if (jupe) { this.mettre(t.moulante && t.jambes === "jupe" ? "jupe2" : "jupe", this.etirer(M, gx, t.ourlet, 1 + 0.2 * t.ventre, 0.985), bas, t.lisere); this.ombrer("jupe", this.d); }
     [-1, 1].forEach((c, i) => {
       const A = this.articuler(M, this.a, c * 0.08 * gx, HANCHE, 0, J[i].h);
       if (t.jambes === "short") this.mettre("bermuda", A, t.bas, t.peau); else this.mettre("cuisse", A, jupe || t.jambes === "maillot" ? t.peau : t.bas);
       this.ombrer("membre", A, 0.076, CUISSE); const B = this.articuler(A, this.b, 0, -CUISSE, 0, J[i].g); this.ombrer("membre", B, 0.057, TIBIA); this.ombrer("pied", B);
-      this.mettre(nu ? "mollet" : "jambe", B, t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
+      this.mettre(nu && talon ? (t.pieds === "talons" ? "molletTalon" : "molletSandale") : nu ? "mollet" : "jambe", B, t.pieds === "bottes" ? t.chaussures : nu ? t.peau : t.bas, t.chaussures, t.semelle);
     });
     // Le bassin garde l'aplomb, le buste penche quand on court ou que l'âge pèse.
     const penche = p.penche ? p.penche : pose ? (pose === "assis" ? (enfant ? 0.12 : -0.42) : pose === "transat" ? -0.72 : pose === "attable" ? 0.08 + 0.03 * Math.sin(p.tic * 0.5 + p.decale) : 0) : court ? 0.16 : aine ? (0.05 + 0.07 * p.vif) * (jupe ? 0.6 : 1) : 0; if (penche) { this.articuler(M, this.b, 0, HANCHE, 0, -penche); this.o.position.set(0, -HANCHE, 0); this.o.rotation.set(0, 0, 0); this.o.updateMatrix(); M.copy(this.b).multiply(this.o.matrix); }
     this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0.11 * pas, 0); this.o.updateMatrix(); M.multiply(this.o.matrix);
     // Une jupe se porte par-dessus le haut : le buste s'affine pour y entrer.
     this.tronc.copy(this.etirer(M, gx * (jupe ? 0.93 : 1), 1, gz * (jupe ? 0.86 : 1))); this.ombrer("tronc", this.tronc); const forme = t.femme && !enfant;
-    if (!t.femme && t.haut === t.peau) this.mettre("torse", this.tronc, t.peau); else if (t.bretelles && forme) this.mettre(t.jambes === "maillot" ? "maillot" : "bretelles", this.tronc, t.haut, t.peau, t.ceinture ?? t.haut); else this.mettre(forme ? "busteF" : "busteH", this.tronc, t.haut, t.col, t.rayures ?? t.haut);
+    if (!t.femme && t.haut === t.peau) this.mettre("torse", this.tronc, t.peau);
+    else if (t.bretelles && forme) {
+      const piece = t.jambes === "maillot" ? (t.bikini ? (t.string ? (t.poitrine ? "maillotString2" : "maillotString") : (t.poitrine ? "maillotDeux2" : "maillotDeux")) : "maillot") : t.poitrine ? "bretelles2" : t.decollete ? "bretellesDecollete" : "bretelles";
+      this.mettre(piece, this.tronc, t.haut, t.peau, t.ceinture ?? t.haut);
+    } else this.mettre(forme ? (t.poitrine ? "busteF2" : "busteF") : "busteH", this.tronc, t.haut, t.col, t.rayures ?? t.haut);
     if (dessus !== null) this.mettre("veste", jupe ? this.etirer(M, gx * 1.03, 0.85, gz * 1.1, 1.475) : forme ? this.etirer(M, gx * 0.94, 1, gz * 1.05) : this.tronc, dessus, capuche ? dessus : t.bande ?? dessus);
     const glace = t.glace !== null && p.pose !== "telephone" && p.pose !== "hele" && !court && !pose && !pluie && p.main !== 1, auTel = !pose && !glace && (p.pose === "telephone" || p.geste === "telephone"), parle = p.pose === "discute" && Math.sin(p.tic * 0.31 + (p.sens > 0 ? 0 : Math.PI)) > 0;
     // Tête tournée vers ce qu'on regarde, baissée sur le téléphone, qui acquiesce en écoutant ; plus grosse, à proportion, chez l'enfant.
@@ -284,6 +373,7 @@ export class ModelePietons {
     else if (C === "boucles") this.mettre("meche", coiffe ? this.etirer(T, 0.108, 0.075, 0.085, 0, 1.6, 0.045) : this.etirer(T, 0.112, 0.105, 0.108, 0, 1.672, 0.034), t.cheveux);
     if (coiffe && t.couvre === "casquette") this.mettre("casquette", T, t.teinteCouvre); else if (coiffe && t.couvre !== "bonnet") this.mettre("chapeau", t.couvre === "bob" ? this.etirer(T, 0.84, 0.84, 0.84, 1.655) : T, t.teinteCouvre, t.couvre === "bob" ? t.teinteCouvre : t.haut);
     if (t.lunettes && !pluie) this.mettre("lunettes", T, 0x17181c);
+    if (t.levres !== null) this.mettre("levres", T, t.levres);
     if (t.dos) this.inscrire(t.dos, this.tronc);
     if (t.sac === "dos" && !pose) this.mettre("dos", this.etirer(M, forme ? 0.9 : 1, 1, gz * (dessus === null ? 1 : 1.2)), t.teinteSac);
     const xE = (forme ? 0.15 : 0.171) * gx, manche = couvert ? dessus! : t.manches === "aucune" ? t.peau : t.haut, long = couvert || t.manches === "longues" ? manche : t.peau;

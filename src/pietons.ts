@@ -27,7 +27,9 @@ export interface Tenue {
   bretelles: boolean; ceinture: number | null; glace: number | null;
   dessus: number | null; dessusManches: boolean; bande: number | null;
   jambes: "pantalon" | "short" | "jupe" | "robe" | "maillot"; bas: number; ourlet: number; lisere: number;
-  pieds: "fermes" | "sandales" | "bottes"; chaussures: number; semelle: number;
+  /** Nuances d'été : décolleté, bikini deux pièces ou string, jupe moulante, silhouette un peu plus galbée, rouge à lèvres discret. */
+  decollete: boolean; bikini: boolean; string: boolean; moulante: boolean; poitrine: boolean; hanches: boolean; levres: number | null;
+  pieds: "fermes" | "sandales" | "bottes" | "talons" | "sandalesTalons"; chaussures: number; semelle: number;
   sac: "aucun" | "dos" | "main" | "plage"; teinteSac: number; canne: boolean;
   /** Sorti seulement quand il pleut. */
   averse: "parapluie" | "coupevent" | "rien"; teinteAverse: number;
@@ -77,6 +79,9 @@ const TOILES = [0xe8dcc0, 0xd3bf98, 0xb59f78, 0xf2efe6, 0x8fa9bd, 0x54708e, 0x2f
 const JEANS = [0x3b5475, 0x2b3a55, 0x5d7796, 0x46566e];
 const PAILLES = [0xe6cd92, 0xd9b976, 0xf0e2bd];
 const PARFUMS = [0xf2a9c0, 0xf6ecd0, 0x7a4a32, 0xb8dca0, 0xf08a3c], MARINS = [0x24406e, 0x1b3a5c, 0x2b2b2e, 0x1f8fb8];
+const BIKINIS = [0xe05562, 0xf2a7b8, 0x63c7d9, 0xf4d35e, 0xf08a4b, 0x7ad6a7, 0x8f79d4, 0x3b7ec9, 0x2b2b2e, 0xd94f70, 0x4aa6c9];
+const TALONS = [0x1c1b20, 0x6f2231, 0xb83b47, 0xd6a18a, 0xf1ece3, 0xc7a04b, 0xb9bec4];
+const LEVRES = [0xb23a46, 0xc24a56, 0x9e3340, 0xcf5a63, 0xb14a42, 0xa63c4b];
 const TRAVAIL = [0x2f4f7d, 0x4a5058, 0x3f5c48, 0xe9e7e0];
 
 /** Tenue d'après l'endroit : `h` donne tout le hasard, la même suite rend la même personne. */
@@ -91,7 +96,7 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
     peau: (peau = de(PEAUX)), cheveux: de(cheveuxPour(peau)), barbe: !femme && !enfant && ou(0.28),
     coiffure: femme ? (c < 0.27 ? "long" : c < 0.46 ? "carre" : c < 0.62 ? "chignon" : c < 0.8 ? "queue" : c < 0.9 ? "boucles" : "court") : c < 0.76 ? "court" : c < 0.86 ? "boucles" : "chauve",
     couvre: "aucun", teinteCouvre: de(PAILLES), lunettes: !enfant && ou(0.27), haut: clairOuVif(), col: 0, rayures: null, manches: ou(0.16) ? "aucune" : "courtes", bretelles: false, ceinture: null, glace: null, dessus: null, dessusManches: true, bande: null,
-    jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.78 + h() * 0.47, lisere: 0, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
+    jambes: "pantalon", bas: de(ou(0.25) ? JEANS : TOILES), ourlet: 0.78 + h() * 0.47, lisere: 0, decollete: false, bikini: false, string: false, moulante: false, poitrine: false, hanches: false, levres: null, pieds: ou(0.45) ? "sandales" : "fermes", chaussures: de([0xf0eee8, 0xe0d2b4, 0x8a5a3a, 0x3d5a80, 0xc65a48, 0x2b2b2e]), semelle: 0xe9e2d2,
     sac: "aucun", teinteSac: de(ou(0.5) ? VIFS : TOILES), canne: aine && ou(0.28), averse: "rien", teinteAverse: de(VIFS),
   };
   if (aine) { t.cheveux = de(GRIS); if (femme && t.coiffure === "long") t.coiffure = "carre"; if (!femme && ou(0.3)) t.coiffure = "chauve"; }
@@ -130,12 +135,34 @@ export function tirerTenue(h: () => number, o: { milieu?: Milieu; age?: Age; bai
   // Sur le sable : torse nu et short de bain, ou maillot une pièce ; les enfants gardent tee-shirt et short.
   if (o.baignade) {
     t.dessus = null; t.rayures = null; t.sac = "aucun"; t.canne = false; t.glace = null; t.ceinture = null; t.pieds = "sandales"; t.manches = enfant ? "courtes" : "aucune"; t.jambes = femme && !enfant ? "maillot" : "short"; t.bas = de(ou(0.6) ? VIFS : MARINS);
+    if (femme && !enfant) { // sur le sable : davantage de deux-pièces, quelques silhouettes plus galbées, rien de vulgaire
+      t.bikini = !aine && ou(0.58);
+      if (t.bikini) { t.bas = de(BIKINIS); if (!aine) { t.string = ou(0.3); t.poitrine = ou(0.32); t.hanches = !t.string && ou(0.38); if ((t.poitrine || t.hanches) && ou(0.35)) t.levres = de(LEVRES); } }
+      else if (!aine && ou(0.28)) t.hanches = true;
+    }
     if (!enfant) { t.haut = femme ? t.bas : t.peau; t.bretelles = femme; } if (t.couvre === "casquette") t.couvre = "aucun"; t.chaussures = t.semelle = t.peau;
   }
   // Couleurs accordées : à un haut vif, un bas clair, de toile ou marine ; à un haut clair, un bas de couleur.
   else if ((milieu === "ville" || milieu === "plage") && t.jambes !== "robe" && VIFS.includes(t.haut) && !TOILES.includes(t.bas) && !JEANS.includes(t.bas)) { const meme = t.lisere === t.bas; t.bas = de([0xf2efe6, 0xe8dcc0, 0xd3bf98, 0x2f4262, 0x54708e]); if (meme) t.lisere = t.bas; }
+  // Quelques jupes d'été plus courtes et moulantes, tirées à part des tenues chic.
+  if (femme && !enfant && !aine && (milieu === "ville" || milieu === "plage") && t.jambes === "jupe" && ou(0.32)) { t.moulante = true; t.ourlet = 0.6 + h() * 0.12; }
+  // Côte d'Azur : quelques femmes en tenue d'été chic, robe décolletée ou mini-jupe, talons ou sandales à talons.
+  const chic = femme && !enfant && !aine && !o.baignade && (milieu === "ville" || milieu === "plage") && ou(milieu === "plage" ? 0.2 : 0.15);
+  if (chic) {
+    t.dessus = null; t.rayures = null; t.manches = "aucune"; t.bretelles = true; t.decollete = true;
+    const robe = ou(0.58), teinte = ou(0.55) ? de(CLAIRS) : de(VIFS);
+    t.jambes = robe ? "robe" : "jupe"; t.haut = teinte;
+    if (robe) { t.moulante = false; t.bas = teinte; t.ourlet = ou(0.35) ? 1.08 + h() * 0.15 : 0.82 + h() * 0.12; t.lisere = ou(0.25) ? de(CLAIRS) : teinte; }
+    else { t.moulante = ou(0.65); t.bas = ou(0.55) ? de([0xf2efe6, 0xe8dcc0, 0xd3bf98, 0x2f4262, 0x54708e, 0x24303f]) : de(CLAIRS); t.ourlet = t.moulante ? 0.58 + h() * 0.1 : 0.72 + h() * 0.12; t.lisere = ou(0.3) ? de(CLAIRS) : t.bas; }
+    if (robe && ou(0.55)) t.ceinture = de([0xc98a72, 0x8a5a3a, 0xf6f3ea, 0x24303f]);
+    const style = ou(0.2) ? "sandales" : ou(0.475) ? "talons" : "sandalesTalons";
+    t.pieds = style;
+    if (style === "sandales") { t.semelle = de(TALONS); t.chaussures = t.peau; } else { t.chaussures = de(TALONS); t.semelle = t.chaussures; }
+    t.poitrine = ou(0.28); t.hanches = ou(0.35); if (ou(0.55)) t.levres = de(LEVRES);
+    if (t.sac === "dos") t.sac = "main"; if (t.lunettes && ou(0.5)) t.lunettes = false;
+  }
   // Encolure : nue, col assorti ou contrasté.
-  t.col = t.haut === t.peau ? t.peau : milieu !== "froid" && ou(femme ? 0.5 : 0.2) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
+  t.col = t.haut === t.peau ? t.peau : t.decollete || (milieu !== "froid" && ou(femme ? 0.5 : 0.2)) ? t.peau : ou(0.2) ? 0xf6f3ea : t.haut;
   if (t.canne && (t.sac === "main" || t.sac === "plage")) t.sac = "aucun";
   // Enfants : tenues simples, genoux couverts, souvent le cartable.
   if (aine) t.ourlet = Math.max(1, t.ourlet);

@@ -3454,9 +3454,9 @@ const es: Record<string, string> = {
   "Aller sur circuit": "Ir a un circuito",
   "Roulez à plusieurs au même endroit, chocs compris": "Conducid juntos en el mismo lugar, choques incluidos",
   "Au menu principal : Continuer, Solo, Multijoueur, Réglages. Missions, atelier et véhicules sont sur la page de la partie, celle qui s'ouvre aussi quand vous faites pause.": "Menú principal: Continuar, En solitario, Multijugador, Ajustes. Misiones, taller y vehículos están en la página de la partida, que también se abre al pausar.",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Crea una partida, en circuito o en un lugar real, y comparte su código o enlace. Diez jugadores como máximo; en circuito, el anfitrión elige el tráfico común.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; sur circuit, circulation commune au choix de l'hôte.": "Crea una partida, en la isla, en circuito o en un lugar real, y comparte su código o enlace. Diez jugadores como máximo; en circuito, el anfitrión elige el tráfico común.",
   "Dans un vrai lieu choisi par l'hôte": "En un lugar real elegido por el anfitrión",
-  "Créez une partie, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Crea una partida, en circuito o en un lugar real, y comparte su código o enlace. Diez jugadores como máximo; el anfitrión elige el tráfico común.",
+  "Créez une partie, sur l'île, sur circuit ou dans un lieu réel, puis donnez son code ou le lien. Dix joueurs au plus ; la circulation, commune, est choisie par l'hôte.": "Crea una partida, en la isla, en circuito o en un lugar real, y comparte su código o enlace. Diez jugadores como máximo; el anfitrión elige el tráfico común.",
   "Le circuit et 1 600 km² de routes autour • Essai": "El circuito y 1600 km² de carreteras alrededor • Prueba",
   "Retour du volant": "Retorno del volante",
   "Immédiat": "Inmediato",
@@ -3588,5 +3588,7 @@ const es: Record<string, string> = {
   "sans suite en bac à sable": "sin consecuencias en el modo libre",
   "Vous avez semé la police": "Ha despistado a la policía",
   "Une fois la carte agrandie, glissez-la, tenez les flèches, ou prenez le stick droit ; les gâchettes règlent le zoom.": "Con el mapa ampliado, arrástrelo, mantenga las flechas o use el stick derecho; los gatillos ajustan el zoom.",
+  "Changer de carte": "Cambiar de mapa",
+  "Circuit ou carte": "Circuito o mapa",
 };
 export default es;

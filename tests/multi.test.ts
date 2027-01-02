@@ -197,3 +197,9 @@ test("versions : même version, on entre ; invité en retard ou hôte en retard,
 test("la région de l'Eifel se partage comme un circuit, et un monde inventé est refusé", () => {
   const s = { monde: ID_REGION, heure: 12, t: 0, cadence: 0, pluie: false }; assert.equal(lireSalle(s)?.monde, ID_REGION); assert.equal(lireSalle({ ...s, monde: "reel-vesle" })?.monde, "reel-vesle"); assert.equal(lireSalle({ ...s, monde: "reel-../x" }), null);
 });
+
+test("cartes ouvertes à plusieurs : l'île, les circuits et les lieux réels ; aucune autre", () => {
+  const s = { heure: 12, t: 0, cadence: 0, pluie: false };
+  for (const monde of ["azur", "reel-eifel", "reel-eifel-region"]) assert.equal(lireSalle({ ...s, monde })?.monde, monde);
+  for (const monde of ["archipel", "piste", "azur2", "../azur", ""]) assert.equal(lireSalle({ ...s, monde }), null, monde);
+});
