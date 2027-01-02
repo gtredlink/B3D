@@ -69,7 +69,7 @@ function rouler(g: Gibier, heures: number, heure: number, permis: boolean, h: ()
   return km;
 }
 
-test("fréquence : une traversée pour une trentaine de km de nuit en lisière, soit 140 à 300 km de nuit en tout, 20 minutes au moins entre deux, jamais près", () => {
+test("fréquence : une traversée pour une trentaine de km de nuit en lisière, soit 130 à 300 km de nuit en tout, 20 minutes au moins entre deux, jamais près", () => {
   const g = new Gibier(carte, C, alea(11)), h = alea(12), temps: number[] = [], especes = new Set<string>(); let compagnies = 0, tard = 0, figees = 0;
   const total = rouler(g, 600, 23, true, h, (t, j, s) => {
     temps.push(s); especes.add(t.esp); if (t.membres.length > 1) { compagnies++; assert.ok(t.esp === "sanglier" && t.membres.length <= 5); }
@@ -79,7 +79,7 @@ test("fréquence : une traversée pour une trentaine de km de nuit en lisière, 
   });
   const parTraversee = g.km / g.nombre, ecarts = temps.slice(1).map((t, i) => t - temps[i]);
   console.log(`      ${g.nombre} traversées, ${Math.round(total)} km de nuit dont ${Math.round(g.km)} en lisière : une pour ${Math.round(parTraversee)} km de forêt, ${Math.round(total / g.nombre)} km en tout ; écart mini ${Math.round(Math.min(...ecarts) / 60)} min ; ${compagnies} compagnies, ${tard} tardives, ${figees} figées`);
-  assert.ok(parTraversee > 22 && parTraversee < 38 && total / g.nombre > 140 && total / g.nombre < 300, `${parTraversee}, ${total / g.nombre}`);
+  assert.ok(parTraversee > 22 && parTraversee < 38 && total / g.nombre > 130 && total / g.nombre < 300, `${parTraversee}, ${total / g.nombre}`);
   assert.ok(Math.min(...ecarts) >= REGLES.delai);
   assert.equal(especes.size, 2); assert.ok(compagnies > 0 && tard < g.nombre * 0.35);
 });

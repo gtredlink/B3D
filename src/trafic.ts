@@ -2435,7 +2435,7 @@ export class TraficReseau {
       if (this.fileLibre(i, face, 6, chef.ecart + 2 * o.dL + 12, j) && this.voieLibre(i, face, Math.max(60, (v0 + 23) * t), j)) { o.deport = true; st.evite = face; st.double = 11; }
     } else if (chef && this.depasse(i, chef, v0, D, long, j)) {
       o.deport = true; st.evite = -this.decalage(st.route, 0) * 0.8; st.double = 11;
-    } else if (this.erreurs > 0 && !o.deport && !st.geste && !st.faute && chef && (chef.qui >= 0 || this.fonceur(i)) && !TYPES[o.type].lourd && o.vit > 8 && chef.v > 5 && chef.v < v0 * (st.course || this.fonceur(i) ? 0.96 : 0.85) && chef.ecart < 8 + o.vit && D > (this.fonceur(i) ? 190 : 260) && !this.routes[st.route].r.sensUnique
+    } else if (this.erreurs > 0 && !o.deport && !st.geste && !st.faute && chef && (chef.qui >= 0 || this.fonceur(i)) && st.genre !== "flaneur" && !TYPES[o.type].lourd && o.vit > 8 && chef.v > 5 && chef.v < v0 * (st.course || this.fonceur(i) ? 0.96 : 0.85) && chef.ecart < 8 + o.vit && D > (this.fonceur(i) ? 190 : 260) && !this.routes[st.route].r.sensUnique
       && this.alea() < (st.course ? 0.08 : (st.hate ?? 1) > 1.1 ? 0.03 : 0.008) + 0.03 * this.folie + (this.fonceur(i) ? 0.12 : 0)) {
       // Il double un plus lent par la voie d'en face. Le réaliste attend qu'elle soit vide ; l'imprudent tente parfois sa chance.
       const face = -this.decalage(st.route, 0) * 0.8;

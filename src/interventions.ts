@@ -139,6 +139,7 @@ export function placerBorne(carte: Carte, site: SiteRoute): { x: number; z: numb
   for (const saut of [70, -70, 95, -95, 55, -55, 130, -130, 40, -40]) for (const cote of [1, -1]) {
     const s = site.s + saut; if (s < 18 || s > L - 18) continue;
     const q = p.reduce((a, b) => (Math.abs(b.s - L0 - s) < Math.abs(a.s - L0 - s) ? b : a)), cap = Math.atan2(q.tx, -q.tz), { x, z } = autourDe({ x: q.x, z: q.z, cap }, cote * (r.largeur / 2 + 1.5), 0);
+    const v = carte.recaler(x, z); if (Math.hypot(v.x - x, v.z - z) >= RAYON_BORNE - 1) continue; // le camion se branche depuis la chaussée
     if (carte.estDansEau?.(x, z) || (carte.bordRoute?.(x, z) ?? 1) < 0.4) continue;
     if (carte.autour(x, z).some((o) => o.forme === undefined || o.forme === "rond" ? Math.hypot(o.x - x, o.z - z) < o.r + 0.8 : o.forme === "boite" ? Math.hypot(o.x - x, o.z - z) < Math.hypot(o.dl, o.dL) + 0.6 : false)) continue;
     return { x, z, cap: cote > 0 ? cap : cap + Math.PI };
