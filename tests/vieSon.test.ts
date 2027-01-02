@@ -34,9 +34,9 @@ test("vie du son : règle par architecture ; voix approuvées, hybrides feutrée
 test("montée en régime : le processeur avance droit entre deux images, sans marches", () => {
   const SR = 48000, g = globalThis as Record<string, unknown>; let C: new () => any = class {}; g.sampleRate = SR;
   g.AudioWorkletProcessor = class { port = { onmessage: null, postMessage() {} }; }; g.registerProcessor = (n: string, c: new () => any) => { if (n === "b3d-moteur") C = c; }; (0, eval)(`{${CODE_WORKLET}}`);
-  const q = new C(), o = [[new Float32Array(128)]], etat = (rpm: number) => q.port.onmessage({ data: { type: "etat", rpm, charge: 1, rupteur: 7750, vitesse: 20, decel: 0 } }), pentes: number[] = [];
-  q.port.onmessage({ data: { type: "profil", profil: voix("quaranta") } }); etat(4000); for (let b = 0; b < 200; b++) q.process([], o);
-  let avant = q.rpm; for (let b = 0; b < 300; b++) { if (b % 6 === 0) etat(4000 + 3000 * (b * 128) / SR); q.process([], o); if (b > 30) pentes.push((q.rpm - avant) * SR / 128); avant = q.rpm; }
+  const q = new C(), o = [[new Float32Array(128)]], etat = (rpm: number, t: number) => q.port.onmessage({ data: { type: "etat", t, rpm, charge: 1, rupteur: 7750, vitesse: 20, decel: 0 } }), pentes: number[] = [];
+  q.port.onmessage({ data: { type: "profil", profil: voix("quaranta") } }); for (let b = 0; b < 200; b++) { if (b % 6 === 0) etat(4000, (b * 128) / SR); q.process([], o); }
+  let avant = q.rpm; for (let b = 0; b < 300; b++) { if (b % 6 === 0) etat(4000 + 3000 * (b * 128) / SR, (200 + b) * 128 / SR); q.process([], o); if (b > 30) pentes.push((q.rpm - avant) * SR / 128); avant = q.rpm; }
   assert.ok(Math.min(...pentes) > 2700 && Math.max(...pentes) < 3300, `pente de ${Math.min(...pentes).toFixed(0)} à ${Math.max(...pentes).toFixed(0)} tr/min/s au lieu de 3000`);
 });
 

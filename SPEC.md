@@ -916,6 +916,13 @@ En cours ou de côté :
 - Contrôles par mode : `controlesCarriere` et `controlesBac` (`main.ts`), rangés séparément dans les réglages. Au bac à sable (`garageStore.illimite`) radars et police agissent sans suite : ni amende, ni point, ni courrier, ni pneu crevé, ni saisie ; boîtier d'alerte compris.
 - Grande carte agrandie : `deplacerVue`, `carteAgrandie`, `surCadrage` (`hud.ts`), flèches à l'écran, clavier, stick droit et gâchettes (`Geste.carte`, `manette.ts`).
 
+## Ajouts de la 0.1.97
+
+- Son du moteur : chaque état envoyé au processeur de son porte son heure ; il est relu dans l'ordre et interpolé, quel que soit le paquet calculé par le navigateur.
+- Passage de rapport à l'embrayage : régime entendu adouci, gaz lâchés puis rendus.
+- Secours : sirène en roulant seulement, gyrophares seuls à l'arrêt.
+- Multijoueur : arrivées simultanées réparties sur des places distinctes.
+
 ## Ajouts de la 0.1.96
 
 - Multijoueur : la Grande Île d'Azur se joue à plusieurs, circulation calculée par l'hôte ; un invité éloigné garde une circulation locale.

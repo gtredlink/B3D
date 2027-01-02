@@ -1257,7 +1257,7 @@ function retrouverJoueur(id: string, muet = false): boolean {
   // Lieu réel : il roule hors de la carte chargée ici. Elle s'ouvre autour de lui, dans le même repère, puis on se pose près de lui.
   if (enExploration && exploration && lieuCharge && !exploration.charge(q.x, q.z)) { if (versJoueur) return false; versJoueur = id; lieuVoulu = lieuCharge; session.ouvrir(false); multi.proteger(true); void exploration.allerEn(q.x, q.z, q.cap, j.p?.nom ?? "Un joueur"); return true; }
   const lieu = lieuPres(q, carteActive, carteActive.departs); if (lieu) { placerDepart(lieu); departTour = lieu; serrerDepart(); sauverPositionCourante(); return true; }
-  const d = placePres(q, carteActive, [...multi.p!.joueurs.values()].flatMap((o) => (o.distant?.etat ? [o.distant.corps] : [])).concat(tousUsagers as never[]), v.gabarit.demiLongueur);
+  const d = placePres(q, carteActive, [...multi.p!.joueurs.values()].flatMap((o) => (o.distant?.etat ? [o.distant.corps] : [])).concat(tousUsagers as never[]), v.gabarit.demiLongueur, multi.p!.ids.filter((k) => k !== id).sort().indexOf(multi.p!.id));
   if (!d) { if (!muet) dire("Pas de place libre près de ce joueur : réessayez dans un instant", 3); return false; }
   placerPoint(d.x, d.z, d.cap, 0, d.y); multi.proteger(true); serrerDepart(); sauverPositionCourante(); return true;
 }

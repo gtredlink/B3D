@@ -139,7 +139,7 @@ export class VoixVoisins {
       }
       q.neuf -= dt; const a = q.allure, ex = e.x - o.x, ez = e.z - o.z, d = Math.hypot(ex, ez); let tours: number, gaz: number;
       a.pas(m, Math.hypot(e.vx, e.vz), dt); if (e.regime !== undefined) { tours = e.regime; gaz = e.gaz ?? 0; } else { tours = a.tours; gaz = a.gaz; }
-      q.noeud.port.postMessage({ type: "etat", rpm: tours * glissement(o, e), charge: gaz, rupteur: m.rupteur, vitesse: Math.hypot(e.vx, e.vz), decel: a.decel });
+      q.noeud.port.postMessage({ type: "etat", t: performance.now() / 1000, rpm: tours * glissement(o, e), charge: gaz, rupteur: m.rupteur, vitesse: Math.hypot(e.vx, e.vz), decel: a.decel });
       const fort = eclat(m), dos = dosTourne(o, e), r = borne(tours / m.rupteur, 0, 1.1), coupure = (p.cutoffBase + (p.cutoffMax - p.cutoffBase) * (0.28 * r + 0.72 * gaz * (0.45 + 0.55 * r))) * Math.exp(-d / (70 + 90 * fort)) * (1 + 0.35 * dos);
       q.filtre.frequency.setTargetAtTime(borne(coupure, 260, 5000), t, 0.08);
       q.gain.gain.setTargetAtTime(0.62 * partage * forceA(d, fort, this.ampleur) * (1 + 0.25 * dos) * presence(p, tours, m.ralenti), t, q.neuf > 0 ? 0.25 : 0.07);

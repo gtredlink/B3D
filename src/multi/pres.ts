@@ -10,9 +10,11 @@ interface Route { recaler(x: number, z: number, yRef?: number): { x: number; z: 
 const PAS = [14, 21, 28, 36, 45, 55, -18, -26, -36];
 /** Plus loin que cela de la chaussée (m), il est garé : stands, parking. */ const GARE = 14, LIEU = 260;
 const ECART = 7, ETAGE = 5;
-export function placePres(q: { x: number; y: number; z: number; cap: number }, route: Route, autres: readonly { x: number; z: number }[], demiLongueur: number): { x: number; z: number; cap: number; y?: number } | null {
+/** `rang` : chacun commence par une place à lui. Deux joueurs qui arrivent au même instant ne se voient pas encore l'un l'autre. */
+export function placePres(q: { x: number; y: number; z: number; cap: number }, route: Route, autres: readonly { x: number; z: number }[], demiLongueur: number, rang = 0): { x: number; z: number; cap: number; y?: number } | null {
   const s = Math.sin(q.cap), c = Math.cos(q.cap);
-  for (const d of PAS) {
+  for (let i = 0; i < PAS.length; i++) {
+    const d = PAS[(i + rang) % PAS.length];
     const r = route.recaler(q.x - s * d, q.z + c * d, q.y), loin = Math.hypot(r.x - q.x, r.z - q.z);
     if (loin < ECART || loin > 90 || (r.y !== undefined && Math.abs(r.y - q.y) > ETAGE)) continue; // autre étage d'un pont, ou route trop éloignée
     if (autres.some((o) => Math.hypot(o.x - r.x, o.z - r.z) < ECART)) continue;

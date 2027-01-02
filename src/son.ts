@@ -16,6 +16,7 @@ import { type RoleSirene, Sirene } from "./audio/sirene.ts";
 import { Talon } from "./audio/talon.ts";
 import { filtreHabitacle, isolation } from "./audio/habitacle.ts";
 import { siffleTurbo, errance, souffleTurbo, voixTurbo } from "./audio/voix.ts";
+import { Enchainement } from "./audio/enchainement.ts";
 import { lireCoupures, noterCoupures, reserveSon, trousDe } from "./audio/coupures.ts";
 import { VoixVoisins, type Oreille, type Voisin } from "./audio/voisins.ts";
 import { decrirePassage, synthetiserPassage, type Passage } from "./audio/passage.ts";
@@ -106,7 +107,7 @@ export class Son {
   /** Charge du moteur d'une hybride, lissée : il monte en voix sans marche. */
   private chargeDouce = 0;
   private readonly talon = new Talon();
-  private retenue = 0;
+  private retenue = 0; private enchaine = new Enchainement();
   private veGain!: GainNode;
   private veOsc!: OscillatorNode; private veOsc2!: OscillatorNode; private veGain2!: GainNode;
   private bruitBuf!: AudioBuffer;
@@ -542,7 +543,7 @@ export class Son {
     // Changement de véhicule -> mise à jour du profil DSP et des formants d'échappement
     const cle = `${m.genre}:${m.fiche.id}:${(m.fiche as unknown as FicheSonore).echappement ?? ""}`;
     if (cle !== this.vehiculeActif) {
-      this.vehiculeActif = cle; this.rouleDepuis = 0;
+      this.vehiculeActif = cle; this.rouleDepuis = 0; this.enchaine.oublier();
       const profil = profilPourVehicule(m.fiche.id, m.fiche.typeSon, m.genre, m.fiche as unknown as FicheSonore);
       this.profilActif = profil;
       this.dernierRapport = m.rapport;
@@ -575,14 +576,16 @@ export class Son {
     if (m.rapport !== this.dernierRapport) {
       const monte = !pause && !m.panneSeche && !p.electrique && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0, version = m.fiche.famille;
       // Versions d'un modèle décliné : la manuelle coupe puis reprend, la double embrayage ordinaire passe en un souffle, sans bruit ajouté.
-      if (monte && version?.boite?.startsWith("Manuelle")) this.retenue = 0.14;
+      if (monte && version?.boite?.startsWith("Manuelle")) { /* coupe et reprise : `enchaine`, plus bas */ }
       else if (monte && version && !version.sport) this.retenue = 0.05;
       else if (monte && m.fiche.typeSon !== "diesel" && assiste)
         this.passer({ moto: m.genre === "moto", cylindres: p.angles.length * (p.bande ? 2 : 1), tours: toursAvant, regime: toursAvant / m.fiche.rupteur, charge, medium: this.petitHp ? 1 : 0 }, m.genre === "moto" ? 1 : version?.sport ? 2 : 1.7);
+      // Embrayage au pied : la main et le volant moteur prennent leur temps. Double embrayage et commande assistée gardent leur passage net.
+      if (!pause && !p.electrique && !hybride && !assiste && this.dernierRapport > 0 && m.rapport > 0) this.enchaine.declencher(m.rapport > this.dernierRapport);
       const descend = !!p.talon && m.rapport > 0 && m.rapport < this.dernierRapport;
       if (descend && !pause && !m.panneSeche) this.talon.declencher(p.talon!, m.tours / m.fiche.rupteur, p.talonDuree);
       if (!descend && !pause && !m.panneSeche && p.pop > 0.35 && !assiste && m.tours > m.fiche.rupteur * 0.48) {
-        this.worklet?.port.postMessage({ type: "pop", force: 0.45 + p.pop * 0.4 });
+        this.worklet?.port.postMessage({ type: "pop", t: performance.now() / 1000, force: (0.45 + p.pop * 0.4) * (m.genre === "moto" ? 1 : 0.5) });
       }
       if (m.fiche.turbo && this.dernierTurbo > 0.35 && !pause) { this.dumpValve(this.dernierTurbo, voixT); this.turboArme = false; }
       this.dernierRapport = m.rapport;
@@ -595,12 +598,13 @@ export class Son {
 
     // Allumage retenu pendant le passage : le moteur s'efface un instant, puis reprend.
     if (this.retenue > 0) { this.retenue -= dt; charge *= 0.22; }
+    const passe = this.enchaine.suivre(dt, charge, m.tours); charge = passe.charge;
     // Coup de gaz au rétrogradage
-    const entendu = this.talon.suivre(dt, charge, m.tours, m.fiche.rupteur); charge = entendu.charge;
+    const entendu = this.talon.suivre(dt, charge, passe.tours, m.fiche.rupteur); charge = entendu.charge;
     // Mise à jour du DSP moteur
     if (this.workletPret && this.worklet) {
       this.worklet.port.postMessage({
-        type: "etat",
+        type: "etat", t: performance.now() / 1000,
         rpm: m.panneSeche ? 0 : entendu.tours,
         charge,
         rupteur: m.fiche.rupteur,

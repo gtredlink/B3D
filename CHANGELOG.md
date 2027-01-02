@@ -2,7 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.96 (2 janvier 2027)
+## 0.1.97 (2 janvier 2027)
+
+- **Son des moteurs réparé** : depuis la 0.1.81, le régime entendu avançait par marches, surtout quand il montait ou descendait vite. Il glisse de nouveau d'une note à l'autre, sur toutes les voitures et toutes les motos, y compris celles des autres.
+- **Passages de rapport à l'embrayage** : le moteur retombe en douceur, gaz lâchés puis rendus, au lieu de sauter d'un régime à l'autre. Au rétrogradage, il remonte de la même façon.
+- **Secours** : la sirène se tait dès que le véhicule s'arrête ou arrive sur place ; il ne garde que ses gyrophares.
+- **Multijoueur** : plusieurs joueurs qui arrivent en même temps près du même joueur ont chacun leur place.
+
+## 0.1.96
 
 - Multijoueur : la Grande Île d'Azur s'ouvre à plusieurs, avec une circulation commune. L'invité arrive à côté de l'hôte ; qui s'éloigne garde du monde autour de lui, puis retrouve la circulation de tous en revenant. « Le rejoindre », dans le menu Session, ramène près d'un joueur.
 - Circulation : devant une voie barrée, les deux files s'entendent et passent chacune leur tour, par groupes de trois environ. Qui attend laisse la place de se rabattre, et ceux qui suivent restent dans la trace du premier. Un car arrêté trop près de l'obstacle sait aussi s'en sortir.

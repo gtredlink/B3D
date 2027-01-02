@@ -1215,7 +1215,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
       ordres: [0.5, 1.0, 1.5, 2.5], ordresGain: [0.30, 0.45, 0.20, 0.10], harmoniqueGain: 0.12,
       souffle: 0.08, pop: 0.48, gain: 0.82, electrique: false, elecFreq: 180
     };
-    this.rpm = 1200; this.targetRpm = 1200; this.depuis = Infinity; this.resteRpm = 0; this.penteRpm = 0;
+    this.rpm = 1200; this.targetRpm = 1200; this.file = []; this.pops = []; this.ici = -1; this.creux = 1; this.vus = 0; this.allure = 1; this.resteRpm = 0; this.penteRpm = 0;
     this.charge = 0; this.targetCharge = 0;
     this.rupteur = 11500;
     this.vitesse = 0; this.targetVitesse = 0;
@@ -1246,17 +1246,31 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
         this.profil = m.profil;
         for (let k = 0; k < 4; k++) this.voix[k].env = 0;
       } else if (m.type === "etat") {
-        // Un message par image : le régime avance droit de l'un à l'autre au lieu de monter par marches, ce qui grésillait d'autant plus qu'il montait vite.
-        if (this.profil.vie && this.depuis < sampleRate * 0.05) { this.resteRpm = Math.max(1, this.depuis); this.penteRpm = (m.rpm - this.targetRpm) / this.resteRpm; } else { this.targetRpm = m.rpm; this.resteRpm = 0; }
-        this.depuis = 0;
-        this.targetCharge = m.charge;
         this.rupteur = m.rupteur;
+        // Daté : mis en file et relu à son heure (relire). Sans date : pris tel quel.
+        if (m.t !== undefined) { this.file.push(m); if (this.file.length > 240) this.file.splice(0, 120); return; }
+        this.targetRpm = m.rpm; this.resteRpm = 0;
+        this.targetCharge = m.charge;
         this.targetVitesse = m.vitesse;
         this.targetDecel = m.decel;
       } else if (m.type === "pop") {
-        this.declencherPop(m.force || 0.75);
+        if (m.t !== undefined && this.ici >= 0) this.pops.push(m); else this.declencherPop(m.force || 0.75);
       }
     };
+  }
+  /**
+   * Le navigateur calcule le son par paquets, aussi longs que la réserve demandée (70 à 130 ms) : tous les messages reçus entre deux paquets tombaient d'un coup, et le régime montait par marches.
+   * Chaque état porte donc son heure. On les relit dans l'ordre, tirés droit de l'un à l'autre, avec juste le retard d'un paquet ; ce retard se trouve seul, et se résorbe doucement s'il devient trop grand.
+   */
+  relire(n, duree) {
+    const F = this.file; if (!F.length) return; const fin = F[F.length - 1].t;
+    if (this.ici < 0 || fin - this.ici > 0.5 || this.ici > fin + 0.5) { this.ici = fin - 0.02; this.creux = 1; this.vus = 0; this.allure = 1; }
+    this.ici = Math.min(fin, this.ici + duree * this.allure); this.creux = Math.min(this.creux, fin - this.ici); this.vus += duree;
+    if (this.vus > 0.6) { this.allure = this.creux > 0.02 ? 1.04 : 1; this.creux = 1; this.vus = 0; }
+    while (F.length > 1 && F[1].t <= this.ici) F.shift();
+    const a = F[0], b = F[1] || a, u = b.t > a.t ? Math.max(0, Math.min(1, (this.ici - a.t) / (b.t - a.t))) : 1, entre = (k) => a[k] + (b[k] - a[k]) * u;
+    this.resteRpm = n; this.penteRpm = (entre("rpm") - this.targetRpm) / n; this.targetCharge = entre("charge"); this.targetVitesse = entre("vitesse"); this.targetDecel = entre("decel");
+    while (this.pops.length && this.pops[0].t <= this.ici) this.declencherPop(this.pops.shift().force || 0.75);
   }
   alea() {
     let x = this.seed | 0;
@@ -1285,7 +1299,7 @@ class B3dMoteurProcessor extends AudioWorkletProcessor {
     const kDrop = (p.chute || 16) / sr;
     const TWO_PI = 6.2831853;
 
-    this.depuis += out.length;
+    this.relire(out.length, out.length / sr);
     for (let s = 0; s < out.length; s++) {
       if (this.resteRpm > 0) { this.targetRpm += this.penteRpm; this.resteRpm--; }
       this.rpm += (this.targetRpm - this.rpm) * kSmooth;

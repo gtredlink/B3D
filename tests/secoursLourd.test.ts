@@ -32,7 +32,7 @@ function derouler(q: ReturnType<typeof lourd>, max = 420) {
   while (t < max && (t < 4 || q.s.scenes.length)) {
     q.pas(); t += DT; sienne ??= q.s.scenes[0] ?? null; presents = Math.max(presents, q.s.camions.length); cones = Math.max(cones, q.s.scenes[0]?.cones.length ?? 0); triangle ||= Boolean(q.s.scenes[0]?.triangle);
     for (const c of q.s.camions) { if (c.posee && !vus.has(c)) { vus.add(c); assert.ok(Math.hypot(c.corps.x - q.j.x, c.corps.z - q.j.z) > 120, `${c.service} apparu sous les yeux du joueur`); } if (c.scene !== sienne) continue; if (c.etat !== "route" && !arrive.has(c)) arrive.set(c, t); if (c.etat === "repart" && !part.has(c)) part.set(c, t); }
-    for (const c of q.s.sirenes) assert.ok(c.etat === "route" && c.service !== "depanneuse" && c.service !== "voirie" && c.service !== "patrouille", `sirène de ${c.service} (${c.etat})`);
+    for (const c of q.s.sirenes) assert.ok(c.etat === "route" && c.attente < 2.5 && c.arret - c.s > 25 && c.service !== "depanneuse" && c.service !== "voirie" && c.service !== "patrouille", `sirène de ${c.service} (${c.etat})`);
     q.t.usagers.forEach((o: any, i: number) => { if (o.libre || Math.hypot(o.x - q.p.x, o.z - q.p.z) > 120) { arret.delete(i); return; } const m = o.vit < 0.4 ? (arret.get(i) ?? 0) + DT : 0; arret.set(i, m); pire = Math.max(pire, m); });
   }
   const quand = (s: Service, m = arrive) => [...m].filter(([c]) => c.service === s).map(([, x]) => x); return { t, arrive: quand, part: (s: Service) => quand(s, part), presents, cones, triangle, pire };

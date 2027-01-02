@@ -167,7 +167,7 @@ export class SecoursReels {
   /** Accidents à signaler sur la carte et au guidage : l'épave attend encore les secours. */
   get signales(): Scene[] { return this.scenes.filter((s) => s.horloge > 8 && s.dossiers.some((d) => d.palier !== "leger")); }
   /** Ceux qu'on entend venir, même pris dans une file ; coincé trop longtemps, il laisse la file s'écouler. */
-  get sirenes(): Engin[] { return this.camions.filter((c) => c.posee && c.attente < 20 && signaux(c.service, c.etat === "route", 1).sirene); }
+  get sirenes(): Engin[] { return this.camions.filter((c) => c.posee && c.attente < 2.5 && c.arret - c.s > 25 && signaux(c.service, c.etat === "route", 1).sirene); }
   /** Ceux devant qui les usagers se rangent : sirènes, et dépanneuse ou voirie à l'approche quand la police ou la patrouille règle la circulation, ou qu'elles attendent depuis longtemps. */
   get prioritaires(): Engin[] { return this.camions.filter((c) => c.posee && c.attente < 20 && this.prioritaire(c)); }
   private prioritaire(c: Engin) { return c.etat === "route" && !this.lieu.circuit && (signaux(c.service, true, 1).sirene || (c.arret - c.s < 260 && (c.remonte || this.camions.some((q) => q.scene === c.scene && q.posee && q.etat === "poste")))); }

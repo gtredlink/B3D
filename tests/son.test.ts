@@ -4,6 +4,7 @@
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Enchainement } from "../src/audio/enchainement.ts";
 import { CODE_WORKLET, presence, profilPourVehicule, SyntheMoteur } from "../src/audio/moteurDsp.ts";
 import { filtreHabitacle, isolation } from "../src/audio/habitacle.ts";
 import { voixDe, siffleTurbo, souffleTurbo, voixTurbo } from "../src/audio/voix.ts";
@@ -577,5 +578,30 @@ test("monos et bicylindres de moto : la secousse pour siège vibrant ne change r
       return [haut, bas].map((e) => 10 * Math.log10(e)); };
     const [h, b] = mesure(p), [h0, b0] = mesure({ ...p, basse: p.basse! / 1.5 });
     assert.ok(Math.abs(h - h0) < 0.6, `${id} : ${(h - h0).toFixed(2)} dB dans l'audible`); assert.ok(b - b0 > 0.6 && b - b0 < 4, `${id} : ${(b - b0).toFixed(2)} dB dans la selle`);
+  }
+});
+
+test("régime entendu : aucune marche, quelle que soit la réserve de son du navigateur", () => {
+  // Le navigateur calcule le son par paquets de 10 à 130 ms : les messages reçus entre deux paquets arrivent tous ensemble.
+  let P: any; const SR = 48000; new Function("AudioWorkletProcessor", "sampleRate", "registerProcessor", CODE_WORKLET)(class { port = { postMessage() {} } as any; }, SR, (n: string, c: unknown) => { if (n === "b3d-moteur") P = c; });
+  const regime = (t: number) => 4200 - 2200 * Math.cos(t * 4), pente = (2200 * 4 * 128) / SR;
+  for (const ms of [10, 70, 130]) {
+    const w = new P(), B = Math.ceil((ms * SR) / 1000 / 128), o = [[new Float32Array(128)]]; w.port.onmessage({ data: { type: "profil", profil: profilPourVehicule("s16", "i4", "voiture") } });
+    let t = 0, image = 0, avant = NaN, pire = 0, retard = 0;
+    while (t < 3) {
+      for (; image <= t; image += 1 / 60) w.port.onmessage({ data: { type: "etat", t: image, rpm: regime(image), charge: 0.8, rupteur: 7000, vitesse: 20, decel: 0 } });
+      for (let k = 0; k < B; k++) { w.process([], o); if (t > 1) pire = Math.max(pire, Math.abs(w.rpm - avant)); avant = w.rpm; }
+      t += (B * 128) / SR; if (t > 1) retard = Math.max(retard, t - w.ici);
+    }
+    assert.ok(pire < pente * 1.25, `${ms} ms : marche de ${pire.toFixed(1)} tr/min pour ${pente.toFixed(1)}`); assert.ok(retard < (2 * ms) / 1000 + 0.06, `${ms} ms : en retard de ${retard.toFixed(3)} s`);
+  }
+});
+
+test("passage à l'embrayage : le régime entendu glisse, les gaz s'effacent et reviennent, puis tout rejoint le moteur", () => {
+  for (const [de, a] of [[5300, 2900], [1650, 2030], [6800, 4900]]) {
+    const e = new Enchainement(), dt = 1 / 60; for (let i = 0; i < 20; i++) e.suivre(dt, 1, de); e.declencher(de > a);
+    let avant = de, pire = 0, creux = 1, saut = 0, c0 = de > a ? 1 : 0;
+    for (let i = 0; i < 60; i++) { const vrai = a + (de - a) * Math.exp(-i / 2), r = e.suivre(dt, de > a ? 1 : 0, vrai); pire = Math.max(pire, Math.abs(r.tours - avant)); saut = Math.max(saut, Math.abs(r.charge - c0)); creux = Math.min(creux, r.charge); avant = r.tours; c0 = r.charge; if (i > 40) assert.ok(Math.abs(r.tours - vrai) < 1 && r.charge === (de > a ? 1 : 0), "retour au moteur"); }
+    assert.ok(pire < Math.abs(de - a) * 0.14, `${de} → ${a} : marche de ${pire.toFixed(0)} tr/min`); assert.ok(saut < 0.3, `gaz : ${saut.toFixed(2)}`); if (de > a) assert.ok(creux < 0.3);
   }
 });

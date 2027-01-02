@@ -179,6 +179,8 @@ test("exclusion par l'hôte : tous cessent de voir le joueur ; venue d'un autre,
 test("rejoindre un joueur : derrière lui, jamais sur un autre ni sur un obstacle, même étage ; rien si tout est pris", () => {
   const route = (y = 0) => ({ recaler: (x: number, z: number) => ({ x: 2, z, cap: 0, y }), autour: () => [] }), q = { x: 2, y: 0, z: 0, cap: 0 };
   const d = placePres(q, route(), [q], 2.2)!; assert.ok(d.z > 12 && d.z < 16, `derrière : ${d.z}`);
+  // Neuf joueurs qui arrivent au même instant, sans se voir : neuf places distinctes.
+  const l = Array.from({ length: 9 }, (_, k) => placePres(q, route(), [q], 2.2, k)!); for (const [i, m] of l.entries()) for (const n of l.slice(i + 1)) assert.ok(Math.hypot(m.x - n.x, m.z - n.z) > 5, `l'un sur l'autre : ${m.z} et ${n.z}`);
   const e = placePres(q, route(), [q, { x: 2, z: 14 }], 2.2)!; assert.ok(Math.abs(e.z - 14) >= 7 && e.z > 0);
   assert.equal(placePres(q, route(9), [q], 2.2), null, "tablier au-dessus"); assert.equal(placePres(q, { recaler: () => ({ x: 2, z: 14, cap: 0 }), autour: () => [] }, [q, { x: 2, z: 14 }], 2.2), null);
 });
