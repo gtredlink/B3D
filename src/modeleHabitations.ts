@@ -145,8 +145,8 @@ export class Silhouettes {
     for (const f of C.fermes) { const p = f.style === "pierre", ch = f.style === "chalet"; V([6, 14, -20, -11], 5.3, "u", 2.9, f.fond, p ? 0xcdbf9f : ch ? 0xa9794e : 0xefe6d2, ch ? 0x5a4a40 : p ? 0x6a6f78 : 0xa9553b, f); V([27.4, 39.5, -13, 6], 5.2, "u", 4.2, f.fond, p ? 0xb8a988 : ch ? 0x8a6242 : 0xb23a2e, p ? 0x8a5a44 : ch ? 0x54453c : 0x59606a, f); }
     const prisme = new THREE.BufferGeometry(), A = [-0.5, 0, -0.5], B = [0.5, 0, -0.5], D = [0.5, 0, 0.5], E = [-0.5, 0, 0.5], F = [0, 1, -0.5], G = [0, 1, 0.5];
     prisme.setAttribute("position", new THREE.Float32BufferAttribute([A, G, F, A, E, G, B, F, G, B, G, D, A, F, B, E, D, G].flat(), 3)); prisme.computeVertexNormals();
-    const n = this.lots.length, faire = (g: THREE.BufferGeometry, c: number[]) => { const im = new THREE.InstancedMesh(g, toon({ roughness: 0.9, metalness: 0 }), Math.max(1, n)), t = new THREE.Color(); im.count = n; c.forEach((h, i) => im.setColorAt(i, t.setHex(h))); im.frustumCulled = false; this.groupe.add(im); return im; };
-    this.montre = new Uint8Array(n).fill(2); this.boites = faire(new THREE.BoxGeometry(1, 1, 1), cm); this.toits = faire(prisme, ct);
+    const n = this.lots.length, faire = (g: THREE.BufferGeometry, c: number[], map: THREE.Texture | null = null) => { const im = new THREE.InstancedMesh(g, toon({ roughness: 0.9, metalness: 0, map }), Math.max(1, n)), t = new THREE.Color(); im.count = n; c.forEach((h, i) => im.setColorAt(i, t.setHex(h))); im.frustumCulled = false; this.groupe.add(im); return im; };
+    this.montre = new Uint8Array(n).fill(2); this.boites = faire(new THREE.BoxGeometry(1, 1, 1), cm, ouvertures()); this.toits = faire(prisme, ct);
   }
   /** Montre ce qui n'est pas encore dessiné en détail, jusqu'à `VUE_LOIN`. */
   suivre(x: number, z: number, detail: (site: object) => boolean) {
@@ -156,6 +156,12 @@ export class Silhouettes {
   }
 }
 const NUL = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Murs des maisons vues de loin : deux rangs de fenêtres, une porte sur quatre en bas. Une petite image pour toutes ; sans elle, ce sont des boîtes blanches. */
+function ouvertures() {
+  const L = 64, H = 32, d = new Uint8Array(L * H * 4).fill(255), trou = (x0: number, x1: number, y0: number, y1: number) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) d.set([74, 84, 98], (y * L + x) * 4); };
+  for (let k = 0; k < 4; k++) { const x = 5 + k * 16; trou(x, x + 6, 20, 27); if (k === 1) trou(x, x + 6, 3, 14); else trou(x, x + 6, 7, 14); }
+  const t = new THREE.DataTexture(d, L, H); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 
 export const construireMaison = (q: Maison, carte: Carte) => finir(etapesMaison(q, carte));
 export const construireChemin = (c: Chemin, carte: Carte) => finir(etapesChemin(c, carte));

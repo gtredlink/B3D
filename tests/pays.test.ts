@@ -35,7 +35,7 @@ test("pays : les comptes couvrent tout le genre affiché, sans pays vide", () =>
     for (const [p, n] of comptes) { assert.ok(n > 0); assert.equal(filtrer(genre, l, { pays: p }).length, n); }
   }
   assert.ok(!compterPays("voiture", VOITURES).some(([p]) => p === "Inde"));
-  assert.deepEqual(filtrer("moto", MOTOS, { pays: "France" }).map((m) => m.id), ["butor500"]);
+  assert.deepEqual(filtrer("moto", MOTOS, { pays: "France" }).map((m) => m.id), ["butor500", "burle_rs", "burle_cr", "burle_sc", "burle_ss", "burle_mn", "burle_gn"]);
 });
 
 test("pays : filtrage combiné avec catégorie, marque et recherche", () => {

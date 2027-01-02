@@ -82,4 +82,7 @@ ${lignes.join("\n")}
 };
 `);
 
-process.exit(spawnSync(process.execPath, [new URL(import.meta.url).pathname, "chemins"], { stdio: "inherit" }).status ?? 1);
+const suite = spawnSync(process.execPath, [new URL(import.meta.url).pathname, "chemins"], { stdio: "inherit" }).status ?? 1;
+// Fichiers réécrits : la mention de licence revient en tête.
+if (!suite) spawnSync(process.execPath, [new URL("./entetes.ts", import.meta.url).pathname, "--ecrire"], { stdio: "inherit" });
+process.exit(suite);

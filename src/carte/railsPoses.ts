@@ -6,7 +6,7 @@
 import type { RailsPoses } from "./mondeProcedural.ts";
 
 export const RAILS_POSES: Record<string, RailsPoses> = {
-  azur: { empreinte: "695:1956644344", plages: {
+  azur: { empreinte: "695:546611066", plages: {
     "a1-viaduc-o": [[62,67],[62,67]],
     "a1-viaduc-e": [[0,5],[0,5]],
     "liaison-canyon-col": [[],[3,10]],

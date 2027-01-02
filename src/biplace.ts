@@ -18,7 +18,7 @@ const SEULES = ["bobber", "cafe", "enduro"];
 const POIDS_SM = 125;
 
 export function deuxPlaces(G: Gabarit): boolean {
-  return !G.rigide && !SEULES.includes(G.variante) && !(G.genre === "sm" && G.f.masse < POIDS_SM) && G.zQ - G.bassin[1] >= SELLE_DUO;
+  return !G.rigide && !SEULES.includes(G.variante) && !/café racer|tout-terrain/i.test(G.f.categorie) && !(G.genre === "sm" && G.f.masse < POIDS_SM) && G.zQ - G.bassin[1] >= SELLE_DUO;
 }
 const connues = new Map<string, boolean>();
 /** Passagers admis : 0 ou 1. */

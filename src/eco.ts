@@ -9,7 +9,7 @@ import type { Vehicule } from "./physique/vehicule.ts";
 /** kWh d'électricité comptés comme un litre d'essence, pour juger tous les véhicules dans la même unité. */
 export const KWH_PAR_LITRE = 4;
 /** Marge sur un trajet tranquille : carrefours, giratoires et ralentissements de la circulation, que personne n'évite. */
-const MARGE = 1.8;
+const MARGE = 1.85;
 /** Une moto relance et ralentit à moindre frais : la même marge offrirait le bonus aux plus sobres, gaz en grand. */
 const MARGE_MOTO = 1.55;
 /** Travail aux roues tiré d'un litre, kWh. */

@@ -30,6 +30,8 @@ Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit ch
 - Plages et villes plus vivantes : serviettes, transats et châteaux de sable occupés dès le matin, promeneurs et familles main dans la main au bord de l'eau ; en ville, les passants se retrouvent en petits groupes près de vous et devant les commerces. Plus aucun parasol ni serviette dans l'eau. L'image n'est pas plus lourde pour autant.
 - Lieux réels (exploration, région de l'Eifel, abords des circuits) : plus aucun bâtiment tout blanc. Chaque façade a ses fenêtres, sa porte et son pied de mur en pierre, pignons et arrière compris ; hangars, granges, garages, magasins, écoles et églises se reconnaissent. Dans l'Eifel, colombages sur les quatre côtés, pignons d'ardoise et enduits de teintes variées.
 - Circulation, petits chocs : effleuré, le conducteur ralentit à peine et continue. Tôle touchée, il se range, met ses feux de détresse, descend regarder les dégâts, remonte et repart quand la voie est libre ; si deux voitures se sont touchées, les deux conducteurs se parlent un instant. Un motard regarde et repart. Personne ne descend sur une voie rapide, et un accident grave se passe comme avant.
+- Maisons et fermes vues de loin : fenêtres et porte, au lieu de murs nus ; l'arrière des hangars a aussi les siennes.
+- Défi éco : la marge couvre désormais tout le catalogue, électriques comprises.
 
 ## 0.1.84 (1 janvier 2027)
 

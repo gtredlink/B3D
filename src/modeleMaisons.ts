@@ -69,6 +69,10 @@ export function dessinerMaison(b: BatimentMonde, carte: Carte): PiecesMaison {
     const l = Math.min(6.4, W * 0.45), h = Math.min(4.6, H * 0.66); plaque(a, 0, 0, h / 2, l + 0.4, h + 0.2, METAL, 0.03); for (let i = 0; i < 4; i++) plaque(a, 0, -l / 2 + (l * (i + 0.5)) / 4, h / 2, l / 4 - 0.08, h - 0.05, i % 2 ? 0x7f95a6 : 0x8aa0b1, 0.05);
     barre(0, 0, h + 0.2, l * 1.7, 0.16, 0.2, METAL); const t = -hw + 1.7; plaque(a, 0, t, 1.05, 1.1, 2.1, 0x3f5a73, 0.04); a.boite([0.5, 0.16, 0.2], [t, 2.5, hd + 0.1], 0xe9e4d2);
     for (const f of [2, 3]) for (let i = 0, n = Math.max(2, Math.round(D / 5)); i < n; i++) { const ou = (g + i * 7 + f) % 3 ? a : v; if (ou === v) vitres++; plaque(ou, f, -hd + (D * (i + 0.5)) / n, H - 1.1, D / n - 0.9, 0.9, ou === v ? 0x8fa6b5 : 0xa9bcc6, 0.03); }
+    // Arrière : même bandeau, une porte sectionnelle plus petite et sa porte de service ; sans cela, un grand mur gris nu borde la route
+    for (let i = 0, n = Math.max(2, Math.round(W / 5)); i < n; i++) plaque(a, 1, -hw + (W * (i + 0.5)) / n, H - 1.1, W / n - 0.9, 0.9, 0xa9bcc6, 0.03);
+    const la = Math.min(3.6, W * 0.3), ha = Math.min(3.4, H * 0.55), ta = W * (g % 2 ? 0.2 : -0.2); plaque(a, 1, ta, ha / 2, la + 0.3, ha + 0.15, METAL, 0.03); for (let i = 0; i < 4; i++) plaque(a, 1, ta, (ha * (i + 0.5)) / 4, la, ha / 4 - 0.07, i % 2 ? 0x7f95a6 : 0x8aa0b1, 0.05);
+    plaque(a, 1, -ta * 1.6, 1.05, 1.1, 2.1, 0x3f5a73, 0.04); for (const f of [1, 2, 3]) plaque(a, f, 0, 0.45, (f < 2 ? W : D) - 0.1, 0.5, 0x8d9296, 0.015);
   } else {
     const volet = refuge ? 0x8f3f34 : VOLETS[g % 6], etages = H >= 5.7 ? 2 : 1, hautF = 1.35, yRdc = 1.55, yEt = H - 1.35, porte = W > 11 && g % 3 === 0 ? -W * 0.18 : 0;
     const fenetre = (f: number, t: number, y: number, n: number, simple = false) => {
