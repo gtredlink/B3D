@@ -679,7 +679,8 @@ test("terres lointaines : l'ancienne grande carte y est au complet et à l'ident
   }
   for (const k of ["batiments", "arbres"] as const) { const l = new Set((b[k] as object[]).map((x) => JSON.stringify(x))); assert.ok((a[k] as object[]).every((x) => l.has(JSON.stringify(x))), k); }
   const ca = construireCarteMonde(a, () => false), cb = construireCarteMonde(b, () => false);
-  assert.deepEqual(b.routes.slice(0, 96), a.routes, "routes, aires et trottoirs compris");
+  // Un pont s'ouvre là où une nouvelle route le rejoint : ses murets peuvent changer, lui non.
+  const ponts = (l: typeof a.routes) => l.map((r) => ({ ...r, parapetOuvert: undefined })); assert.deepEqual(ponts(b.routes.slice(0, 96)), ponts(a.routes), "routes, aires et trottoirs compris");
   for (const r of a.routes) for (let i = 0; i < r.points.length; i += 2) for (const d of [-r.largeur / 2, 0, r.largeur / 2]) {
     const p = r.points[i], x = p.x - p.tz * d, z = p.z + p.tx * d, e = Math.abs(ca.hauteurSol(x, z, p.y + 1) - cb.hauteurSol(x, z, p.y + 1));
     assert.ok(e < 0.01, `${r.id} s=${p.s.toFixed(0)} : sol à ${e.toFixed(3)} m`);
