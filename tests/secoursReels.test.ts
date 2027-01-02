@@ -59,6 +59,8 @@ for (const [nom, n] of [["ville2-o", 1], ["vallee-no-a1", 2]] as const) test(`se
   let notre: unknown = null; while (t < 400 && (t < 4 || q.s.scenes.includes(notre as never))) {
     q.pas(); t += DT; notre ??= q.s.scenes[0] ?? null; presents = Math.max(presents, q.s.camions.filter((c) => c.etat !== "repart" && c.service === "depanneuse").length); if (q.s.scenes[0]?.triangle) vu = true;
     if (t < 110) for (const o of q.es) assert.ok(o.libre > 0, "l'épave attend sa dépanneuse");
+    // Elle recule et charge en pleine voie : personne ne doit pouvoir se glisser à côté.
+    if (q.s.camions.some((c) => c.posee && c.service === "depanneuse" && ["recule", "plateau", "treuil", "arrime"].includes(c.etat))) assert.ok(new Set(q.s.lignes.map((l) => l.sens)).size === 2, "circulation arrêtée dans les deux sens pendant la manœuvre");
     for (const c of q.s.posees) if (c.depuis < 0.1 && c.etat === "route") assert.ok(Math.hypot(c.corps.x - q.j.x, c.corps.z - q.j.z) > 120, "apparue sous les yeux du joueur");
     q.t.usagers.forEach((o: any, i: number) => { if (o.libre || Math.hypot(o.x - q.p.x, o.z - q.p.z) > 120) { arret.delete(i); return; } const m = o.vit < 0.4 ? (arret.get(i) ?? 0) + DT : 0; arret.set(i, m); pire = Math.max(pire, m); });
   }

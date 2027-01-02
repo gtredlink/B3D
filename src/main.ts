@@ -4056,26 +4056,32 @@ type Onglet = keyof typeof ONGLETS;
 let onglet: Onglet = Object.hasOwn(ONGLETS, lus.onglet) ? lus.onglet : "monde";
 /** Écran d'accueil du menu (Solo, Multijoueur, Réglages), choix du mode, puis la page du mode : le jeu et les réglages ont des onglets, l'exploration non. */
 type Page = "accueil" | "solo" | "multi" | "jeu" | "explo" | "reglages";
-let page: Page = "accueil", /** Lieu réel cherché pour y jouer à plusieurs. */ exploMulti = false;
-const AVANT: Record<Page, Page> = { accueil: "accueil", solo: "accueil", multi: "accueil", jeu: "solo", explo: "solo", reglages: "accueil" }, pageAvant = (): Page => (page === "explo" && exploMulti ? "multi" : AVANT[page]);
+let page: Page = "accueil", /** Lieu réel cherché pour y jouer à plusieurs. */ exploMulti = false, /** Réglages ouverts depuis la partie en cours : « Retour » y ramène. */ reglagesDuJeu = false;
+const AVANT: Record<Page, Page> = { accueil: "accueil", solo: "accueil", multi: "accueil", jeu: "accueil", explo: "solo", reglages: "accueil" }, pageAvant = (): Page => (page === "explo" && exploMulti ? "multi" : page === "reglages" && reglagesDuJeu ? "jeu" : AVANT[page]);
 const PAGE_DE = (o: Onglet): Page => (o === "monde" || o === "jouer" || o === "partie" ? "jeu" : "reglages");
 const dernierOnglet: Record<"jeu" | "reglages", Onglet> = { jeu: "monde", reglages: "conduite" }; if (PAGE_DE(onglet) === "reglages") dernierOnglet.reglages = onglet;
 /** Pendant une épreuve, le véhicule, le monde et la partie sont fixés. */
 const ongletsVisibles = () => (Object.keys(ONGLETS) as Onglet[]).filter((o) => PAGE_DE(o) === page && (!epreuve || page !== "jeu"));
 function allerPage(p: Page) {
-  if (p !== "explo") exploMulti = false; page = p; if (p === "jeu" || p === "reglages") onglet = dernierOnglet[p]; menu(); ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
-  if (entrees.auPad || document.activeElement === document.body) (p === "solo" || p === "multi" ? $("entrees-menu").querySelector<HTMLElement>("[aria-current], button") : p === "explo" ? $("menu-retour") : p === "accueil" ? $("rouler").hidden ? $("entrees-menu").querySelector("button") : $("rouler") : $("onglets").querySelector<HTMLElement>('[aria-selected="true"]'))?.focus();
+  if (p !== "explo") exploMulti = false; reglagesDuJeu = p === "reglages" && page === "jeu"; page = p; if (p === "jeu" || p === "reglages") onglet = dernierOnglet[p]; menu(); ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
+  if (entrees.auPad || document.activeElement === document.body) (p === "solo" || p === "multi" ? $("entrees-menu").querySelector<HTMLElement>("[aria-current], button:not(:disabled)") : p === "explo" ? $("menu-retour") : p === "accueil" ? $("rouler").hidden ? $("entrees-menu").querySelector("button") : $("rouler") : $("onglets").querySelector<HTMLElement>('[aria-selected="true"]'))?.focus();
 }
 /** Entrée « Carrière » ou « Bac à sable » : change de mode s'il le faut, puis en montre la page. */
 function entrerMode(m: Mode) { changerMode(m); if (m === "carriere" && !garageStore.parc.length && !garageStore.inconnus.length) { menu(); ouvrirCampagne(); } else allerPage("jeu"); }
+/** Une carrière attend-elle d'être reprise, même depuis le bac à sable ? */
+function carriereGardee(): boolean {
+  if (mode === "carriere") return garageStore.parc.length > 0;
+  try { return (JSON.parse(stockage?.getItem(CLE_GARAGE) ?? "{}").possedes?.length ?? 0) > 0; } catch { return false; }
+}
 type Entree = [nom: string, dit: string, marque: string, ici: boolean, f: (() => void) | null];
 function montrerAccueilMenu() {
   const chezSoi = page === "accueil", choix = chezSoi || page === "solo" || page === "multi", neuf = sansVehicule();
   $("menu").dataset.page = page; $("menu").classList.toggle("neuf", neuf); $("menu").classList.toggle("en-epreuve", Boolean(epreuve)); $("menu-accueil").hidden = !choix; $("menu-exploration").hidden = page !== "explo"; $("explo-multi").hidden = !exploMulti; $("menu-retour").hidden = chezSoi; $("menu-retour").textContent = pageAvant() === "accueil" ? "‹ Menu principal" : "‹ Retour"; $("onglets").hidden = page !== "jeu" && page !== "reglages";
-  if (!choix) return; $("vehicules").hidden = !chezSoi;
+  if (!choix) return;
   const enSalle = multi.phase === "partie", L: Entree[] = [
     ...((epreuve ? [] : page === "solo" ? [
-      ["Carrière", "Missions, argent, véhicules à gagner", "", mode === "carriere" && !neuf, () => entrerMode("carriere")],
+      ["Carrière", carriereGardee() ? "Reprendre où vous en étiez" : "Missions, argent, véhicules à gagner", "", mode === "carriere" && !neuf, () => entrerMode("carriere")],
+      ...(carriereGardee() ? [["Nouvelle carrière", "Repartir de zéro", "", false, () => { changerMode("carriere"); menu(); ouvrirCampagne(); }] as Entree] : []),
       ["Bac à sable", "Conduite libre, tout est débloqué", "", mode === "bac" && !enSalle && !enExploration, () => entrerMode("bac")],
       ["Exploration", "Un vrai lieu de votre choix, routes et relief compris", "Bêta", enExploration && !enSalle, () => { enBac(); allerPage("explo"); }],
     ] : page === "multi" ? [
@@ -4094,6 +4100,7 @@ function montrerAccueilMenu() {
   }));
 }
 $("menu-retour").onclick = () => allerPage(pageAvant());
+$("ouvrir-reglages").onclick = () => allerPage("reglages"); $("ouvrir-multi-menu").onclick = () => ouvrirMulti();
 function changerOnglet(o: Onglet) {
   onglet = o; page = PAGE_DE(o); dernierOnglet[page as "jeu" | "reglages"] = o; garder(); montrerAccueilMenu(); montrerOnglet();
   ($("menu").querySelector(".panneau") as HTMLElement).scrollTop = 0;
@@ -4378,7 +4385,7 @@ void navigator.storage?.persist?.().catch(() => {});
 
 /** Récapitulatif de la carrière en cours, sous le choix du mode. */
 function montrerBilan() {
-  const boite = $("bilan-partie"); boite.hidden = mode !== "carriere" || !garageStore.parc.length; $("bilan-court").hidden = boite.hidden || page !== "accueil"; if (boite.hidden) return;
+  const boite = $("bilan-partie"); boite.hidden = mode !== "carriere" || !garageStore.parc.length; if (boite.hidden) return;
   const c = garageStore.carriere, b = bilanCarriere(), q = garageStore.permis, mien = retour ? null : v, km = (x: number) => `${Math.round(x).toLocaleString("fr-FR")} km`;
   const L: [string, string][] = [
     ["Argent en poche", euros(garageStore.credits)], ["Jours de jeu", String(c.jours + 1)],
@@ -4390,7 +4397,7 @@ function montrerBilan() {
     ...(policeActive || radarsFixes || voituresRadar ? [["Points de permis", `${q.points} sur ${q.max}`] as [string, string]] : []),
   ];
   const fiches = (l: [string, string][]) => l.map(([nom, valeur]) => { const d = document.createElement("div"), t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = nom; x.textContent = valeur; d.append(t, x); return d; });
-  boite.replaceChildren(...fiches(L)); const court = $("bilan-court"); court.hidden = false; court.replaceChildren(...fiches(L.filter(([n]) => ["Argent en poche", "Jours de jeu", "Missions", "Objectifs"].includes(n))));
+  boite.replaceChildren(...fiches(L));
 }
 
 /** Petits dessins des cartes sans tracé fermé. */
@@ -4408,7 +4415,8 @@ function menu() {
   if (effacementAConfirmer) { effacementAConfirmer = false; montrerSauvegarde(); } // le texte lu ne vaut que pour le mode où on l'a lu
   $("epreuve-recommencer").hidden = $("epreuve-quitter").hidden = !epreuve;
   { const a = atelierDuMenu(); $("ouvrir-garage-menu").hidden = !a; if (a) $("ouvrir-garage-menu").textContent = a.nom; } $("ouvrir-livraisons-menu").hidden = epreuve !== null; $("ouvrir-livraisons-menu").textContent = circuitIci() ? "Épreuves" : "Missions et épreuves (L)"; $("bloc-circulation").hidden = Boolean(carteActive.circuit?.karting); $("bloc-pilotes").hidden = pilotesPiste === null || epreuve !== null; if (!carteActive.circuit?.karting) $("bloc-karts").hidden = true;
-  $("rouler").textContent = epreuve || aRoule ? "Reprendre" : "Rouler"; $("rouler").hidden = sansVehicule();
+  $("rouler").textContent = epreuve || aRoule ? "Reprendre" : page === "accueil" ? "Continuer" : "Rouler"; $("rouler").hidden = sansVehicule(); $("ouvrir-multi-menu").hidden = multi.phase !== "partie";
+  if (page === "accueil" && !epreuve) { const s = document.createElement("small"); s.append(balise("span", multi.phase === "partie" ? "Multijoueur" : mode === "bac" ? enExploration ? "Exploration" : "Bac à sable" : "Carrière"), " • ", balise("span", carteActive.nom), ` • ${v.fiche.nom}`); $("rouler").append(s); } // ce que l'on reprend
   $("mode-info").textContent = MODES[mode][1]; montrerBilan();
   $("bloc-argent").hidden = mode === "bac";
   const km = (carteActive.longueurTotale / 1000).toFixed(1).replace(".", ",");
@@ -4459,12 +4467,12 @@ function menu() {
     volet.className = "plus"; volet.open = circuitsOuverts ?? Boolean(ici); volet.ontoggle = () => { circuitsOuverts = volet.open; }; volet.append(t, liste); rang.className = "rang-circuits"; rang.append(volet);
   }
   $("cartes").replaceChildren(
-    ...reel,
-    ...MONDES_PRETS.map((m) => fiche(m.nom, "Monde ouvert : ville, montagne, autoroute, plages, missions", DESSINS.ile, carteActive.id === m.id, () => {
+    ...MONDES_PRETS.map((m) => fiche(m.nom, "L'île principale du jeu : ville, montagne, autoroute, plages, missions", DESSINS.ile, carteActive.id === m.id, () => {
       if (carteActive.id === m.id) return dire(`Vous êtes déjà sur ${m.nom}`);
       if (sejour) { rentrerSurIle(); return; }
       sauverPositionCourante(); activerMonde(m.graine, m.id, m.nom, { reprendrePos: true });
-    })),
+    }, "principale")),
+    ...reel,
     ...(mode === "bac" ? [fiche("Eifel et sa région", "Le circuit et 1 600 km² de routes autour • Essai", `<path d="${SILHOUETTES.eifel.d}"/>`, carteActive.id === ID_REGION, () => { if (carteActive.id === ID_REGION) return dire(`Vous êtes déjà sur ${carteActive.nom}`); void ouvrirExploration().then((x) => x.explorerRegion(multi.actif ? null : undefined)); })] : []),
     ...(mode === "carriere" ? [fiche("Circuits", "Journées payantes, chronos et épreuves", `<path d="${SILHOUETTES.vermandois.d}"/>`, sejour !== null, () => { if (sejour) dire(`Vous êtes déjà sur ${carteActive.nom}`); else allerAuCircuit(); })] : []),
     fiche("Piste d'essai", `Essais et réglages • ${km1(LONGUEUR)}`, DESSINS.piste, carteActive.estPiste, () => { if (sejour) reprendreGrandeCarte(); activerPiste(); }),
@@ -4527,7 +4535,6 @@ function menu() {
   $("argent").replaceChildren(...(Object.keys(DIFFICULTES) as Difficulte[]).map((d) => bouton(DIFFICULTES[d].nom, difficulte === d, () => { difficulte = d; reglesChangees(); garder(); })));
   $("perso").hidden = difficulte !== "libre"; if (difficulte === "libre") $("perso").replaceChildren(...champsPerso(() => { reglesChangees(); garder(); menu(); }));
   $("bloc-assurance").hidden = !regles().assurance; $("bloc-boitier").hidden = $("bloc-police").hidden = mode !== "carriere"; menuSecours(); if (mode === "carriere") menuPermis();
-  $("nouvelle-partie").onclick = () => ouvrirCampagne();
   $("argent-info").textContent = `Vous avez ${euros(garageStore.credits)}. ${DIFFICULTES[difficulte].dire}`;
   $("usures").replaceChildren(...(Object.keys(ECHELLES) as Echelle[]).map((k) => bouton(ECHELLES[k].nom, k === echelleUsure, () => { echelleUsure = k; garder(); })));
   $("usures").hidden = mode !== "carriere";
@@ -4692,7 +4699,7 @@ let aRoule = false;
 function mettrePause(val: boolean) {
   if (!val && chargement) return dire("Chargement de la carte…", 30);
   const taxi = garageStore.perte !== null && !epave.absent; // ouvrir le menu juste après le choc mène tout de suite à l'hôpital
-  if (val && !pause) { menuOuvertA = performance.now(); page = "accueil"; }
+  if (val && !pause) { menuOuvertA = performance.now(); page = "accueil"; if (aRoule && !epreuve && !sansVehicule()) { page = "jeu"; onglet = dernierOnglet.jeu; } } // en pleine partie : sa page, pas l'accueil
   if (!val) aRoule = true;
   pause = val;
   if (val) {
@@ -5141,8 +5148,8 @@ function naviguerManette() {
   const g = entrees.geste, p = panneauOuvert();
   if (g && !p && session.ouvert) { if (g.retour) session.ouvrir(false); else naviguer(session.el, g); return; }
   if (!g || !p) return;
-  if (g.onglet && p.id === "menu" && page !== "accueil") { const l = ongletsVisibles(); changerOnglet(l[(l.indexOf(onglet) + g.onglet + l.length) % l.length]); }
-  if (g.retour) { if (p.id !== "menu") agir("menu"); else if (page !== "accueil") allerPage(pageAvant()); else if (!sansVehicule()) mettrePause(false); }
+  if (g.onglet && p.id === "menu" && (page === "jeu" || page === "reglages")) { const l = ongletsVisibles(); changerOnglet(l[(l.indexOf(onglet) + g.onglet + l.length) % l.length]); $("onglets").querySelector<HTMLElement>('[aria-selected="true"]')?.focus(); }
+  if (g.retour) { if (p.id !== "menu") agir("menu"); else if (page !== "accueil" && !(page === "jeu" && aRoule)) allerPage(pageAvant()); else if (!sansVehicule()) mettrePause(false); }
   else naviguer(p, g);
 }
 

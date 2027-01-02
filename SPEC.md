@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.87.
+État : 3 janvier 2027, version 0.1.88.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -868,6 +868,13 @@ En cours ou de côté :
 - Téléportation dans un lieu réel : posée sur la route du point choisi, jamais en l'air.
 - Grande Île d'Azur : départementales à 90, double sens, rayon d'au moins 120 m (`tests/plaisir.test.ts`) ; droites assouplies en grandes courbes (`tests/droites.test.ts`). Une sauvegarde posée sur une portion déplacée reprend sur la route.
 - Cartes : le triangle d'un accident passe devant tous les lieux.
+
+## Ajouts de la 0.1.88
+
+- Menu : l'accueil ne porte que « Continuer » (mode, carte et véhicule de la partie), Solo, Multijoueur, Réglages et le plein écran. Missions, épreuves, atelier, véhicules et accès aux réglages sont sur la page de la partie, ouverte d'office par une pause. Une épreuve garde l'accueil, avec Recommencer et Quitter.
+- Solo : « Carrière » reprend la partie gardée, « Nouvelle carrière » repart de zéro après confirmation.
+- Cartes : la Grande Île d'Azur en premier, encadrée de rouge.
+- Secours réels : sur route à deux sens, les deux lignes d'attente tiennent pendant que la dépanneuse recule, charge et reprend sa voie.
 
 ## Ajouts de la 0.1.87
 

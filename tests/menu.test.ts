@@ -32,3 +32,12 @@ test("menu : en carrière, pas d'atelier hors d'un garage ou de chez soi", () =>
   const f = main.slice(main.indexOf("function atelierDuMenu"), main.indexOf('$("ouvrir-garage-menu").onclick'));
   assert.match(f, /mode === "bac"/); assert.match(f, /RAYON_GARAGE/); assert.match(f, /chezMoi\(l\)/);
 });
+test("menu : l'accueil ne montre que reprendre, les entrées et le plein écran ; missions, atelier et véhicules sont sur la page de la partie", () => {
+  const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8"), regle = css.match(/#menu:not\(\[data-page="jeu"\]\) :is\(([^)]*)\)/)![1];
+  for (const id of ["ouvrir-livraisons-menu", "ouvrir-garage-menu", "vehicules", "ouvrir-reglages"]) assert.ok(regle.includes(`#${id}`), id);
+  assert.match(main, /if \(aRoule && !epreuve && !sansVehicule\(\)\) \{ page = "jeu"/);
+});
+test("menu : une carrière gardée se reconnaît sous le nom exact de la sauvegarde", () => {
+  const champ = main.match(/function carriereGardee[\s\S]*?"\{\}"\)\.(\w+)/)![1], s = JSON.parse(readFileSync(new URL("./sauvegardes/v0.1.87.json", import.meta.url), "utf8"));
+  const brut = JSON.stringify(s).replaceAll('\\"', '"'); assert.ok(brut.includes(`"${champ}":[`), champ);
+});

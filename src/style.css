@@ -141,7 +141,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 .badge-credits { background: #162436; color: #f5b83d; font-weight: 800; padding: .35rem .75rem; border-radius: 8px; font-size: .95rem; }
 .principal-petit { background: var(--rouge); color: #fff; font-weight: 700; }
 .principal-petit:hover { background: #b92b24; }
-#nouvelle-partie { grid-column: 1 / -1; min-height: 48px; font-size: 1.05rem; }
 .garage-cols h3 { margin: .65rem 0 .35rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bleu); }
 .garage-pieces { display: flex; flex-direction: column; gap: 8px; }
 .piece-carte { background: #e8eef5; border-radius: 10px; padding: .5rem .65rem; }
@@ -1094,9 +1093,13 @@ body:has(#garage:not([hidden]), #showroom:not([hidden]), #livraisons:not([hidden
 #session.tactile { font-size: .86rem; } #session.tactile :is(.session-actions, .session-reglages) { grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
 
 /* --- Accueil du menu : Solo, Multijoueur, Réglages, puis les modes de jeu. Le reste vit dans deux pages à onglets. */
-#menu-accueil[hidden], #menu-exploration[hidden], #menu-accueil > [hidden], #menu .onglets[hidden], #menu-retour[hidden], #rouler[hidden], #bilan-court[hidden] { display: none !important; }
+#menu-accueil[hidden], #menu-exploration[hidden], #menu .onglets[hidden], #menu-retour[hidden], #rouler[hidden], #ouvrir-multi-menu[hidden] { display: none !important; }
 #menu:not([data-page="jeu"], [data-page="reglages"]) > .panneau > .colonnes, #menu:not([data-page="reglages"]) #onglet-aide { display: none; }
-#menu:not([data-page="accueil"]) > .panneau > .actions-menu > button:not(#menu-retour):not(#rouler) { display: none; }
+/* Accueil : reprendre, puis les entrées. Missions, atelier, véhicules et réglages de la partie sont sur la page de la partie. */
+#menu:not([data-page="jeu"]) :is(#ouvrir-livraisons-menu, #ouvrir-garage-menu, #ouvrir-multi-menu, #ouvrir-reglages, #vehicules), #menu:not([data-page="accueil"]) :is(#plein-menu, #plein-paysage), #menu:is([data-page="solo"], [data-page="multi"]) #rouler, #menu:not([data-page="jeu"]) #moto { display: none; }
+#menu > .panneau > #vehicules { margin-top: 12px; } #menu[data-page="accueil"] .panneau > .actions-menu, #menu:is([data-page="solo"], [data-page="multi"]) .panneau > .actions-menu { margin-top: 10px; }
+#menu #rouler > small { display: block; font-size: .8rem; font-weight: 500; opacity: .92; } #menu[data-page="accueil"]:not(.en-epreuve) #rouler { flex: 1 1 auto; min-height: 64px; white-space: normal; }
+#menu .carte-monde.principale, #menu .carte-monde.principale:hover, #menu .carte-monde.principale[aria-pressed="true"] { border-color: var(--rouge); } .carte-monde.principale { grid-column: 1 / -1; } .carte-monde.principale strong { font-size: 1.05rem; }
 #menu .panneau { min-height: 0; }
 #menu:not([data-page="accueil"]) .panneau { min-height: min(620px, 88dvh); }
 .entrees-menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 1.1rem 0; }
@@ -1114,13 +1117,13 @@ details.plus[open] > summary::after { transform: rotate(-135deg); } details.plus
 @media (prefers-reduced-motion: reduce) { details.plus > summary::after { transition: none; } }
 details.plus > summary::before { content: none !important; }
 /* Première visite : rien que les entrées. */
-#menu.neuf #ouvrir-livraisons-menu, #menu.neuf #ouvrir-garage-menu, #menu.neuf #vehicules, #menu.neuf #moto { display: none; }
+#menu.neuf :is(#ouvrir-livraisons-menu, #ouvrir-garage-menu, #vehicules, #moto) { display: none; }
 #ouvrir-temps { margin-top: .8rem; }
 @media (max-width: 640px) { #menu:not([data-page="accueil"]) .actions-menu #rouler { grid-column: auto; } }
-@media (max-height: 480px) { #menu #vehicules .avec-photo { display: flex; align-items: center; gap: .6rem; padding: .3rem .6rem; } #menu #vehicules .avec-photo img { width: 96px; height: auto; margin: 0; flex: none; } #bilan-court { margin-top: .5rem; grid-template-columns: repeat(4, 1fr); } }
+@media (max-height: 480px) { #menu #vehicules .avec-photo { display: flex; align-items: center; gap: .6rem; padding: .3rem .6rem; } #menu #vehicules .avec-photo img { width: 96px; height: auto; margin: 0; flex: none; } }
 details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[hidden]) { display: none; }
 /* Pendant une épreuve, le véhicule est prêté : rien à choisir. */
-#menu.en-epreuve #vehicules, #menu.en-epreuve #bilan-court { display: none !important; }
+#menu.en-epreuve #vehicules { display: none !important; }
 
 #dep-choix .multi-case { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; } #dep-choix .multi-case input { width: 20px; height: 20px; flex: none; }
 
@@ -1137,4 +1140,4 @@ details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[
 /* Trois tuiles sur deux colonnes : la dernière prend toute la largeur. */
 @media (max-width: 780px) and (min-height: 481px) { #menu .entrees-menu button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 /* Téléphone couché : les boutons du haut se serrent, aucun mot coupé. */
-@media (max-height: 500px) and (orientation: landscape) { #menu .panneau > .actions-menu button { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; padding: .4rem .6rem; font-size: .8rem; } #menu .panneau > .actions-menu #rouler { flex: none; font-size: 1rem; padding: .4rem 1rem; } }
+@media (max-height: 500px) and (orientation: landscape) { #menu .panneau > .actions-menu button { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; padding: .4rem .6rem; font-size: .8rem; } #menu .panneau > .actions-menu #ouvrir-reglages { flex: none; } #menu .panneau > .actions-menu #rouler { flex: none; font-size: 1rem; padding: .4rem 1rem; } }

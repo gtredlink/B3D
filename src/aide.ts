@@ -10,7 +10,7 @@ export interface Rubrique { titre: string; actions: readonly Action[]; texte: re
 export const BOUTON_ECRAN: Partial<Record<Action, string>> = { menu: "Menu", carte: "Mini-carte", livraisons: "Missions", boost: "OV", camera: "Vue", recentrer: "◎", monter: "+", descendre: "−" };
 export const AIDE: readonly Rubrique[] = [
   { titre: "Premiers pas", actions: ["menu", "carte"], texte: [
-    "Au menu principal : Solo, Multijoueur, Réglages. Solo et Multijoueur mènent à la carrière, au bac à sable et à l'exploration d'un lieu réel. Les véhicules sont juste dessous.",
+    "Au menu principal : Continuer, Solo, Multijoueur, Réglages. Missions, atelier et véhicules sont sur la page de la partie, celle qui s'ouvre aussi quand vous faites pause.",
     "En mode carrière, l'argent se gagne et se dépense. En bac à sable, tout est offert et rien ne se gagne : idéal pour essayer.",
     "Trop difficile ? Dans les Réglages, l'onglet Conduite règle les aides. La difficulté de la carrière est dans son onglet Partie.",
   ] },

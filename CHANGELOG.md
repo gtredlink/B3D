@@ -2,7 +2,16 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.87 (2 janvier 2027)
+## 0.1.88 (2 janvier 2027)
+
+- Secours réels : sur une route à deux sens, la circulation reste arrêtée des deux côtés pendant que la dépanneuse recule, charge l'épave et reprend sa voie.
+- Menu principal plus simple : Continuer, avec la partie qui vous attend, puis Solo, Multijoueur et Réglages. Missions, épreuves, atelier et véhicules sont maintenant sur la page de la partie.
+- Pause : le menu s'ouvre directement sur la page de la partie en cours.
+- Solo : « Nouvelle carrière » est à côté de « Carrière », qui reprend la partie gardée.
+- Choix de la carte : la Grande Île d'Azur vient en premier, encadrée de rouge, présentée comme l'île principale du jeu.
+- Menu à la manette : les gâchettes hautes ne font plus sauter de la page Multijoueur aux réglages, et l'onglet choisi reste sélectionné.
+
+## 0.1.87
 
 - Eifel et sa région : les vrais noms des villes et des villages sur la grande carte, la mini-carte et les panneaux. Plaques jaunes à l'entrée et à la sortie de chaque localité, avec la suivante et sa distance, directions aux carrefours, sorties d'autoroute, numéros de route.
 - Eifel et sa région : limitations à l'allemande, relevées route par route : 50 en localité, 30 ou moins où c'est relevé, 100 dehors, autoroute libre là où elle l'est. Panneau, compteur, circulation, régulateur et police lisent la même valeur.

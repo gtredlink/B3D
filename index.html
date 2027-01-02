@@ -246,14 +246,15 @@
         <button id="epreuve-quitter" type="button" hidden>Quitter l'épreuve</button>
         <button id="ouvrir-livraisons-menu" type="button" class="btn-liv-menu">Missions et épreuves (L)</button>
         <button id="ouvrir-garage-menu" type="button" class="btn-garage-menu">Atelier &amp; Tuning</button>
+        <button id="ouvrir-multi-menu" type="button" hidden>Partie à plusieurs</button>
+        <button id="ouvrir-reglages" type="button">Réglages</button>
         <button id="plein-menu" type="button">Plein écran</button>
         <button id="plein-paysage" type="button" hidden>Plein écran paysage</button>
       </div>
       <div id="menu-accueil">
         <div id="entrees-menu" class="entrees-menu"></div>
-        <div id="vehicules" class="choix"></div>
-        <dl id="bilan-court" class="bilan-partie" aria-label="Partie en cours" hidden></dl>
       </div>
+      <div id="vehicules" class="choix"></div>
       <div id="menu-exploration" hidden><p id="explo-multi" class="info-discret" hidden>Choisissez un lieu : une fois sur place, la fenêtre de partie s'ouvre pour inviter les autres.</p><div id="bloc-exploration"></div></div>
       <nav id="onglets" class="onglets" role="tablist" aria-label="Rubriques du menu"></nav>
       <div class="colonnes" id="onglet-jouer" role="tabpanel">
@@ -306,7 +307,6 @@
         <div><details class="plus"><summary>Régler chaque aide</summary><div id="bloc-aides"><h2>Aides</h2><div id="aides"></div></div></details></div>
       </div>
       <div class="colonnes" id="onglet-partie" role="tabpanel" hidden>
-        <button id="nouvelle-partie" type="button" class="principal-petit">Nouvelle partie…</button>
         <div id="bloc-argent">
           <h2>Difficulté</h2>
           <div id="argent" class="choix"></div>

@@ -170,9 +170,10 @@ export class SecoursReels {
   /** Ceux devant qui les usagers se rangent : sirènes, et dépanneuse ou voirie à l'approche quand la police ou la patrouille règle la circulation, ou qu'elles attendent depuis longtemps. */
   get prioritaires(): Engin[] { return this.camions.filter((c) => c.posee && c.attente < 20 && this.prioritaire(c)); }
   private prioritaire(c: Engin) { return c.etat === "route" && !this.lieu.circuit && (signaux(c.service, true, 1).sirene || (c.arret - c.s < 260 && (c.remonte || this.camions.some((q) => q.scene === c.scene && q.posee && q.etat === "poste")))); }
-  /** Route à deux sens : quand l'un d'eux arrive, chacun attend à une ligne de part et d'autre de l'accident. La place se vide, il passe et se gare, puis la circulation reprend. */
+  /** Route à deux sens : quand l'un d'eux arrive, chacun attend à une ligne de part et d'autre de l'accident. La place se vide, il passe et se gare, puis la circulation reprend. Elle attend aussi tant que la dépanneuse manœuvre, charge et reprend sa voie. */
+  private manoeuvre(c: Engin) { return c.service === "depanneuse" && c.etat !== "route" && (c.etat !== "repart" || (c.t < 20 && c.s < c.arret + 30)); }
   get lignes(): { route: number; s: number; marge: number; sens: 1 | -1 }[] {
-    const l: ReturnType<SecoursReels["lignesDe"]> = []; for (const s of this.scenes) if (!this.lieu.circuit && !s.chemin.autoroute && this.camions.some((c) => c.scene === s && c.posee && this.prioritaire(c) && c.arret - c.s < ANNONCE && c.attente < 45)) l.push(...this.lignesDe(s)); else s.tenues = undefined; return l;
+    const l: ReturnType<SecoursReels["lignesDe"]> = []; for (const s of this.scenes) if (!this.lieu.circuit && !s.chemin.autoroute && this.camions.some((c) => c.scene === s && c.posee && (this.manoeuvre(c) || (this.prioritaire(c) && c.arret - c.s < ANNONCE && c.attente < 45)))) l.push(...this.lignesDe(s)); else s.tenues = undefined; return l;
   }
   private lignesDe(s: Scene) {
     // De quoi se garer et se rabattre, de chaque côté, autour de ceux qui sont déjà là.
