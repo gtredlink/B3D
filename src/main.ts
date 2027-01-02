@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026-2027 gtredlink
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
+import { dansTunnel, rueAutour } from "./audio/echo.ts";
 import { reposer } from "./carte/plaisir.ts";
 import { MusiqueMenu } from "./audio/musique.ts";
 import { GOMME_COMMUNE, VerrouGomme } from "./multi/gomme.ts";
@@ -16,6 +17,7 @@ import { chargerDerniereVersion, nouvelleVersion, rechargerPour, versionPubliee 
 import { surveillerContexte, Temoin as TemoinArret, veiller } from "./secoursDemarrage.ts";
 import { lireErreur, Rattrapage, resumer, retenir } from "./erreurs.ts";
 import { accueilAffiche, accueilErreur, accueilImage, jeuFige } from "./accueil.ts";
+import { blessure, equivalentChoc, gMoyen, pire } from "./blessures.ts";
 import { airbagsPour, declencher, declencherTonneau, subie } from "./airbags.ts";
 import { terrainDe, type Terrain } from "./physique/terrains.ts";
 import type { Obstacle } from "./chocs.ts";
@@ -40,7 +42,7 @@ import { SystemeDebris } from "./debris.ts";
 import { CircuitFeux, eclaircirVitres } from "./autoMatieres.ts";
 import { estimer } from "./revente.ts";
 import { auxPlaquettes, type Carnet, carnetNeuf, carnetOccasion, decote, ECHELLES, type Echelle, effets as effetsUsure, ENTRETIEN_NEUF, lireEchelle, LISTE_ELECS, LISTE_ORGANES, type Organe, deraper, frottement, rouler, USURE_CIRCUIT, usureEnVigueur } from "./usure.ts";
-import { BLOC_TOUCHE, appliquerImpactDegats, chocMoto, creerDegats, heurterPareBrise, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, garderDegats, reparerDegats, reprendreDegats } from "./degats.ts";
+import { BLOC_TOUCHE, appliquerImpactDegats, encaisserReception, chocMoto, creerDegats, heurterPareBrise, ECLATEMENT_MOTO, enfoncementChoc, feuxTouches, ROBUSTESSE, SEUIL_TOLE, raclerDegats, garderDegats, reparerDegats, reprendreDegats } from "./degats.ts";
 import { ACTIONS, Entrees, type Action, nomManette } from "./entrees.ts";
 import {
   CLE_GARAGE,
@@ -909,7 +911,7 @@ const partTrafic = () => { animationIci = animation(carteActive.lieux ?? [], v.x
 /** Circulation renforcée le temps d'une urgence : part du nombre habituel parmi les usagers posés, `null` sans renfort. */
 let renfort: number | null = null, urgenceVue = false;
 /** L'urgence finie, les usagers en trop s'effacent hors de vue. */
-function suivreRenfort() { if (secours.urgence === urgenceVue) return; urgenceVue = secours.urgence; if (urgenceVue && renfort === null && !epreuve && traficActif instanceof TraficReseau) reglerCirculation(circulation); else suivreAffluence(); }
+function suivreRenfort() { if (secours.urgence === urgenceVue) return; urgenceVue = secours.urgence; if (urgenceVue && renfort === null && !epreuve && traficActif instanceof TraficReseau) reglerCirculation(circulation, false, true); else suivreAffluence(); }
 function suivreAffluence() { if (!(traficActif instanceof TraficReseau)) return; traficActif.part = epreuve ? 1 : partTrafic() * (renfort !== null && !secours.urgence ? renfort : 1); traficActif.sortieVelos = heure > 7 && heure < 20.5 && !mouille; }
 function reglerHeure(m: ModeHeure) {
   if (multi.actif && !multi.estHote) { dire("L'hôte de la partie choisit l'heure et la météo", 3); return; }
@@ -948,6 +950,7 @@ function releverMobilier(partout = false) {
     decorActif?.relever?.(o); couches.splice(i, 1);
   }
 }
+let imagesEcho = 0;
 /** Saut (dôme de giratoire, bosse) : vitesse de chute la plus forte en l'air, puis dégâts au contact selon elle. */
 let chuteLibre = 0;
 function surveillerSaut() {
@@ -958,7 +961,7 @@ function surveillerSaut() {
   const force = -chuteLibre; chuteLibre = 0;
   if (force < 3.2) return;
   camera.secouer(borne(force / 9, 0.2, 1)); son.choc(Math.min(9, force), "sol");
-  const intensite = 2.6 + (force - 3.2) * 1.3, res = appliquerImpactDegats(degatsActifs(), 0, -v.gabarit.demiLongueur, intensite, v === moto);
+  const intensite = 2.6 + (force - 3.2) * 1.3, res = encaisserReception(degatsActifs(), v.gabarit.demiLongueur, force, intensite, v === moto);
   if (res.delta <= 0) return;
   if (v === moto) modeleMoto.appliquerDegats(degatsMoto.total);
   else modeleVoiture.deformer(0, -v.gabarit.demiLongueur, 0, 1, borne((force - 3) * 0.06, 0.04, 0.4));
@@ -1043,10 +1046,11 @@ let motardSuivant = 0;
 /** Tôle plus tendre que celle du joueur : ses propres dégâts se voient au compteur, ceux des autres doivent se lire sur la carrosserie. */
 const TENDRE = 1.25;
 /** Abîme un usager touché en (px, pz) à `vn` m/s encaissés : tôle froissée, pièces arrachées, fumée, motard jeté. */
-function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number, vn: number) {
+function blesserUsager(i: number, px: number, pz: number, nx: number, nz: number, vn: number, rel = vn, autre?: number) {
   const o = tousUsagers[i]; if (!o || vn < SEUIL_TOLE * 0.7) return;
   const s = Math.sin(o.cap), c = Math.cos(o.cap), dx = px - o.x, dz = pz - o.z, q: Coup = { x: dx * c + dz * s, z: dz * c - dx * s, nx: nx * c + nz * s, nz: nz * c - nx * s, vn };
-  o.choc = Math.max(o.choc ?? 0, vn); if (cloue(vn, q.z / o.dL)) o.immobile = true;
+  o.choc = Math.max(o.choc ?? 0, vn); { const T = TYPES[o.type], deux = T?.deux, qui = !deux ? "voiture" : T.velo ? "velo" : "moto"; o.blessure = pire(o.blessure, blessure(deux ? rel : equivalentChoc(subie(rel, o.m, autre), q.nx, q.nz), qui)); }
+  if (cloue(vn, q.z / o.dL)) o.immobile = true;
   // À plusieurs, la bosse va au journal commun : chacun la pose d'après lui, celui qui l'a provoquée aussi.
   if (toleCommune(i)) multi.abimerPilote(i, q); else bosseler(i, q, true);
 }
@@ -1297,11 +1301,12 @@ function choisirConduite(c: string, circuit: boolean) {
   if (circuit) conduiteCircuit = c; else conduite = c;
   if (traficActif instanceof TraficReseau || traficActif instanceof TraficCircuit) traficActif.changerErreurs(circuit ? erreursCircuit(c) : CONDUITES[c][1]); garder();
 }
-function reglerCirculation(c: string, seul = false) {
+function reglerCirculation(c: string, seul = false, accidents = false) {
   if (traficActif instanceof TraficCircuit) { if (!multi.actif) circulationCircuit = c; } else if (!multi.actif) circulation = c;
   // À plusieurs sur route ouverte : le choix de l'hôte, calculé chez lui seul.
   if (multi.actif && traficActif instanceof TraficReseau) { const s = multi.p?.salle; c = s && (multi.estHote || seul) ? pilotesMulti(s) : "aucune"; }
-  usagers.forEach((m) => m && retirerModele(m.racine));
+  // Les accidentés gardés gardent aussi leur carrosserie froissée.
+  const avant = accidents ? new Map(tousUsagers.map((o, i) => [o, usagers[i]])) : null; if (!avant) usagers.forEach((m) => m && retirerModele(m.racine));
   if (traficActif instanceof Trafic) {
     traficActif.regler(Math.round(CIRCULATIONS[c][1] * LONGUEUR / 3100), projeter(v.x, v.z)?.s ?? 0);
   } else if (traficActif instanceof TraficKarts) {
@@ -1316,12 +1321,13 @@ function reglerCirculation(c: string, seul = false) {
     traficActif.cyclistes = epreuve ? 0 : M.cyclistes; traficActif.voituresRadar = voituresRadar && !epreuve ? densiteRadars : 0; suivreAffluence();
     const base = usagersVoulus(n, M.usagers), plus = urgent ? usagersUrgence(crans.map((k) => CIRCULATIONS[k][1]), crans.indexOf(tenu), M.usagers) : base;
     renfort = urgent ? base / Math.max(1, plus) : null;
-    traficActif.regler(epreuve ? n : plus, v.x, v.z);
+    traficActif.regler(epreuve ? n : plus, v.x, v.z, accidents);
   }
   frolements.vider();
   if (pilotesPiste) { pilotesPiste.erreurs = erreursCircuit(conduiteCircuit); pilotesPiste.regler(epreuve || multi.actif ? 0 : PILOTES[circulationPiste], v.x, v.z); }
   provisoires.vider(); usagers = [];
   syncUsagers(); // modelés un par image dans montrerCirculation, sans figer l'écran
+  if (avant) { usagers = tousUsagers.map((o) => { const m = avant.get(o) ?? null; avant.delete(o); return m; }); for (const m of avant.values()) if (m) retirerModele(m.racine); }
   garder();
 }
 function reglerPilotesPiste(c: string) {
@@ -1507,7 +1513,7 @@ function imageAd() {
   const i = new Image(); i.src = logoAd; i.alt = charte().toUpperCase(); return i;
 }
 /** Dernier choc assez violent pour envoyer le conducteur à l'hôpital. */
-let blesse = false, joursSoins = 2;
+let blesse = false, joursSoins = 2, gSubi = 0;
 /** Heure du dernier choc très violent : la blessure n'est retenue que si l'on ne repart pas aussitôt. */
 let chocGrave = -Infinity;
 /** Changer de véhicule ou de monde en laissant une épave : le remorquage reste dû. */
@@ -1821,7 +1827,7 @@ const police = new ViePolice(monde.scene, {
   sol: solVu, lire: lireVu, usagers: () => tousUsagers, liberer: (o) => libererUsager(o), faucher: (o, vx, vz, u) => faucherMobilier(o, vx, vz, u),
   voie: () => { lireLesVoies(); return lireVoie; },
   choc: (i, corps) => {
-    if (i.usager) blesserUsager(tousUsagers.indexOf(i.usager), i.px, i.pz, -i.nx, -i.nz, i.vn * partChoc(i.usager.m, corps.m));
+    if (i.usager) blesserUsager(tousUsagers.indexOf(i.usager), i.px, i.pz, -i.nx, -i.nz, i.vn * partChoc(i.usager.m, corps.m), i.vn, corps.m);
     const d = Math.hypot(i.px - v.x, i.pz - v.z); if (d > 120) return; const y = solVu(i.px, i.pz, corps.y) + 0.45;
     if (i.vn > 3) for (let n = 0; n < Math.min(18, i.vn); n++) effets.souffler(i.px, y, i.pz, [(Math.random() - 0.5) * 8, 1.6 + Math.random() * 4, (Math.random() - 0.5) * 8], ETINCELLE);
     if (i.vn > 4.5) debris.projeter(i.px, y, i.pz, corps.vx * 0.5, corps.vz * 0.5, i.vn, police.patrouille.fiche?.visuel.couleur ?? 0xf3f5f7, true); if (d < 80) son.choc(i.vn * (1 - d / 80), { matiere: "voiture", verre: i.vn > 13 });
@@ -2047,7 +2053,7 @@ function depanner(d: Devis, suite: Suite) {
   const bilan = `${d.garage.nom} • Remorquage ${euroKm(d.metres)} ${d.cout ? `−${euros(d.cout)}` : "offert"} • ${texte}${perdues.length ? " • Mission perdue" : ""}`;
   if (!soins) { entrer(); dire(bilan, 6); return; }
   if (direct) { entrer(); dire(`${bilan} • Hôpital, ${joursSoins} jours −${euros(taxi)}`, 6); return; } // déjà annoncé par l'encart de `hospitaliser`
-  vueDepannage("Hôpital", `Choc violent : ${joursSoins} jours d'hospitalisation. Votre véhicule vous attend, ${d.garage.nom}.`, [
+  vueDepannage("Hôpital", gSubi ? `Choc violent, environ ${gSubi} g encaissés : ${joursSoins} jours d'hospitalisation. Votre véhicule vous attend, ${d.garage.nom}.` : `Choc violent : ${joursSoins} jours d'hospitalisation. Votre véhicule vous attend, ${d.garage.nom}.`, [
     carteDepannage("Prendre un taxi jusqu'au garage", [["Forfait hospitalier, actes lourds et course"], ["Les soins sont remboursés"]], euros(taxi), balise("b", "TAXI", "taxi"), () => { entrer(); dire(`${bilan} • Dépensé ${euros(credits - garageStore.credits)}`, 6); }, true)]);
 }
 const aPayerPour = (d: Devis, s: "occasion" | "neuf") => prixRemplacement(prixVehicule(v === voiture ? voiture.fiche : moto.fiche), s, difficulte, formule(), d.remise * (1 - d.tiers));
@@ -4757,7 +4763,7 @@ function curseur(cle: string, c: { nom: string; aide: string; min: number; max: 
 /** Un curseur touché : le préréglage reste la base, et ne bouge plus tout seul. */
 function personnaliser(g: Graphismes) { allege = false; graphismes = { ...graphismes, ...g }; changerStyle(style, false, true); }
 /** Préréglage : remet tous les curseurs à leur place, sauf si l'on `garde` ceux du joueur. */
-function changerStyle(s: Qualite, auto = false, garde = false) { allege = false; if (!garde) { graphismes = {}; choixRetro = {}; resolution = 0; } moyens = composer(s, graphismes); rendu.resolution = resolution; styleAuto = auto; style = s; finesse.oublier(); rendu.part = 1; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s === "hd" || s === "ultra"); monde.ombresLointaines(moyens.ombresLoin); monde.regler(moyens); if (traficActif instanceof TraficReseau) reglerCirculation(circulation); else garder(); }
+function changerStyle(s: Qualite, auto = false, garde = false) { allege = false; if (!garde) { graphismes = {}; choixRetro = {}; resolution = 0; } moyens = composer(s, graphismes); rendu.resolution = resolution; styleAuto = auto; style = s; finesse.oublier(); rendu.part = 1; rendu.regler(s); debris.fluide = s === "fluide"; monde.permettreEclaireurs(s === "hd" || s === "ultra"); monde.ombresLointaines(moyens.ombresLoin); monde.regler(moyens); if (traficActif instanceof TraficReseau) reglerCirculation(circulation, false, true); else garder(); }
 function mouillerRoute(val: boolean) { mettrePluie(val); if (traficActif instanceof TraficReseau) traficActif.pluie = val; }
 /** Pluie ou temps sec, tout de suite. */
 function pluie(val: boolean) { voulue = val; changementVoulu = manuel = false; temporel.poser(val); mouillerRoute(val); monde.mettrePluie(temporel.ciel, temporel.pluie, true); }
@@ -4784,13 +4790,13 @@ function mettrePause(val: boolean) {
   if (val && taxi) ouvrirEpave();
 }
 {
-  // Réponse des commandes analogiques, puis bascule et redressement de la moto, braquage et retour du volant : sept curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
-  const champs = (["stick", "gaz", "frein", "douceur", "retour", "braque", "rend"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
+  // Réponse des commandes analogiques, puis bascule et redressement de la moto, braquage et retour du volant : huit curseurs, leur tracé (doigt en abscisse, dose en ordonnée) et le retour aux valeurs conseillées.
+  const champs = (["stick", "gaz", "frein", "douceur", "retour", "attente", "braque", "rend"] as const).map((n) => [n, $(`rep-${n}`) as HTMLInputElement] as const), svg = $("rep-courbes");
   const trace = (f: (x: number) => number, x0: number, classe: string, nom: string) => `<g transform="translate(${x0} 4)"><rect width="60" height="80" /><path class="${classe}" d="${Array.from({ length: 31 }, (_, i) => `${i ? "L" : "M"}${i * 2} ${(80 - 80 * f(i / 30)).toFixed(1)}`).join("")}" /><text x="30" y="95">${nom}</text></g>`;
   // Bascule et braquage se rangent en douceur (−1 à 1, 0 au neutre) et se montrent comme les autres : 100 % au milieu, plus vifs à droite.
   const lu = (n: string, x: number) => (n === "douceur" || n === "braque" ? Math.round((1 - x) * 100) / 100 : x);
   const dire = () => {
-    for (const [n, c] of champs) { const x = lu(n, entrees.reponse[n]); c.value = String(x); $(`rep-${n}-val`).textContent = (n === "retour" || n === "rend") && !entrees.reponse[n] ? traduit("Aucun") : n === "rend" && entrees.reponse.rend === 2 ? traduit("Immédiat") : `${Math.round(x * 100)} %`; }
+    for (const [n, c] of champs) { const x = lu(n, entrees.reponse[n]); c.value = String(x); $(`rep-${n}-val`).textContent = n === "attente" ? (x ? `${String(x).replace(".", ",")} s` : traduit("Aucun")) : (n === "retour" || n === "rend") && !entrees.reponse[n] ? traduit("Aucun") : n === "rend" && entrees.reponse.rend === 2 ? traduit("Immédiat") : `${Math.round(x * 100)} %`; }
     const r = entrees.reponse; svg.innerHTML = trace((x) => doserStick(x, r.stick), 2, "stick", traduit("Stick")) + trace((x) => doserGachette(x, r.gaz), 70, "gaz", traduit("Gaz")) + trace((x) => doserFrein(x, r.frein), 138, "frein", traduit("Frein"));
   };
   for (const [n, c] of champs) c.oninput = () => { entrees.reglerReponse({ [n]: lu(n, Number(c.value)) }); dire(); };
@@ -5220,7 +5226,7 @@ let pedales: Commandes = entrees.commandes;
 const stationnement = new Stationnement(); let auMenu = false;
 function avancer(dt: number) {
   entrees.enMenu = panneauOuvert() !== null; entrees.enSession = session.ouvert;
-  moto.retour = entrees.reponse.retour; moto.douceur = entrees.reponse.douceur; voiture.mains = autonome.active ? null : { retour: entrees.reponse.rend, douceur: Math.max(0, entrees.reponse.braque) };
+  moto.retour = entrees.reponse.retour; moto.progressif = entrees.reponse.attente; moto.douceur = entrees.reponse.douceur; voiture.mains = autonome.active ? null : { retour: entrees.reponse.rend, douceur: Math.max(0, entrees.reponse.braque) };
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null, v.vitesse * (v === voiture && voiture.fiche.kart ? 1.8 : 1)); // un kart est vif à 60 km/h comme une auto à 110
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
   naviguerManette(dt);
@@ -5278,7 +5284,7 @@ function avancer(dt: number) {
           const y = hSol(c.px, c.pz) + 0.45;
           const abimer = (u: Usager, nSign: number) => {
             const idx = tousUsagers.indexOf(u);
-            blesserUsager(idx, c.px, c.pz, c.nx * nSign, c.nz * nSign, vn * partChoc(u.m, (u === ua ? ub : ua).m));
+            blesserUsager(idx, c.px, c.pz, c.nx * nSign, c.nz * nSign, vn * partChoc(u.m, (u === ua ? ub : ua).m), vn, (u === ua ? ub : ua).m);
           };
           abimer(ua, 1);
           abimer(ub, -1);
@@ -5327,7 +5333,8 @@ function avancer(dt: number) {
         if (suivi !== null) imputerChoc(info.usager, vnJ, Math.max(0, coutDegats() - suivi)); compterAutrui(info.usager, vnU);
         if (sejour && !info.usager && /rail|barrière/.test(info.nom)) accidentPiste.glissiere(info.px, info.pz, info.vn, -info.nz, info.nx);
         if (irreparable(v.genre, vnJ, avantChoc)) perdreVehicule();
-        if (vnJ >= CHOC_GRAVE[v.genre] && !epreuve && !pret && !garageStore.illimite && regles().hopital && regles().remorquage) { joursSoins = Math.max(chocGrave > -Infinity ? joursSoins : 0, joursHopital(vnJ, v.genre)); chocGrave = temps; }
+        const corps = estMoto ? vnJ : equivalentChoc(dv, nxLoc, nzLoc); // le corps, pas la tôle : la portière protège moins que le capot
+        if (corps >= CHOC_GRAVE[v.genre] && !epreuve && !pret && !garageStore.illimite && regles().hopital && regles().remorquage) { joursSoins = Math.max(chocGrave > -Infinity ? joursSoins : 0, joursHopital(corps, v.genre)); gSubi = Math.round(gMoyen(dv)); chocGrave = temps; }
         if (!epreuve && !pret && foisUsure() && temps - dernierOrgane > 0.8 && garageStore.possede(v.genre, v.fiche.id) && !horsService(degatsActifs())) {
           const casse = userParChoc(garageStore.carnet(v.genre, v.fiche.id), v.genre, { vn: vnJ, x: xLoc, z: zLoc, demiLongueur: v.gabarit.demiLongueur }, v.electrique);
           if (vnJ >= SEUIL_ORGANES) dernierOrgane = temps;
@@ -5439,7 +5446,7 @@ function avancer(dt: number) {
         else if (info.usager && police.percuterBarrage(info.usager, info, vnU)) { /* sa tôle est tenue par viePolice.ts */ }
         else if (info.usager && vnU > SEUIL_TOLE) {
           const idxU = tousUsagers.indexOf(info.usager), mU = usagers[idxU];
-          blesserUsager(idxU, info.px, info.pz, -info.nx, -info.nz, vnU);
+          blesserUsager(idxU, info.px, info.pz, -info.nx, -info.nz, vnU, info.vn, v.masse);
           if (mU) {
             if (vnU >= 40) debris.pulveriser(info.usager.x, y, info.usager.z, info.usager.vx, info.usager.vz, info.vn, mU.couleur, true);
           }
@@ -5689,7 +5696,7 @@ function image(t: number) {
   else {
     if (avisAirbags && temps > avisAirbags) { avisAirbags = 0; if (degatsVoiture.airbags) dire(mode === "bac" ? "Airbags déclenchés" : "Airbags déclenchés : à remplacer au garage", 3); }
     modeleVoiture.temps = temps; modeleVoiture.suivre(voiture, freine && voiture.rapport >= 0, camera.interieure);
-    modeleVoiture.clignoter(v === voiture && temps % 0.7 < 0.38 ? (regul.detresse || autonome.detresse ? 2 : autonome.active ? autonome.clignotant : 0) : 0);
+    modeleVoiture.clignoter(v === voiture && temps % 0.7 < 0.38 ? (regul.detresse || autonome.detresse || (Math.abs(voiture.vitesse) < 2 && (degatsVoiture.airbags > 0 || degatsVoiture.total >= 0.35 || horsService(degatsVoiture))) ? 2 : autonome.active ? autonome.clignotant : 0) : 0);
     eclaircirVitres(camera.interieure);
     modeleVoiture.taxiOccupe(Boolean(course)); modeleVoiture.transporter(course);
   }
@@ -5791,6 +5798,7 @@ function image(t: number) {
   if (Math.max(fatigue.moteur, fatigue.bielle, fatigue.fuite) > 0.1 && bruitDit !== v.fiche.id && enCarriere() && v.vitesse > 4 && !finMessage) { bruitDit = v.fiche.id; dire("Bruit inhabituel : signalez-le à un garage", 4); }
   son.fatigue = { ...fatigue, ...tole, fuite: v.electrique ? 0 : Math.max(fatigue.fuite, tole.fuite) };
   musique.suivre(musiqueVoulue(), son.muet ? 0 : son.volume);
+  if (--imagesEcho < 0) { imagesEcho = 20; const t = carteActive.tunnelEn?.(v.x, v.z, v.y + 0.5); son.lieu = t ? dansTunnel(t.lat, t.demi) : rueAutour(v.x, v.z, v.cap, carteActive.autour(v.x, v.z)); }
   son.suivre(v, v.rapport < 0 ? cmd.freinAvant : v.ennuis.gaz < 1 ? Math.max(cmd.gaz * v.ennuis.gaz, Math.min(cmd.gaz, 0.14)) : cmd.gaz, pause || carteManque || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("depannage").hidden, voisin, klaxon);
   if (pause && !$("mobile-jauge-tilt").hidden) {
     const val = entrees.mobile.inclinaisonInstant();

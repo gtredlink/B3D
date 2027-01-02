@@ -7,6 +7,7 @@
  * scène complète. Sans rendu ni DOM. Le chemin des dépanneuses est donné par `secoursChemins.ts`, leur image par `vieSecoursReels.ts`.
  */
 import type { Corps } from "./physique/collisions.ts";
+import type { Blessure } from "./blessures.ts";
 import type { Usager } from "./trafic.ts";
 
 export type Palier = "leger" | "moyen" | "lourd";
@@ -18,9 +19,9 @@ export function signaux(s: Service, versAccident: boolean, vitesse: number): { f
   const orange = s === "depanneuse" || s === "voirie" || s === "patrouille"; return { feux: orange ? "orange" : "bleu", sirene: !orange && versAccident && vitesse > 0.5 };
 }
 
-/** Gravité d'un accident d'après l'état de l'usager. `choc` : vitesse encaissée la plus forte, m/s. `travers` : angle avec la route, rad. */
-export function gravite(e: { choc: number; immobile: boolean; renverse: boolean; deuxRoues: boolean; travers: number }): Palier {
-  if (e.renverse || e.choc > 17) return "lourd";
+/** Gravité d'un accident. L'état du conducteur décide des secours ; la tôle, l'angle et l'immobilité, de la dépanneuse. `choc` : vitesse encaissée la plus forte, m/s, seul indice si l'état du conducteur n'est pas connu. `travers` : angle avec la route, rad. */
+export function gravite(e: { choc: number; immobile: boolean; renverse: boolean; deuxRoues: boolean; travers: number; blessure?: Blessure }): Palier {
+  if (e.renverse || (e.blessure ? e.blessure === "serieuse" || e.blessure === "grave" : e.choc > 17)) return "lourd";
   return e.immobile || e.deuxRoues || e.choc > 9 || Math.abs(e.travers) > 0.9 ? "moyen" : "leger";
 }
 
@@ -220,7 +221,7 @@ export class SecoursReels {
       let s = this.scenes.find((q) => { if (Math.hypot(q.x - o.x, q.z - o.z) >= RAYON_SCENE) return false; if (o.y === undefined) return true; const k = surChemin(q.chemin, o.x, o.z, q.chemin.s - 90, q.chemin.s + 90); return Math.abs((k?.y ?? q.y) - o.y) < 3; });
       let chemin = s?.chemin ?? this.lieu.chemin(o); const p = chemin && surChemin(chemin, o.x, o.z, chemin.s - 90, chemin.s + 90);
       if (!chemin || !p || p.loin > 22) { this.rejets.add(o); continue; }
-      const palier = gravite({ choc: o.choc ?? 0, immobile: Boolean(o.immobile), renverse: Math.abs(Math.sin((o.vol?.roulis ?? 0) / 2)) > 0.4, deuxRoues: this.lieu.deuxRoues(o), travers: tourner(o.cap - p.cap) });
+      const palier = gravite({ choc: o.choc ?? 0, blessure: o.blessure, immobile: Boolean(o.immobile), renverse: Math.abs(Math.sin((o.vol?.roulis ?? 0) / 2)) > 0.4, deuxRoues: this.lieu.deuxRoues(o), travers: tourner(o.cap - p.cap) });
       if (!s) this.scenes.push((s = { chemin, x: o.x, z: o.z, y: o.y ?? p.y, horloge: o.libre, delai: this.lieu.circuit ? DELAI_CIRCUIT : delaiDepanneuse(chemin.base, this.alea()), appels: 0, palier, dossiers: [], equipe: [], triangle: null, cones: [], venus: {}, soins: null, amont: p.s, aval: p.s, e: p.e }));
       o.suivi = true; s.dossiers.push({ o, palier, t: 0, etat: "constat", but: 0, pause: 4 + 4 * this.alea(), camion: null, s: p.s });
       this.composer(s, palier);

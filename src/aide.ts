@@ -225,12 +225,13 @@ export const AIDE: readonly Rubrique[] = [
     "Commandes, « Réponse de la manette ». Sensibilité du stick (50 à 160 %) : à gauche, plus calme au centre ; à droite, plus vif. La butée ne change pas. Au départ : 100 %.",
     "Douceur des gaz et Douceur du frein (0 à 200 %) : à gauche, la dose suit la gâchette ; au milieu, début doux ; à droite, très doux. Gâchette à fond, tout est donné.",
     "La roue patine ou bloque au moindre appui ? Poussez la douceur des gaz ou du frein à droite. Gâchettes trop molles ? Revenez à gauche. Les courbes le montrent.",
-    "Réponse conseillée remet les sept curseurs à leur place. Stick, gaz et frein ne concernent que la manette ; bascule, redressement et volant valent aussi ailleurs.",
+    "Réponse conseillée remet les huit curseurs à leur place. Stick, gaz et frein ne concernent que la manette ; bascule, redressement et volant valent aussi ailleurs.",
   ] },
   { titre: "Bascule et redressement à moto", actions: [], texte: [
     "Bascule de la moto : vitesse à laquelle elle penche quand vous tournez. À gauche, de plus en plus doucement ; au milieu, conseillé ; à droite, au plus vite.",
     "Redressement de la moto, direction lâchée : à 0 %, elle garde son angle ; à 100 %, conseillé, elle se relève sans hâte ; à 200 %, d'un coup.",
     "Baissez la bascule si la moto vous surprend. Baissez le redressement pour garder l'angle sans tenir le stick, montez-le pour la relever plus tôt.",
+    "Départ progressif du redressement (0 à 1 s) : direction lâchée, elle se relève d'abord lentement, puis accélère. Essayez 0,3 s avec un redressement de 120 % ou plus.",
   ] },
   { titre: "Volant de la voiture", actions: [], texte: [
     "Braquage de la voiture : au milieu (100 %), conseillé. À gauche, le volant tourne plus doucement, surtout vers 0 %. Contre-braquer reste immédiat.",

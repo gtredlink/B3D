@@ -6,7 +6,7 @@
 import type { PointsCircuit } from "./carte/circuit.ts";
 import { projeterCircuit } from "./chrono.ts";
 import { testerObstacle, type Obstacle } from "./chocs.ts";
-import { CAMION, type Chemin, type Lieu, type PointChemin } from "./secoursReels.ts";
+import { CAMION, type Chemin, type Lieu, type PointChemin, surChemin } from "./secoursReels.ts";
 import { type Passage, TYPES, type TraficReseau, type Usager } from "./trafic.ts";
 import type { TraficCircuit } from "./traficCircuit.ts";
 
@@ -20,6 +20,8 @@ const tourner = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** On freine avant ce qui est lent, sans dépasser 1,5 m/s². */
 function lisser(pts: PointChemin[]) { for (let i = pts.length - 2; i >= 0; i--) pts[i].v = Math.min(pts[i].v, Math.sqrt(pts[i + 1].v ** 2 + 3 * (pts[i + 1].s - pts[i].s))); return pts; }
 
+/** Plus longue glissade suivie après un choc, m. */
+const GLISSADE = 450;
 interface Troncon { route: number; sens: Sens; passage: Passage | null }
 /** Chemin de la circulation par l'endroit de l'accident : il remonte vers la base la plus proche, puis continue tout droit. */
 export function cheminReseau(t: TraficReseau, o: Usager, bases: readonly { x: number; z: number }[]): Chemin | null {
@@ -54,7 +56,9 @@ export function cheminReseau(t: TraficReseau, o: Usager, bases: readonly { x: nu
     for (let s = PAS; s < p.longueur; s += PAS) mettre(t.pointPassage(p, s), y0 + ((y1 - y0) * s) / p.longueur, Math.min(v, p.vmax, 8), 2, 3);
   });
   if (pts.length < 20) return null; lisser(pts);
-  return { pts, s: sAccident, noeuds, bord: false, base: base?.d ?? 2000, autoroute: Boolean(t.troncon(q.route).autoroute) };
+  // Lancé à 130 km/h, il glisse cent mètres et plus : on vient le chercher où il s'est arrêté, pas où il a été heurté.
+  const chemin: Chemin = { pts, s: sAccident, noeuds, bord: false, base: base?.d ?? 2000, autoroute: Boolean(t.troncon(q.route).autoroute) }, fin = surChemin(chemin, o.x, o.z, sAccident - 60, sAccident + GLISSADE);
+  if (fin) chemin.s = Math.max(0, Math.min(ici, fin.s)); return chemin;
 }
 
 const libre = (autour: (x: number, z: number) => Obstacle[]) => (x: number, z: number, cap: number, dl: number, dL: number, y: number) => !autour(x, z).some((b) => testerObstacle({ x, z, cap, dl, dL, vx: 0, vz: 0, w: 0, m: 1, I: 1 }, b, y));

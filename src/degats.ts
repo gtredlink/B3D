@@ -263,6 +263,15 @@ export function feuxTouches(x: number, z: number, v: number, moto: boolean, demi
  */
 export const enfoncementChoc = (v: number) => (v <= SEUIL_TOLE ? 0 : borne(((v - SEUIL_TOLE) * 0.031) / 0.34, 0.05, 1.9));
 
+/** Chute (m/s, une douzaine de mètres) au-delà de laquelle le moteur lui-même casse à la réception. */
+export const CHUTE_MOTEUR = 15;
+/** Réception d'un saut : la coque et les roues prennent, le moteur reste en marche. Posé sur ses supports, il ne reçoit rien de face, même au dixième saut. */
+export function encaisserReception(e: EtatDegats, demiLongueur: number, chute: number, intensite: number, moto: boolean): ReturnType<typeof appliquerImpactDegats> {
+  const { moteurCasse, bloc } = e, r = appliquerImpactDegats(e, 0, -demiLongueur, intensite, moto);
+  if (chute < CHUTE_MOTEUR) { e.moteurCasse = moteurCasse; e.bloc = bloc; r.moteurCasse = false; }
+  return r;
+}
+
 /**
  * Applique un impact exprimé dans le repère local du véhicule :
  * xLocal > 0 à droite, zLocal < 0 vers l'avant (convention Three.js du modèle).

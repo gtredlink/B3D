@@ -11,7 +11,8 @@ import { pathToFileURL } from "node:url";
 
 const [version, dossier = "."] = process.argv.slice(2);
 if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error("Version attendue, par exemple 0.1.22");
-const mineure = Number(version.split(".")[2]), src = resolve(dossier, "src");
+// Rang dans la série 0.1 ; les suivantes ont tout ce qu’elle avait.
+const mineure = version.startsWith("0.1.") ? Number(version.split(".")[2]) : 999, src = resolve(dossier, "src");
 const charger = (f: string): Promise<any> => existsSync(`${src}/${f}.ts`) ? import(pathToFileURL(`${src}/${f}.ts`).href) : Promise.resolve(null);
 
 const cases = new Map<string, string>();

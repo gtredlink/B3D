@@ -239,7 +239,7 @@ export class TraficCircuit {
     st.ia = creerEtatPilote(); st.ia.virage = true;
     this.syncEtat(st);
     st.couloir = undefined; st.fige = st.perce = 0; st.e = 0; st.ev = 0; st.plafond = 99; st.vise = 0; st.tenu = null; st.multFrein = 1; st.all = undefined; this.calmer(st); st.parcours = 0;
-    Object.assign(o, { libre: 0, ecart: undefined, suivi: undefined, choc: undefined, porte: undefined, cabosse: undefined, immobile: undefined, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
+    Object.assign(o, { libre: 0, ecart: undefined, suivi: undefined, choc: undefined, blessure: undefined, porte: undefined, cabosse: undefined, immobile: undefined, epave: undefined, vol: undefined, detresse: false, clignotant: 0, freine: false, klaxon: 0, w: 0 });
     o.vit = Math.min(this.voulue(k), 38); this.situer(k);
   }
   private repositionner(k: number) {
@@ -286,7 +286,7 @@ export class TraficCircuit {
   /** Secours réels : petit accrochage, il rejoint sa trajectoire d'où il s'est rangé. */
   repartirDe(o: Usager) {
     const k = this.usagers.indexOf(o), st = this.etats[k]; if (!st) return; const p = projeterCircuit(this.c, o.x, o.z, st.i), q = this.c.points[p.i];
-    Object.assign(o, { libre: 0, suivi: undefined, choc: undefined, epave: undefined, vol: undefined, immobile: undefined, detresse: false, clignotant: 0, freine: false, w: 0, vit: 3, cabosse: true });
+    Object.assign(o, { libre: 0, suivi: undefined, choc: undefined, blessure: undefined, epave: undefined, vol: undefined, immobile: undefined, detresse: false, clignotant: 0, freine: false, w: 0, vit: 3, cabosse: true });
     st.i = p.i; o.s = p.s; o.d = (o.x - q.x) * -q.tz + (o.z - q.z) * q.tx; st.ia = creerEtatPilote(); st.ia.virage = true; this.syncEtat(st); Object.assign(st, { couloir: undefined, trace: undefined, file: false, fige: 0, plafond: 99, vise: 0, tenu: null, multFrein: 1, all: undefined, ev: 0 }); this.calmer(st); st.e = o.d - this.ligneDe(k, p.i); this.situer(k);
   }
   /** Le joueur l'effleure : il encaisse et continue. Faux si le choc est assez fort pour l'arrêter. */

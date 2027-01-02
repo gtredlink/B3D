@@ -112,6 +112,9 @@ export class Moto implements Vehicule {
   appuiPilote = 0;
   /** Réglage du joueur, 0 à 2 : vitesse à laquelle la moto se redresse, stick relâché ; à 0 elle garde son angle, à 2 elle se relève d'un coup. */
   retour = 1;
+  /** Réglage du joueur, s : stick relâché, la moto commence par se relever doucement pendant ce temps, puis prend son allure de redressement. 0 : tout de suite. */
+  progressif = 0;
+  private lache = 0; private angleLache = 0;
   /** Douceur de la bascule quand le pilote pousse le stick : 0 au neutre ; 1, six fois plus lente ; -1, aussi vive que la moto le peut. */
   douceur = 0;
   decalagePilote = 0;           // m, vers la droite
@@ -599,7 +602,10 @@ export class Moto implements Vehicule {
     const oppose = lisse(0.02, 0.3, -versAngle * Math.sign(this.angleVoulu)), seule = redresse ? (1 - oppose) * lisse(4, 9, u) * (1 - lisse(0.2, 0.6, Math.abs(versAngle))) : 0;
     // Douceur choisie par le joueur : elle ne joue que sur le geste du stick, jamais sur le retour seul ni sur la limite des pneus.
     // Au-delà de 100 %, le retour s'accélère jusqu'à paraître immédiat ; en dessous, il traîne jusqu'à ne plus venir.
-    const rend = this.retour > 1 ? 8 ** (this.retour - 1) : this.retour;
+    // Départ progressif : le retour part au ralenti, puis accélère. Plus court pour un petit angle, sinon elle traînerait penchée en ligne droite.
+    if (seule < 0.5) { this.lache = 0; this.angleLache = Math.abs(this.angleVoulu); } else this.lache += dt;
+    const delai = this.progressif * lisse(0.04, 0.3, this.angleLache), elan = delai > 0 ? melange(1, melange(0.15, 1, lisse(0.5, 1.5, this.lache / delai)), seule) : 1;
+    const rend = (this.retour > 1 ? 8 ** (this.retour - 1) : this.retour) * elan;
     const souple = (this.douceur < 0 ? 0.45 : 0.17) ** (this.douceur * (1 - seule)), vive = (2.45 + 0.6 * serre - 1.25 * lisse(22, 65, u)) * (redresse ? 1.35 * melange(1, Math.max(1, rend), seule) : 1) * borne(this.appuiAvant / 0.35, 0.2, 1) * this.aides.vivacite, allure = vive * souple;
     // Une moto a de l'inertie : elle bascule en prenant de l'élan et se pose sans à-coup. Un grand geste passe presque tel quel ; une main qui tremble ne la secoue pas.
     const ecart = voulu - this.angleVoulu, vif = (retour: number) => melange(melange(12, redresse ? 31 : 26, lisse(0.02, 0.05, Math.abs(ecart))), retour * melange(RETOUR_SEUL, RETOUR_GAZ, Math.max(cmd.gaz, 0.6 * cmd.freinAvant)), seule) * (200 / (borne(f.masse, 120, 400) + this.masseCargaison)) ** 0.2 * Math.sqrt(this.aides.vivacite);

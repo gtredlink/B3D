@@ -68,6 +68,19 @@ test("redressement réglable : plus lent ou plus vif au choix, sans passer de l'
   const [lent, normal, vif] = [0.3, 1, 2].map(essai); assert.ok(lent > normal * 1.2 && vif < normal * 0.85, `${lent}, ${normal}, ${vif}`);
 });
 
+test("départ progressif du redressement : lent d'abord, puis franc, sans passer de l'autre côté ; stick poussé, petit angle et réglage à 0 inchangés", () => {
+  const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
+  for (const [id, u0] of [["roadster", 14], ["sportive", 33], ["mammouth", 20]] as const) {
+    const essai = (attente: number, retour: number, but: number) => {
+      const m = new Moto(motoParId(id)); m.placer(0, 0, 0, sol, u0); m.tempAv = m.tempAr = 70; assert.equal(m.progressif, 0); m.progressif = attente; m.retour = retour; let d = 0, a = 0, penche = 0, tot = 0, fin = 0, autre = 0, pire = 0, avant = 0;
+      for (let i = 0; i < 8000; i++) { d += Math.max(-0.012, Math.min(0.012, (i < 2500 ? but : 0) - d)); m.pas({ ...COMMANDES_NEUTRES, direction: d, gaz: Math.max(0, Math.min(0.6, (u0 - m.vitesse) * 0.4 + 0.15)) }, sol); const r = Math.abs(m.roulis); if (i === 400) penche = r; if (i === 2500) a = r; if (i === 2900) tot = r / a; if (i > 2500) { if (!fin && r < a * 0.15) fin = i - 2500; autre = Math.max(autre, -m.roulis * Math.sign(but)); if (i > 2700) pire = Math.max(pire, (m.roulis - avant) * Math.sign(but)); } avant = m.roulis; }
+      assert.ok(!m.chute && fin && autre < 0.05, `${id} ${u0} ${attente} ${retour} : ${m.raisonChute ?? ""} ${fin} ms, ${autre.toFixed(3)}`); return { penche, tot, fin, autre, pire };
+    };
+    const a = essai(0, 1, 0.5), b = essai(0.4, 1, 0.5), c = essai(0.4, 1.4, 0.5), e = essai(0, 1, 0.06), f = essai(0.4, 1, 0.06), dit = `${id} ${u0} ${JSON.stringify([a, b, c, e, f], (_, x) => (typeof x === "number" ? Math.round(x * 1000) / 1000 : x))}`; if (process.env.DIT) console.log(dit);
+    assert.ok(Math.abs(a.penche - b.penche) < 1e-9 && b.tot > a.tot + 0.03 && b.fin > a.fin + 150 && b.fin < a.fin + 800, dit); assert.ok(c.fin < b.fin && b.pire < 0.0005, dit); assert.ok(f.fin < e.fin + 350, dit);
+  }
+});
+
 test("redressement à zéro : stick relâché, la moto garde son angle ; stick opposé ou basse vitesse, elle se relève", () => {
   const sol = () => ({ hauteur: 0, mu: 1, roulement: 0.015 });
   for (const id of ["roadster", "sportive", "mammouth"]) for (const u0 of [20, 35]) {

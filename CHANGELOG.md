@@ -2,7 +2,18 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.99 (2 janvier 2027)
+## 0.1.100 (2 janvier 2027)
+
+- Moto : nouveau curseur « Départ progressif du redressement » (Commandes, « Réponse de la manette »), de 0 à 1 s. Direction lâchée, la moto se relève d'abord lentement pendant ce temps, puis accélère jusqu'à son allure de redressement. Pencher au stick reste aussi vif, un petit angle se redresse sans attendre, et à « Aucun », réglage de départ, rien ne change.
+- Secours sur autoroute : une voiture percutée à pleine allure glissait loin du point de choc, et personne ne venait. Elle est maintenant prise en charge là où elle s'arrête, et le triangle apparaît sur la carte.
+- Écho léger entre deux rangées de façades, plus net dans les tunnels, adouci en vue intérieure.
+- Manette : effleurer une gâchette suffit à la faire reconnaître quand plusieurs manettes sont déclarées.
+- Saut : le moteur ne casse plus à la réception. Avant, chaque atterrissage comptait comme un choc de face et finissait par caler la voiture ; maintenant la coque et les roues encaissent, et seule une très grosse chute touche le moteur.
+- Accident sur autoroute : les conducteurs le voient de loin. Personne ne part vers une file bouchée, ceux qui s'y trouvent la quittent tôt, les autres en laissent entrer une chacun, et tout le monde lève le pied en passant.
+- Feux de détresse comme le veut le code de la route : voiture accidentée, arrêtée ou très lente, ou gros freinage, mais seulement la dernière de la file. Ils s'éteignent dès qu'une autre arrive derrière ou que ça roule. Votre voiture accidentée les allume aussi ; un feu cassé reste éteint.
+- Gravité d'un accident jugée sur le corps, pas seulement sur la tôle : vitesse perdue dans le choc, sens du coup (une portière protège moins qu'un capot), masse de l'autre véhicule, voiture, moto ou vélo. Ambulance ou pompiers viennent quand quelqu'un est vraiment blessé, la dépanneuse quand la voiture ne roule plus. Pour le joueur, le séjour à l'hôpital suit la même règle et annonce les g encaissés.
+
+## 0.1.99
 
 - Nouvelle île sur Azur : Courbelande, au nord-ouest, reliée par deux ponts. Plus de 50 km de départementales à 90 tout en virages, un tour complet de 20 km et des routes qui coupent par les collines et le lac.
 - Azur : une partie des longues droites prend une légère courbure, sur une trentaine de kilomètres de routes et cinq d'autoroute. Des droites restent pour doubler. Carrefours, lieux, maisons, ponts et échangeurs n'ont pas bougé, et une partie sauvegardée retrouve sa route.

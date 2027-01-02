@@ -116,3 +116,17 @@ test("secours : un tour sous drapeau jaune compte et garde la mention, le suivan
   const t = new ChronoCircuit({ id: "x", longueur: 1000, ligne: 0, secteurs: [500] }), tours: any[] = []; for (let s = 990, k = 0; k < 2200 / 5; k++, s += 5) { if (k === 60) t.signalerJaune(); for (const e of t.avancer(0.1, s % 1000, -2, 20, "v", "2026-01-01")) if (e.genre === "tour") tours.push(e.tour); }
   assert.equal(tours.length, 2); assert.equal(tours[0].jaune, true); assert.equal(tours[1].jaune, undefined);
 });
+test("secours : une voiture percutée à pleine allure est prise en charge où sa glissade l'a menée", () => {
+  const nom = d.routes.find((r) => r.id === "a1-port") ? "a1-port" : d.routes.find((r) => r.voies === 4)!.id, m = routier(nom, 1, false, 30), o = m.es[0], e = m.t.etats[m.t.usagers.indexOf(o)], x0 = o.x, z0 = o.z;
+  // L'abscisse de la circulation reste celle du choc ; la voiture, elle, a filé cent soixante mètres plus loin.
+  const c = m.t.surRoute(e.route, 1, e.s + 160, m.t.decalage(e.route, 0)); Object.assign(o, { x: c.x, z: c.z, cap: c.cap + 0.6, choc: 16, libre: 2 });
+  for (let t = 0; t < 9; t += DT) m.pas();
+  assert.ok(o.suivi, "refusée par les secours"); assert.equal(m.s.scenes.length, 1); const s = m.s.scenes[0], p = s.chemin.pts.reduce((a: any, b: any) => (Math.abs(b.s - s.chemin.s) < Math.abs(a.s - s.chemin.s) ? b : a));
+  assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 12 && Math.hypot(x0 - o.x, z0 - o.z) > 120); assert.ok(m.s.signales.length === 1, "pas de triangle sur la carte");
+});
+test("secours : la qualité d'image change juste après le choc, l'accident reste et les secours continuent", () => {
+  const { t, s, es, j, pas } = routier("corniche-est", 2, false, 30); for (let k = 0; k < 12; k += DT) pas(); assert.equal(s.scenes.length, 1);
+  t.regler(18, j.x, j.z, true); assert.equal(t.usagers.length, 18); assert.equal(t.etats.length, 18); for (const o of es) assert.ok(t.usagers.includes(o), "accidenté effacé");
+  for (let k = 0; k < 3; k += DT) pas(); assert.equal(s.scenes.length, 1); assert.equal(s.scenes[0].dossiers.length, 2);
+  t.regler(18, j.x, j.z); assert.ok(!t.usagers.includes(es[0]), "une remise à neuf voulue efface tout");
+});

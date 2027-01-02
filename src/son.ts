@@ -8,6 +8,7 @@
  * - Une voix par architecture (mono, twins, 3, 4, 5, 6, 8, 10, 12 et 16 cylindres, diesel, électrique), déclinée pour chaque modèle
  * - Turbo + dump valve ("psshhh"), crissement de pneus double-bande, gravier/herbe, roulement, vent, chocs, pompe
  */
+import { DEGAGE, Echo, type Lieu } from "./audio/echo.ts";
 import { BruitGravier } from "./audio/gravier.ts";
 import { BruitsUsure, type Fatigue, releverAllure, SANS_BRUIT } from "./audio/usure.ts";
 import { voixElectrique } from "./audio/electrique.ts";
@@ -72,6 +73,9 @@ export class Son {
   private turboGain!: GainNode;
   /** Vue intérieure : dans la voiture, le souffle et le sifflement du turbo ressortent davantage. */
   interieur = false;
+  /** Façades ou parois autour de celui qui écoute. */
+  lieu: Lieu = DEGAGE;
+  echo: Echo | null = null;
   /** Tout ce qui vient du dehors ou de la mécanique ; en vue intérieure, la carrosserie en retient une part. Alertes, sifflement du turbo et freins passent à côté. */
   private dehors!: BiquadFilterNode; private aigus!: BiquadFilterNode; private caisse!: BiquadFilterNode; private isole!: GainNode; private isolement = 0; private ficheIso: unknown = null;
   private turboAigu!: OscillatorNode;
@@ -140,6 +144,7 @@ export class Son {
     this.aigus = c.createBiquadFilter(); this.aigus.type = "highshelf"; this.aigus.frequency.value = 1500; this.aigus.gain.value = 0; this.isole = c.createGain();
     this.caisse = c.createBiquadFilter(); this.caisse.type = "peaking"; this.caisse.frequency.value = 125; this.caisse.Q.value = 0.7; this.caisse.gain.value = 0;
     this.dehors.connect(this.aigus).connect(this.caisse).connect(this.isole).connect(this.sortie);
+    this.echo = new Echo(c, this.dehors, this.aigus);
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -571,6 +576,7 @@ export class Son {
     const voixT = this.voixTurbo, cabine = this.interieur && m.genre === "voiture" ? 1.4 : 1;
     if (this.ficheIso !== m.fiche) { this.ficheIso = m.fiche; this.isolement = isolation(m.genre, m.fiche as Parameters<typeof isolation>[1]); }
     const filtre = filtreHabitacle(this.interieur ? this.isolement : 0);
+    this.echo?.suivre(this.lieu, dt);
     v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08); v(this.caisse.gain, m.genre === "voiture" ? filtre.caisse : 0, 0.08);
     v(this.filtreBark.gain, p.barkDb * filtre.timbre, 0.08); // à chaque image : on change de vue bien plus souvent que de véhicule
     // Pop d'échappement au passage de rapport

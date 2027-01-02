@@ -12,10 +12,10 @@ const appui = (b: GamepadButton | undefined) => (b ? (b.value > 0 ? b.value : b.
 /** Début doux et fin posée : un même geste du doigt change peu la dose aux deux bouts de la course, là où se jouent le filet de gaz et la limite du pneu. `p` : douceur du début. */
 const courbe = (x: number, p: number, d = 1) => { const c = 0.5 * x ** p + 0.5 * x * x * (3 - 2 * x); return d <= 1 ? x + (c - x) * d : c ** (1 + 0.7 * (d - 1)); };
 /** Progressivité choisie par le joueur : 0 proportionnelle au doigt, 1 conseillée, 2 très douce au début. */
-export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché ; à 0 elle garde son angle. */ retour: number; /** Bascule d'une moto quand on pousse le stick : 0 au neutre, 1 la plus douce, -1 la plus vive. */ douceur: number; /** Braquage d'une voiture : 0 au neutre, 1 le plus doux, -1 le plus vif. */ braque: number; /** Voiture : retour du volant lâché, 1 naturel, 2 immédiat, 0 très lent. */ rend: number }
-export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1, douceur: 0, braque: 0, rend: 1 };
+export interface Reponse { gaz: number; frein: number; stick: number; /** Vitesse à laquelle une moto se redresse, stick relâché ; à 0 elle garde son angle. */ retour: number; /** Départ progressif de ce redressement, s : lent d'abord, puis à l'allure de `retour` ; 0, tout de suite. */ attente: number; /** Bascule d'une moto quand on pousse le stick : 0 au neutre, 1 la plus douce, -1 la plus vive. */ douceur: number; /** Braquage d'une voiture : 0 au neutre, 1 le plus doux, -1 le plus vif. */ braque: number; /** Voiture : retour du volant lâché, 1 naturel, 2 immédiat, 0 très lent. */ rend: number }
+export const REPONSE_CONSEILLEE: Readonly<Reponse> = { gaz: 1, frein: 1, stick: 1, retour: 1, attente: 0, douceur: 0, braque: 0, rend: 1 };
 /** Garde des valeurs utilisables, quoi que contienne le stockage. */
-export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0, 2), douceur: n(r.douceur, -1, 1, 0), braque: n(r.braque, -1, 1, 0), rend: n(r.rend, 0, 2) }; };
+export const lireReponse = (o: unknown): Reponse => { const r = (o ?? {}) as Partial<Record<keyof Reponse, unknown>>, n = (x: unknown, a: number, b: number, d = 1) => (typeof x === "number" && Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d); return { gaz: n(r.gaz, 0, 2), frein: n(r.frein, 0, 2), stick: n(r.stick, 0.5, 1.6), retour: n(r.retour, 0, 2), attente: n(r.attente, 0, 1, 0), douceur: n(r.douceur, -1, 1, 0), braque: n(r.braque, -1, 1, 0), rend: n(r.rend, 0, 2) }; };
 /** Course de gâchette vers dose de gaz : petite zone morte, puis début doux, fond avant la butée. */
 export const doserGachette = (v: number, d = 1) => (v < 0.05 ? 0 : courbe(Math.min(1, (v - 0.05) / 0.9), 1.6, d));
 /** Part d'assagissement de la direction selon l'allure (m/s) : 0 jusqu'à 25 km/h, 1 dès 130. Une vraie direction s'alourdit et une moto résiste par l'effet de ses roues ; un stick, non. */
@@ -90,7 +90,8 @@ export class ChoixManette {
     if (!l.length) { this.index = -1; return null; }
     const tenue = l.find((m) => m.source.index === this.index);
     if (tenue && active(tenue)) return tenue;
-    const autre = l.find((m) => active(m) && m.reconnue) ?? null;
+    // Une manette au repos ne retient pas le choix : le premier effleurement d'une gâchette suffit à prendre l'autre, sans attendre un bouton.
+    const libre = !tenue || tenue.boutons.every((v) => v < 0.05), autre = l.find((m) => active(m) && m.reconnue) ?? (libre ? l.find((m) => m !== tenue && m.reconnue && Math.max(m.boutons[6] ?? 0, m.boutons[7] ?? 0) > 0.08) : null) ?? null;
     const m = autre ?? tenue ?? l.find((x) => x.standard) ?? l.find((x) => x.reconnue) ?? l[0];
     this.index = m.source.index;
     return m;
