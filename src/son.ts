@@ -552,7 +552,6 @@ export class Son {
       v(this.filtreBody.frequency, profil.bodyHz, 0.05);
       v(this.filtreBody.gain, profil.bodyDb, 0.05);
       v(this.filtreBark.frequency, profil.barkHz, 0.05);
-      v(this.filtreBark.gain, profil.barkDb * filtreHabitacle(this.interieur ? this.isolement : 0).timbre, 0.05);
       if (this.workletPret && this.worklet) {
         this.worklet.port.postMessage({ type: "profil", profil });
       }
@@ -572,6 +571,7 @@ export class Son {
     if (this.ficheIso !== m.fiche) { this.ficheIso = m.fiche; this.isolement = isolation(m.genre, m.fiche as Parameters<typeof isolation>[1]); }
     const filtre = filtreHabitacle(this.interieur ? this.isolement : 0);
     v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08);
+    v(this.filtreBark.gain, p.barkDb * filtre.timbre, 0.08); // à chaque image : on change de vue bien plus souvent que de véhicule
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {
       const monte = !pause && !m.panneSeche && !p.electrique && charge >= 0.06 && m.rapport > this.dernierRapport && this.dernierRapport > 0, version = m.fiche.famille;

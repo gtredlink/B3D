@@ -2,7 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.97 (2 janvier 2027)
+## 0.1.98 (2 janvier 2027)
+
+- **Son depuis le siège** : l'étouffement de l'habitacle est de retour. Une partie ne suivait plus le passage en vue intérieure, et la plupart des Boxer sonnaient comme des voitures de course, sans isolation. Les sportives de route, les citadines et les classiques sont maintenant mieux feutrées ; les versions de piste et les cabriolets restent francs.
+
+## 0.1.97
 
 - **Son des moteurs réparé** : depuis la 0.1.81, le régime entendu avançait par marches, surtout quand il montait ou descendait vite. Il glisse de nouveau d'une note à l'autre, sur toutes les voitures et toutes les motos, y compris celles des autres.
 - **Passages de rapport à l'embrayage** : le moteur retombe en douceur, gaz lâchés puis rendus, au lieu de sauter d'un régime à l'autre. Au rétrogradage, il remonte de la même façon.

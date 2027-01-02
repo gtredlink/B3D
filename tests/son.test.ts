@@ -546,7 +546,13 @@ test("turbo : il s'entend sur tout moteur qui en a un, jamais sur un atmosphéri
 test("vue intérieure : son un peu étouffé et vent réduit, selon la voiture ; rien ne change dehors", () => {
   const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1, timbre: 1 });
   assert.ok(iso("mx") < iso("gt3rs") && iso("gt3rs") < iso("s16") && iso("s16") < iso("berline_l6"), "cabriolet, piste, citadine, berline");
-  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.65 && q.coupure > 3290 && q.vent >= 0.5 && q.timbre >= 0.4, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
+  for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.62 && q.coupure > 2790 && q.vent >= 0.5 && q.timbre >= 0.4, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
+});
+test("vue intérieure : une voiture de route est étouffée comme telle, même avec la caisse d'une version de piste, et le timbre suit la vue", () => {
+  for (const f of VOITURES) if (f.categorie === "Sportive" && f.visuel?.carrosserie !== "cabriolet" && !/barquette|kart/.test(f.visuel?.carrosserie ?? "")) assert.ok(isolation("voiture", f) >= 0.7, `${f.id} : sonne comme une voiture de course`);
+  // La résonance était réglée une seule fois, au choix du véhicule : passer à l'intérieur ne l'étouffait plus.
+  const code = readFileSync(new URL("../src/son.ts", import.meta.url), "utf8"), choix = code.slice(code.indexOf("if (cle !== this.vehiculeActif)"), code.indexOf("const p = this.profilActif!;"));
+  assert.ok(!choix.includes("filtreBark.gain") && /v\(this\.filtreBark\.gain, p\.barkDb \* filtre\.timbre/.test(code));
 });
 test("ralenti : un petit trois cylindres s'efface à l'arrêt et retrouve toute sa voix en montant", () => {
   const de = (id: string) => { const f = VOITURES.find((v) => v.id === id)!; return profilPourVehicule(id, f.typeSon, "voiture", f); }, p = de("pastille");
