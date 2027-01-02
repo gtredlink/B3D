@@ -59,6 +59,8 @@ export interface TronconRoute {
   noeudArrivee?: number;
   /** Surlargeur revêtue (m) par point, à droite puis à gauche du sens du tracé : bretelles et aires de service. */
   surLargeurD?: ArrayLike<number>;
+  /** Lieu réel : surlargeur d'une voie de décélération ou d'insertion complète, m. */
+  voieAcces?: number;
   surLargeurG?: ArrayLike<number>;
   /** Gare de péage sur cette route ou sur sa suite : abscisse de la barrière (hors du tronçon si elle est sur un voisin), demi-longueur du plateau à pleine largeur, biseaux avant et après à droite du tracé (`gauche` : de l'autre côté, s'ils diffèrent), couloirs (position en travers, positif à droite). */
   peage?: { gare: string; s: number; plat: number; avant: number; apres: number; gauche?: { avant: number; apres: number }; couloirs: number[] };
@@ -94,6 +96,9 @@ export interface TronconRoute {
   agglo?: string;
   zone30?: boolean;
   sinueuse?: boolean;
+  /** Droite assouplie en larges courbes : longueur qu'elle avait avant (la découverte compte encore par elle), et limite remontée à 90 si la chaussée est large. */
+  origine?: number;
+  roulante?: boolean;
   serree?: boolean;
   /** Lieu réel : limitation relevée, km/h. */
   affichee?: number;
@@ -197,6 +202,8 @@ export interface DonneesMonde {
   /** Vendeurs d'occasion peu regardants. */
   parcs?: Parc[];
   relais: PointRelais[];
+  /** Routes telles qu'elles étaient avant les départementales et les droites assouplies : le tirage de la campagne les lit, pour que rien ne change de place. */
+  routesAnciennes?: TronconRoute[];
   /** Lieux de prise et de dépose des clients du taxi. */
   lieux: LieuTaxi[];
   departs: PointDepart[];
@@ -312,12 +319,22 @@ export interface Carte {
   horsZone?(x: number, z: number): boolean;
   lireBiome?(x: number, z: number): Biome;
   /** Distance (m) au bord revêtu de la route au sol la plus proche, négative sur la chaussée ; Infinity au-delà de ~45 m. */
-  bordRoute?(x: number, z: number, saufRouteId?: string): number;
+  bordRoute?(x: number, z: number, sauf?: string | ((id: string) => boolean)): number;
+  /** Tunnel où se trouve ce point (`marge` : mètres tolérés hors des parois) : son sol, l'écart à l'axe et la demi-largeur entre parois. */
+  tunnelEn?(x: number, z: number, y: number, marge?: number): { y: number; haut: number; lat: number; demi: number; tx: number; tz: number; cloison: boolean } | null;
   /** Vrai sur le plateau de Port-Azur : le terrain rendu y passe sous la dalle, le sol visible est `hauteurSol`. */
   surPlateauVille?(x: number, z: number): boolean;
   /** Herbe du bord de ce plateau. */
   pelouseVille?(): Pelouse;
+  /** Route publique le long d'un circuit : ses talus s'arrêtent aux chaussées voisines, comme près d'un carrefour. */
+  longeCircuit?(x: number, z: number): boolean;
+  /** Vrai sur le tablier d'un pont ; `y` : altitude de qui demande. */
+  surPont?(x: number, z: number, y?: number): boolean;
   /** Altitude d'un sommet du terrain rendu : sol physique, abaissé sous les chaussées et l'esplanade. */
+  /** Lieu réel : maille de terrain de 5 m centrée là : 2 si une rive la traverse, 1 si elle n'a que le talus, 0 si rien ne la touche. */
+  mailleFine?(x: number, z: number): number;
+  /** Lieu réel : hauteur dont le terrain peut monter sans percer ce qui le couvre, au dernier point demandé à `hauteurTerrainRendu` ; 0 s'il est visible. */
+  couverture?(): number;
   hauteurTerrainRendu?(x: number, z: number, maille?: number): number;
   /** Zone glissante : centre de la grande carte, numéro qui change quand la zone glisse, et suite pas encore là. */
   centre?(): { x: number; z: number };

@@ -88,10 +88,10 @@ export class CarteGlissante implements Carte {
   lireSol = (x: number, z: number, y?: number): Sol => { const t = this.sous(x, z); if (t) return t.carte.lireSol(x, z, y); const p = this.proche(x, z)!, s = p.carte.lireSol(Math.min(p.x + TAILLE_TUILE - 0.1, Math.max(p.x + 0.1, x)), Math.min(p.z + TAILLE_TUILE - 0.1, Math.max(p.z + 0.1, z)), y); return s; };
   depart = () => this.recaler(this.milieu.x, this.milieu.z);
   surPlace = (x: number, z: number, y: number, cap: number) => this.sous(x, z)?.carte.surPlace(x, z, y, cap) ?? null;
-  recaler: Carte["recaler"] = (x, z) => {
+  recaler: Carte["recaler"] = (x, z, yRef) => {
     // La rue la plus proche peut être de l'autre côté du bord : on demande aussi aux tuiles voisines.
     let m: { x: number; z: number; cap: number } | null = null, d = Infinity;
-    for (const t of this.tuiles.values()) { if (!t.routes.length || Math.hypot(Math.max(t.x - x, 0, x - t.x - TAILLE_TUILE), Math.max(t.z - z, 0, z - t.z - TAILLE_TUILE)) > d) continue; const r = t.carte.recaler(x, z); if (!r) continue; const e = Math.hypot(r.x - x, r.z - z); if (e < d) { d = e; m = r; } }
+    for (const t of this.tuiles.values()) { if (!t.routes.length || Math.hypot(Math.max(t.x - x, 0, x - t.x - TAILLE_TUILE), Math.max(t.z - z, 0, z - t.z - TAILLE_TUILE)) > d) continue; const r = t.carte.recaler(x, z, yRef); if (!r) continue; const e = Math.hypot(r.x - x, r.z - z) + (this.sous(r.x, r.z) ? 0 : 1e5); if (e < d) { d = e; m = r; } }
     return m ?? { x, z, cap: 0 };
   };
   autour = (x: number, z: number): Obstacle[] => {
@@ -103,6 +103,7 @@ export class CarteGlissante implements Carte {
   };
   /** Tuile à qui appartient un obstacle : ses rangs de mobilier n'ont de sens que chez elle. */
   proprietaire(o: Obstacle): TuileJouable | undefined { if (!("x" in o)) return undefined; for (const t of this.tuiles.values()) if (o.x > t.x - 200 && o.x < t.x + TAILLE_TUILE + 200 && o.z > t.z - 200 && o.z < t.z + TAILLE_TUILE + 200 && t.carte.autour(o.x, o.z).includes(o)) return t; return undefined; }
+  tunnelEn: NonNullable<Carte["tunnelEn"]> = (x, z, y, marge) => this.sous(x, z)?.carte.tunnelEn?.(x, z, y, marge) ?? null;
   zoneEn = (x: number, z: number) => this.proche(x, z)?.carte.zoneEn(x, z) ?? this.nom;
   estDansEau = (x: number, z: number) => this.sous(x, z)?.carte.estDansEau?.(x, z) ?? false;
   lireBiome = (x: number, z: number): Biome => this.sous(x, z)?.carte.lireBiome?.(x, z) ?? "mer";

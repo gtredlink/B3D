@@ -7,6 +7,9 @@
  * Port-Azur, Autodrome d'Azur, autoroute A1, Grand Viaduc, col alpin,
  * canyon ocre, spéciale gravier, piste terre, stations, garages et points relais.
  */
+import { type Assouplie, assouplir, estPlaisir, pointsAssouplis, tracerPlaisir } from "./plaisir.ts";
+import { ASSOUPLIES } from "./droitesTraces.ts";
+import { ROUTES_PLAISIR } from "./plaisirTraces.ts";
 import { coupesLisses, pointLisse } from "./arrondi.ts";
 import { COURONNE, type Pelouse, pelouseDe } from "./pelouse.ts";
 import { habillerGarages, type IdEnseigne } from "../enseignes.ts";
@@ -32,6 +35,7 @@ import { type AireAutoroute, amenagerAires, poserSeparations, type Separations }
 import { amenagerAutoroutes, RIVE_AUTOROUTE, SURLARGEUR } from "./autoroutes.ts";
 import { RAYON_BOSSE, adoucirAxe, arrondirProfil, deversAutoroute } from "./courbes.ts";
 import { DEMI_ILOT, longIlot } from "./explo/peages.ts";
+import { demiTube, HAUT_TUBE, sommet } from "./explo/tunnels.ts";
 import { auNoeud, limiteLegale, qualifierRoutes, remonterAutoroute } from "./limites.ts";
 import { brasCedants, creerMasque, distancesRoutieres, gabaritPanneau, nomTechnique } from "./signalisation.ts";
 import { GENRES_MAILLAGE, MAILLAGE, type Maillage } from "./maillage.ts";
@@ -613,6 +617,8 @@ export interface OptionsMonde {
   maillage?: Maillage | false;
   /** Routes, station balnéaire et plages du littoral, posées après le maillage ; `false` : le monde d'avant, pour comparer. */
   littoral?: false;
+  /** Départementales de campagne (« neuves ») et droites assouplies (« droites »), en tout dernier (`plaisir.ts`) ; `false` : le monde d'avant, pour comparer. */
+  plaisir?: false | "neuves" | "droites";
 }
 
 /** Demi-largeur du terre-plein central et longueur d'une coupure de demi-tour. */
@@ -1898,15 +1904,21 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
   equilibrer(garages, [...routesAvant, ...(lointain ? routesLoin : [])]);
   habillerGarages(garages, false);
+  const champetres: TronconRoute[] = [], portions = new Map<string, Assouplie[]>();
   // Le monde existant est complet : les petites routes s'y greffent sans rien pouvoir déplacer.
   if (maille) {
     const tracees = new Map(routes.map((r) => [r.id, r]));
     const avant = new Map([...new Set([...piquages.values()].map((q) => tracees.get(q.id)!))].map((r) => [r, Float64Array.from(r.points, (p) => p.y)]));
     for (const [n, q] of piquages) amenagerPiquage(tracees.get(q.id)!, q.i, N[n]);
     const neuves = specs.slice(nbSL).map(tracer); routes.push(...neuves);
-    terrassement.completer(neuves, avant);
     longueurTotale += neuves.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
     couperAuxPiquages(routes, piquages);
+    // Le relief n'est façonné qu'une fois : il compte déjà les départementales et les droites assouplies, qui n'entrent dans le monde qu'à la fin.
+    if (MONDES_PRETS.some((m) => m.id === id && m.graine === graine) && options.plaisir !== false && options.littoral !== false && !options.maillage) {
+      if (options.plaisir !== "droites") champetres.push(...ROUTES_PLAISIR.map((q) => tracerPlaisir(q, N[q.de], N[q.a], RAYON_PLATEAU_DEFAUT)));
+      if (options.plaisir !== "neuves") for (const a of ASSOUPLIES) { const r = routes.find((q) => q.id === a.route); if (!r) continue; const l = portions.get(r.id); if (l) l.push(a); else portions.set(r.id, [a]); }
+    }
+    terrassement.completer([...neuves, ...champetres, ...[...portions].flatMap(([idR, l]) => { const r = routes.find((q) => q.id === idR)!; return l.map((a) => { const P = pointsAssouplis(a); return { ...r, points: r.points.slice(a.i0, a.i1 + 1).map((p, i) => ({ ...p, x: P[i].x, z: P[i].z })) }; }); })], avant);
     if (cote) equiperLittoral(cote);
   }
   else terrassement.completer([], new Map());
@@ -1926,9 +1938,15 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     }
   }
   habillerGarages(garages, false); marquerAnciennes(garages, batiments);
+  // Tout est posé : les portions assouplies prennent leur forme, puis les départementales s'ajoutent en fin de liste.
+  const droites = new Map<string, TronconRoute["points"]>(), nbAvant = routes.length;
+  for (const r of routes) { const l = portions.get(r.id); if (!l) continue; const L = r.points[r.points.length - 1].s; droites.set(r.id, r.points); assouplir(r, l); longueurTotale += r.points[r.points.length - 1].s - L; }
+  for (const r of champetres) { routes.push(r); longueurTotale += r.points[r.points.length - 1].s; }
   qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
+  // La campagne (fermes, maisons, forêts) se tire au hasard le long des routes : elle lit celles d'avant, sinon tout changerait de place.
+  const routesAnciennes = champetres.length || droites.size ? routes.slice(0, nbAvant).map((r) => (droites.has(r.id) ? { ...r, points: droites.get(r.id)! } : r)) : undefined;
 
   // Côté et bord de la chaussée vus de chaque station, une fois les routes élargies : totem côté route, boutique en face.
   for (const s of stations) {
@@ -1936,7 +1954,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
   return {
     id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU][etape], altitudeBase: 0,
-    routes, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs, aires,
+    routes, routesAnciennes, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs, aires,
     hauteurNaturelle, lireBiome, nomTerre,
   };
 }
@@ -1998,7 +2016,8 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   const explo = donnees.explo;
   const cellRoute = 45, reel = donnees.reel, estKart = Boolean(reel?.trace.karting), amg = reel?.trace.karting ?? reel?.trace.abords, karting = amg ? new SolKarting(amg) : null, aire = reel?.touriste, surVoie = reel?.trace.acces ? surAcces(reel.trace.acces) : null;
   // Carte réelle : relief déjà conforme aux routes et terrain à mailles de 5 m, donc raccords courts et creux minime.
-  const serre = Boolean(reel || explo), PLAT = serre ? 1.6 : 4, RACCORD = serre ? 9 : 24, CREUX_BASE = serre ? CREUX_REEL : CREUX_TERRAIN, bandeBase = serre ? 9.6 : BANDE_CREUX;
+  const serre = Boolean(reel || explo), PLAT = serre ? 1.6 : 4, RACCORD = serre ? 9 : 24, RACCORD_MAX = explo ? 20 : serre ? 9 : 24, CREUX_BASE = serre ? CREUX_REEL : CREUX_TERRAIN, bandeBase = serre ? 9.6 : BANDE_CREUX;
+  const tunnels = explo?.tunnels?.routes.length ? explo.tunnels : null, bouchesTunnel = tunnels && new Set(tunnels.tetes.map((t) => (t.debut ? t.r.noeudDepart : t.r.noeudArrivee)!));
   const grilleRoutes = new Map<number, SegIndex[]>(), cleRoute = (cx: number, cz: number) => (cx + 4096) * 8192 + cz + 4096;
   const profonde = (r: TronconRoute, i: number) => { for (const t of [r.surLargeurD, r.surLargeurG]) if (t) for (let k = Math.max(0, i - 14); k <= i + 14 && k < t.length; k++) if (t[k] > 14) return true; return false; };
   donnees.routes.forEach((r, rIdx) => {
@@ -2059,7 +2078,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
 
   interface Hit { route: TronconRoute; d: number; dist: number; y: number; devers: number; tx: number; tz: number; distBord: number; demiG: number; demiD: number; stabilise: boolean; sIdx: number; t: number }
 
-  interface Projection { best: Hit | null; near: Hit[]; tous: Map<number, Hit>; pont: Hit | null; sol: Hit | null }
+  interface Projection { best: Hit | null; near: Hit[]; tous: Map<number, Hit>; pont: Hit | null; /** Lieu réel : tous les tabliers empilés ici, s'il y en a plusieurs. */ ponts?: Hit[]; sol: Hit | null; /** Lieu réel : chaussée d'un tunnel sous ce point. */ sous?: Hit | null }
   // Segments des 9 cellules autour d'un point, groupés par route : la physique relit la même cellule des milliers de fois.
   const voisinages = new Map<number, { rIdx: number; segs: number[] }[]>();
   // Un segment à cheval sur plusieurs cellules n'est compté qu'une fois : il porte le numéro de la dernière recherche qui l'a vu.
@@ -2089,13 +2108,15 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   // Une image pose dix fois la même question au même point (sol, zone, voie, limite) : les dernières réponses sont gardées. Ne jamais modifier une réponse.
   const MEMO = 256, memoX = new Float64Array(MEMO).fill(NaN), memoZ = new Float64Array(MEMO), memo: Projection[] = [];
   let pieds: Set<number> | null = null; const piedsDePont = () => { if (!pieds) { pieds = new Set(); for (const r of donnees.routes) if (r.niveau > 0) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) pieds.add(n); } return pieds; };
+  // Lieu réel : un tablier et la route qui le continue laissent, en courbe, un coin vide à l'extérieur de leur jointure ; là, le tablier déborde un peu.
+  const suivis = new Set<number | undefined>(); if (explo) for (const r of donnees.routes) if (r.niveau > 0) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined && donnees.routes.some((q) => q !== r && (q.noeudDepart === n || q.noeudArrivee === n))) suivis.add(n);
   const projeterTout = (x: number, z: number): Projection => {
     const k = (Math.imul((x * 1024) | 0, 73856093) ^ Math.imul((z * 1024) | 0, 19349663)) >>> 24;
     if (memoX[k] === x && memoZ[k] === z) return memo[k];
     const r = projeter(x, z); memoX[k] = x; memoZ[k] = z; memo[k] = r; return r;
   };
   const projeter = (x: number, z: number): Projection => {
-    const bestParRoute = new Map<number, Hit>();
+    const bestParRoute = new Map<number, Hit>(), lacets: Hit[] = [];
     for (const { rIdx, segs } of voisinage(Math.floor(x / cellRoute), Math.floor(z / cellRoute))) {
       const r = donnees.routes[rIdx], pts = r.points;
       let sIdx = -1, min = Infinity, t = 0;
@@ -2105,6 +2126,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         if (q < min) { min = q; sIdx = s; t = u; }
       }
       if (sIdx < 0) continue;
+      const situer = (sIdx: number, t: number, min: number): Hit | null => {
       // Projection selon des normales qui tournent sans à-coup (celles du maillage affiché) : au plus court, l'altitude
       // saute à chaque point dans l'intérieur des virages, jusqu'à 11 cm tous les cinq mètres dans les lacets.
       if (r.piste || min < PRES_ROUTE * PRES_ROUTE) {
@@ -2112,7 +2134,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         const av = (k: number) => (x - pts[k].x) * pts[k].tx + (z - pts[k].z) * pts[k].tz; let k = sIdx, fa = av(k), fb = av(k + 1), reste = 12;
         while (reste-- && (fa < 0 || fb >= 0)) { k += fa < 0 ? -1 : 1; if (k < 0 || k > pts.length - 2) break; fa = av(k); fb = av(k + 1); }
         const dehors = k < 0 || k > pts.length - 2;
-        if (dehors && r.piste) continue;
+        if (dehors && r.piste) return null;
         if (!dehors && fa >= 0 && fb < 0) { sIdx = k; t = fa / (fa - fb); }
       }
       const a = pts[sIdx], b = pts[sIdx + 1], px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
@@ -2124,24 +2146,47 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       const demiG = sG ? demi + melange(sG[sIdx], sG[sIdx + 1], t) : demi;
       // Au pied d'un pont, la route s'arrête net à son dernier point : sa largeur ne déborde pas en arrondi sur celle qui passe dessous.
       let bout = -Infinity; if (explo && r.niveau <= 0 && (sIdx === 0 || sIdx === r.points.length - 2)) { const au = Math.sqrt(Math.max(0, dist * dist - d * d)), n = sIdx === 0 && t < 0.01 ? r.noeudDepart : t > 0.99 ? r.noeudArrivee : undefined; if (au > 0.3 && n !== undefined && piedsDePont().has(n)) bout = au; else if (r.peage) bout = au - demi; } // l'arrondi du bout garde la largeur de la route, jamais celle de l'esplanade
-      bestParRoute.set(rIdx, {
+      return {
         route: r, d, dist, distBord: Math.max(dist - (d >= 0 ? demiD : demiG), bout), demiG, demiD, sIdx, t,
         stabilise: Boolean(r.surLargeurStabilisee && r.surLargeurStabilisee[sIdx]),
         y: r.piste ? altitudePiste(r, sIdx, t) : melange(a.y, b.y, t),
         devers: melange(a.devers, b.devers, t),
         tx: tx / len, tz: tz / len,
-      });
+      };
+      };
+      const h = situer(sIdx, t, min); if (!h) continue; bestParRoute.set(rIdx, h);
+      // Lieu réel : une route en lacets passe deux fois ici, à deux hauteurs ; le talus doit connaître les deux branches, sinon il saute à mi-chemin.
+      if (explo && r.niveau === 0) {
+        // Seul un vrai second pied compte : un point où la distance à la route passe de nouveau par un minimum.
+        const part = (s: number) => { const a = pts[s], b = pts[s + 1], dx = b.x - a.x, dz = b.z - a.z; return ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1); };
+        const s0 = pts[sIdx].s; let k2 = -1, m2 = (24 + r.largeur / 2) ** 2, t2 = 0;
+        for (const s of segs) { const a = pts[s], b = pts[s + 1]; if (Math.abs(a.s - s0) < 8) continue; const brut = part(s); if (brut < 0 || (brut > 1 && (s + 2 >= pts.length || part(s + 1) >= 0))) continue; const u = Math.min(1, brut), q = (x - a.x - (b.x - a.x) * u) ** 2 + (z - a.z - (b.z - a.z) * u) ** 2; if (q < m2) { m2 = q; k2 = s; t2 = u; } }
+        if (k2 >= 0) { const l = situer(k2, t2, m2); if (l && l.distBord < 24) lacets.push(l); }
+      }
     }
+    // Lieu réel : ce qui passe en tunnel ne compte pas pour le sol, et la route à l'air libre s'arrête net à l'entrée.
+    let sous: Hit | null = null; if (tunnels) for (const [k, h] of bestParRoute) { const r = h.route, au2 = h.dist * h.dist - h.d * h.d; if (r.niveau < 0) { bestParRoute.delete(k); if ((au2 < 0.25 ? Math.abs(h.d) <= demiTube(r) + 0.3 : (h.sIdx === 0 || h.sIdx === r.points.length - 2) && h.dist <= (tunnels.salles.get((h.t < 0.5 ? r.noeudDepart : r.noeudArrivee) ?? -1)?.rayon ?? -1)) && (!sous || h.dist < sous.dist)) sous = h; } else if (au2 > 0.02 && (h.sIdx === 0 ? h.t < 0.01 && bouchesTunnel!.has(r.noeudDepart!) : h.sIdx === r.points.length - 2 && h.t > 0.99 && bouchesTunnel!.has(r.noeudArrivee!))) bestParRoute.delete(k); }
     const near: Hit[] = [];
-    let best: Hit | null = null, pont: Hit | null = null, sol: Hit | null = null;
+    let best: Hit | null = null, pont: Hit | null = null, sol: Hit | null = null, ponts: Hit[] | null = null; const tabliers: Hit[] = [];
     for (const h of bestParRoute.values()) {
       if (h.distBord < 24) near.push(h);
       if (!best || h.distBord < best.distBord) best = h;
       // Deux niveaux : le tablier d'un ouvrage qui couvre le point, et la meilleure route au sol
-      if (h.route.niveau > 0) { if (Math.abs(h.d) <= h.route.largeur / 2 + 1.4 && h.dist * h.dist - h.d * h.d < 0.25 && (!pont || h.dist < pont.dist)) pont = h; } // au droit du tablier, pas au-delà de ses abouts
+      if (h.route.niveau > 0) { if (Math.abs(h.d) <= h.route.largeur / 2 + 1.4 && h.dist * h.dist - h.d * h.d < (suivis.has(h.t < 0.5 ? h.route.noeudDepart : h.route.noeudArrivee) ? 0.5 + 0.5 * Math.abs(h.d) : 0.5) ** 2) { tabliers.push(h); if (!pont || h.dist < pont.dist) pont = h; } } // au droit du tablier, pas au-delà de ses abouts
       else if (!sol || h.distBord < sol.distBord) sol = h;
     }
-    return { best, near, tous: bestParRoute, pont, sol };
+    near.push(...lacets);
+    if (explo && pont) {
+      const garder = (h: Hit): Hit | null => {
+        const au2 = h.dist * h.dist - h.d * h.d; let p = h;
+        // Dans ce débord, le tablier garde sa pente.
+        if (h.t <= 0 || h.t >= 1) { const a = h.route.points[h.sIdx], b = h.route.points[h.sIdx + 1], q = h.t <= 0 ? a : b; p = { ...h, y: h.y + (((x - q.x) * h.tx + (z - q.z) * h.tz) * (b.y - a.y)) / (b.s - a.s || 1) }; }
+        // Le débord ne comble qu'un vide : toute chaussée au sol l'emporte sur lui. Une bretelle qui quitte un pont à sa hauteur l'emporte aussi sur la bordure du tablier.
+        return sol && sol.distBord <= 0 && (au2 > 0.25 || (h.distBord > 0 && Math.abs(surfaceDe(p) - surfaceDe(sol)) < 0.6)) ? null : p;
+      };
+      if (tabliers.length > 1) { const k = tabliers.indexOf(pont), l = tabliers.map(garder); pont = l[k]; ponts = l.filter((h) => h !== null); } else pont = garder(pont);
+    }
+    return { best, near, tous: bestParRoute, pont, ...(ponts && { ponts }), sol, sous };
   };
   /** Hauteur du trottoir sous la projection h (0 sur la chaussée et au-delà du trottoir). */
   const hauteurTrottoir = (h: Hit): number => {
@@ -2164,6 +2209,12 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   /** Vrai si l'appelant (altitude yRef, ou inconnue) est sur le tablier plutôt que dessous. */
   const surTablier = (pont: Hit | null, yRef?: number): pont is Hit => pont !== null && (yRef === undefined || yRef > surfaceDe(pont) - (donnees.explo ? 1.3 : 2.2)); // lieu réel : même sous un pont trop bas, on reste sur la route du dessous
 
+  /** Le tablier qui porte l'appelant : avec plusieurs ponts empilés ou qui se séparent, celui dans l'axe duquel il est parmi ceux à sa hauteur (chaussée avant bordure), sinon le plus haut sous lui ; jamais celui qui passe au-dessus de sa tête. */
+  const tablierDe = (res: Projection, yRef?: number): Hit | null => {
+    if (yRef === undefined || !res.ponts) return surTablier(res.pont, yRef) ? res.pont : null;
+    let p: Hit | null = null; const rang = (h: Hit) => { const e = surfaceDe(h) - yRef; return e > -2 ? h.dist + (h.distBord > 0 ? 500 : 0) : 1000 - e; }; for (const h of res.ponts) if (surTablier(h, yRef) && (!p || rang(h) < rang(p))) p = h; return p;
+  };
+
   // Échangeurs : autoroute en remblai et bretelles au sol se longent à quelques mètres, avec jusqu'à 7 m d'écart. Chaque chaussée
   // garde son altitude exacte ; le talus ne commence qu'à son bord.
   const autoroutier = (r: TronconRoute) => r.bretelle !== undefined || r.autoroute !== undefined;
@@ -2176,8 +2227,20 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     if (n !== undefined && autoroutier(h.route) && donnees.noeuds[n]?.voie && !culees.has(n)) w *= 1 - lisse(0.05, 1, Math.sqrt(Math.max(0, h.dist * h.dist - h.d * h.d)));
     return w;
   };
+  /** Vrai si l'appelant roule dans le tunnel qui passe sous ce point. */
+  const dansTube = (h: Hit | null | undefined, yRef?: number): h is Hit => h != null && yRef !== undefined && yRef > h.y - 6 && yRef < h.y + (tunnels ? sommet(tunnels.hautDe(h.route, h.sIdx)) : HAUT_TUBE);
+  /** Vrai si ce pont finit à ce carrefour, ou à un tronçon au sol qui y mène : tous deux suivent alors le même plateau. */
+  const menePar = new Map<TronconRoute, Set<number>>(); const aboutit = (r: TronconRoute, noeud: number): boolean => {
+    let s = menePar.get(r); if (!s) { menePar.set(r, (s = new Set())); for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) { s.add(n); for (const q of donnees.routes) if (q.niveau === 0) { if (q.noeudDepart === n && q.noeudArrivee !== undefined) s.add(q.noeudArrivee); else if (q.noeudArrivee === n && q.noeudDepart !== undefined) s.add(q.noeudDepart); } } }
+    return s.has(noeud);
+  };
   const hauteurSol = (x: number, z: number, res = projeterTout(x, z), yRef?: number): number => {
-    if (surTablier(res.pont, yRef)) return surfaceDe(res.pont);
+    if (dansTube(res.sous, yRef)) return res.sous.y;
+    const tablier = tablierDe(res, yRef);
+    if (tablier) {
+      const y = surfaceDe(tablier), pl = explo ? plateauEn(x, z) : null; if (!pl) return y;
+      const q = hauteurPlateaux(x, z) ?? hauteurPlateau(pl.nd, x, z); const tient = aboutit(tablier.route, pl.nd.id), e = Math.abs(q - y); return melange(y, q, pl.poids * (1 - (tient ? lisse(1, 2, e) : lisse(0.1, 0.6, e)))); // un pont qui finit contre un carrefour s'y raccorde comme la route au sol
+    }
     const hNat = donnees.hauteurNaturelle(x, z);
     const hNatVille = melange(hNat, ALTITUDE_VILLE, fonduVille(x, z));
     const { near } = res, best = res.sol;
@@ -2197,11 +2260,15 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     if (sumW > 0) {
       const routeY = sumY / sumW;
-      out = minBord <= PLAT ? routeY : melange(routeY, hNatVille, lisse(PLAT, RACCORD, minBord));
+      // Lieu réel : plus la route est loin du terrain naturel, plus le talus s'étale, pour garder une pente plausible ; derrière un trottoir, il commence après lui.
+      const tab = explo ? (best.d >= 0 ? best.route.trottoirD : best.route.trottoirG) : undefined, plat = tab ? PLAT + 1.2 * borne(melange(tab[best.sIdx], tab[best.sIdx + 1], best.t) / 0.1, 0, 1) : PLAT;
+      out = minBord <= plat ? routeY : melange(routeY, hNatVille, lisse(plat, explo ? borne(plat + 1.7 * Math.abs(routeY - hNatVille), RACCORD, RACCORD_MAX) : RACCORD, minBord));
     }
     const pl = plateauEn(x, z);
     if (pl) {
-      out = melange(out, (explo ? hauteurPlateaux(x, z) : null) ?? hauteurPlateau(pl.nd, x, z), pl.poids);
+      // Lieu réel : une route qui passe au-dessus ou au-dessous sans toucher ce carrefour garde sa hauteur.
+      const ailleurs = explo && best.distBord < 1.5 && best.route.noeudDepart !== pl.nd.id && best.route.noeudArrivee !== pl.nd.id && Math.abs(surfaceDe(best) - hauteurPlateau(pl.nd, x, z)) > 1;
+      out = melange(out, (explo ? hauteurPlateaux(x, z) : null) ?? hauteurPlateau(pl.nd, x, z), ailleurs ? pl.poids * lisse(0, 1.5, best.distBord) : pl.poids);
       if (pl.nd.giratoire && pl.dist <= pl.nd.giratoire.rIlot) out += HAUTEUR_TROTTOIR + domeGiratoire(pl.nd.giratoire.rIlot, pl.dist);
     }
     const q = aire?.sol(x, z); if (q) out = melange(out, q.y, q.poids);
@@ -2212,7 +2279,8 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     const res = projeterTout(x, z);
     const pluie = estMouille();
     const h = hauteurSol(x, z, res, yRef);
-    const best = surTablier(res.pont, yRef) ? res.pont : res.sol;
+    const tube = dansTube(res.sous, yRef), best = tube ? res.sous! : tablierDe(res, yRef) ?? res.sol;
+    if (tube && best && best.distBord > 0) return { hauteur: h, mu: 0.85, roulement: 0.02 }; // banquette, au sec
 
     if (best && best.distBord <= 0) {
       const horsChaussee = Math.abs(best.d) > best.route.largeur / 2;
@@ -2227,19 +2295,19 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
       if (tp && Math.abs(best.d) < tp.demi) {
         // Terre-plein central : bande stabilisée, sauf dans les coupures bitumées et sur les plateaux de carrefour
         const pA = best.route.points[best.sIdx], sIci = melange(pA.s, best.route.points[best.sIdx + 1].s, best.t);
-        const plTp = plateauEn(x, z);
+        const plTp = tube ? null : plateauEn(x, z);
         if (!(plTp && plTp.poids >= 1) && !tp.coupures.some((c) => sIci >= c.s0 && sIci <= c.s1)) {
           return { hauteur: h + 0.006 * Math.sin(x * 2.3) * Math.sin(z * 2.1), mu: pluie ? 0.50 : 0.72, roulement: 0.034, gravier: true };
         }
       }
-      const sol: Sol = { hauteur: h + grain, mu: pluie ? surf.pluie : surf.sec, roulement: surf.roul, eau: pluie && surf.roul < 0.025 }; if (surface === "gravier") sol.gravier = true;
+      const sol: Sol = { hauteur: h + grain, mu: pluie && !tube ? surf.pluie : surf.sec, roulement: surf.roul, eau: pluie && !tube && surf.roul < 0.025 }; if (surface === "gravier") sol.gravier = true;
       if (best.distBord > -0.6 && !horsChaussee) {
         // Bordure de trottoir toute proche : arête franche, côté bas sur la chaussée
         const tab = best.d >= 0 ? best.route.trottoirD : best.route.trottoirG;
         const ht = tab ? melange(tab[best.sIdx], tab[best.sIdx + 1], best.t) : 0;
         if (ht > 0.02) { const c = best.d >= 0 ? 1 : -1; sol.arete = { d: -best.distBord, h: ht, nx: -best.tz * c, nz: best.tx * c }; }
       }
-      if (best.route.id.startsWith("circuit-") || best.route.niveau > 0) return sol;
+      if (best.route.id.startsWith("circuit-") || best.route.niveau > 0 || tube) return sol;
       const plR = plateauEn(x, z);
       if (plR?.nd.giratoire) {
         // Bordure basse de la couronne du giratoire
@@ -2304,10 +2372,10 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     return { hauteur: h + (t === "rocaille" || t === "ocre" ? micro * 1.4 : micro), ...tenue(t, pluie) };
   };
 
-  const bordRoute = (x: number, z: number, saufRouteId?: string): number => {
+  const bordRoute = (x: number, z: number, sauf?: string | ((id: string) => boolean)): number => {
     let best = Infinity;
     for (const h of projeterTout(x, z).tous.values()) {
-      if (h.route.niveau > 0 || h.route.id === saufRouteId) continue;
+      if (h.route.niveau > 0 || (typeof sauf === "function" ? sauf(h.route.id) : h.route.id === sauf)) continue;
       if (h.distBord < best) best = h.distBord;
     }
     return aire ? Math.min(best, aire.bord(x, z)) : best;
@@ -2349,7 +2417,41 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
   let pelouse: Pelouse | null = null;
   const pelouseVille = () => (pelouse ??= pelouseDe(donnees, zoneVille, bordRoute));
 
+  /** Lieu réel, terrain proche : le sol même où passent les roues, retenu juste ce qu'il faut sous ce qui est posé dessus (chaussée, accotement, trottoir). Aucun creux autour des routes, donc aucun jour à couvrir. */
+  const brasNoeud = new Map<number, number>(); if (explo) for (const r of donnees.routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) brasNoeud.set(n, (brasNoeud.get(n) ?? 0) + 1);
+  const SOUS_ROUTE = 0.2, SOUS_BORD = 0.09;
+  let couvert = 0; // de combien le terrain peut monter au dernier point demandé sans percer ce qui le couvre
+  const terrainCousu = (x: number, z: number, res: Projection): number => {
+    let c = 0, pave = 0; const pl = plateauEn(x, z);
+    for (const h of res.near) {
+      if (h.route.niveau > 0) continue; const d = h.distBord; if (h.dist * h.dist - h.d * h.d > 0.01) continue; // passé le bout d'une impasse, plus de chaussée à loger
+      c = Math.max(c, SOUS_ROUTE * (1 - lisse(-1.2, -0.05, d))); if (d > LARGEUR_TROTTOIR) continue;
+      const tab = h.d >= 0 ? h.route.trottoirD : h.route.trottoirG, t = tab ? borne(melange(tab[h.sIdx], tab[h.sIdx + 1], h.t) / 0.1, 0, 1) : 0;
+      // L'accotement s'effile à l'approche d'un carrefour, comme au rendu.
+      const P = h.route.points, s = melange(P[h.sIdx].s, P[h.sIdx + 1].s, h.t), rA = donnees.noeuds[h.route.noeudDepart ?? -1]?.rayon ?? 0, rB = donnees.noeuds[h.route.noeudArrivee ?? -1]?.rayon ?? 0, w = Math.min(1, rA ? Math.max(0, s - rA - 0.5) / 8 : 1, rB ? Math.max(0, P[P.length - 1].s - rB - 0.5 - s) / 8 : 1);
+      const u = estRueUrbaine(h.route.id) ? LARGEUR_TROTTOIR * t : (h.route.surface === "bitume" ? 1.5 : 0.9) * w; if (t > 0.9 && d > 0.3 && d < u - 0.15) { c = SOUS_ROUTE; pave = HAUTEUR_TROTTOIR - 0.03; } else if (u > 0.2) c = Math.max(c, SOUS_BORD * Math.min(1, u) * (1 - lisse(u - 0.7, u - 0.05, d)));
+    }
+    // Un carrefour n'est revêtu qu'entre ses branches : dans les coins laissés en herbe, le terrain reste au niveau du sol.
+    if (pl && pl.dist < (pl.nd.rayon ?? 0) && (brasNoeud.get(pl.nd.id) ?? 0) > 2 && [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].every(([a, b]) => revetu(pl.nd, x + a, z + b))) c = Math.max(c, SOUS_ROUTE * (1 - lisse(-1.2, -0.05, pl.dist - (pl.nd.rayon ?? 0))));
+    const q = aire?.sol(x, z); if (q) c = Math.max(c, SOUS_ROUTE * (1 - lisse(-1.2, -0.05, q.dist)));
+    // Au pied d'un pont, le remblai passe sous le tablier, jamais au travers.
+    const y = hauteurSol(x, z, res, -Infinity) - (res.sol ? hauteurTrottoir(res.sol) : 0) - c, plafond = res.pont ? surfaceDe(res.pont) - 0.12 : Infinity; couvert = y > plafond ? 0.06 : c > 0.05 ? c - 0.05 + pave : 0;
+    // Au-dessus d'un tunnel, le terrain couvre toujours la dalle.
+    const dalle = tunnels && (c === 0 || res.sous) ? tunnels.dessus(x, z) - 0.1 : -Infinity; if (dalle > Math.min(y, plafond)) { couvert = 0; return dalle; } return Math.min(y, plafond);
+  };
+  /** Maille de terrain de 5 m centrée là : 2 si la rive d'une route, d'un carrefour ou d'un parking la traverse, 1 si elle n'en a que le talus, 0 si rien ne la touche. */
+  const mailleFine = (x: number, z: number): number => {
+    const res = projeterTout(x, z), DEMI = 3.6, touche = (d: number, u: number) => d > -1.2 - DEMI && d < u + DEMI; let m = 0;
+    for (const h of res.near) if (h.route.niveau <= 0) { if (touche(h.distBord, LARGEUR_TROTTOIR)) return 2; if (h.distBord < RACCORD_MAX + DEMI) m = 1; }
+    const pl = plateauEn(x, z); if (pl) return touche(pl.dist - (pl.nd.rayon ?? 0), 0.5) ? 2 : 1;
+    const q = aire?.sol(x, z); return q ? (touche(q.dist, 0.5) ? 2 : 1) : m;
+  };
+  /** Combien le terrain pourrait monter sans percer la chaussée, l'accotement ou le trottoir qui le couvre, au dernier point demandé à `hauteurTerrainRendu` ; 0 s'il est visible. */
+  const couverture = (): number => couvert;
+
   const hauteurTerrainRendu = (x: number, z: number, maille = 0): number => {
+    couvert = 0;
+    if (explo && !maille) { const res = projeterTout(x, z); let creuse = false; for (const h of res.tous.values()) if (h.route.niveau <= 0 && h.distBord < bandeBase && profonde(h.route, h.sIdx)) creuse = true; if (!creuse) return terrainCousu(x, z, res); }
     // Mailles lâches (terrain lointain des tuiles) : le creux s'élargit d'autant.
     const res = projeterTout(x, z), bandeCreux = maille ? Math.max(bandeBase, maille * 1.42) : bandeBase, CREUX = maille ? Math.max(CREUX_BASE, maille * 0.03) : CREUX_BASE;
     const sol = hauteurSol(x, z, res, -Infinity); // toujours le sol, jamais le tablier d'un ouvrage
@@ -2377,6 +2479,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     if (plafond < Infinity) y = Math.min(y, plafond) - CREUX;
     if (dansVille(x, z, -2)) y = Math.min(y, sol - 0.65);
+    if (tunnels && (plafond === Infinity || res.sous)) y = Math.max(y, tunnels.dessus(x, z, maille) - 0.1);
     return y;
   };
 
@@ -2570,6 +2673,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
             decor.piles.push({ x: px, z: pz, yBas: Math.min(yBas, hauteurSol(px, pz, undefined, -Infinity) - 2), yHaut: midY - 1.2, cap });
           }
         }
+      } else if (r.niveau < 0 && explo) { // tunnel : ses parois sont dans `tunnels.ts`
       } else if (r.niveau < 0) {
         if (i % 4 === 0) for (const c of [-1, 1]) decor.piliers.push({ x: a.x - a.tz * (demi + 1.3) * c, y: a.y, z: a.z + a.tx * (demi + 1.3) * c, cap });
       } else if (estVille) {
@@ -2820,7 +2924,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     }
     // Bretelles : zébra dans le nez entre la section courante et la bretelle, balise J5 à la pointe
     for (const r of donnees.routes) {
-      if (!r.sensUnique || serre) continue; yield;
+      if (!r.sensUnique || reel || (explo && (!r.bretelle || r.voisine))) continue; yield;
       for (const auDepart of [true, false]) {
         const nd = donnees.noeuds[(auDepart ? r.noeudDepart : r.noeudArrivee) ?? -1];
         if (!nd?.voie || (r.aire && nd.voie === "passage")) continue;
@@ -2907,6 +3011,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     if (s.chevron) obstacles.push({ x: (s.x1 + s.x2) / 2 - s.tz * s.cote * 0.7, z: (s.z1 + s.z2) / 2 + s.tx * s.cote * 0.7, r: 0.09, nom: "un panneau" });
   }
   if (karting) obstacles.push(...karting.obstacles);
+  if (tunnels) obstacles.push(...tunnels.obstacles());
   // Barrière basse des voies d'accès : visible (`renduCircuit.ts`), en retrait des glissières.
   for (const l of reel?.trace.acces ?? []) { const q = portailAcces(reel!.circuit, l), e = DEMI_ACCES + JEU_ACCES; obstacles.push({ forme: "segment", x1: q.x - q.tz * e, z1: q.z + q.tx * e, x2: q.x + q.tz * e, z2: q.z - q.tx * e, r: 0.15, nom: "la barrière" }); }
   for (const rl of donnees.relais) {
@@ -2948,6 +3053,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     // Un mur ou une glissière passe sous le pont par un bout sans y avoir son milieu : on le suit sur toute sa longueur.
     const c = centreObstacle(o), nb = o.forme === "segment" ? Math.max(1, Math.ceil(Math.hypot(o.x2 - o.x1, o.z2 - o.z1) / 4)) : 0; let pont = projeterTout(c.x, c.z).pont;
     if (!pont && o.forme === "segment") for (let k = 0; k <= nb && !pont; k++) pont = projeterTout(o.x1 + ((o.x2 - o.x1) * k) / nb, o.z1 + ((o.z2 - o.z1) * k) / nb).pont;
+    if (tunnels && !pont) { let t = tunnels.en(c.x, c.z, c.demi); if (!t && o.forme === "boite") { const m = Math.ceil(Math.max(o.dl, o.dL) / 4), [ux, uz] = o.dL > o.dl ? [Math.sin(o.cap), -Math.cos(o.cap)] : [Math.cos(o.cap), Math.sin(o.cap)], l = Math.max(o.dl, o.dL); for (let k = -m; k <= m; k++) { const q = tunnels.en(o.x + (ux * l * k) / m, o.z + (uz * l * k) / m, Math.min(o.dl, o.dL)); if (q && (!t || q.y > t.y)) t = q; } } const dedans = t && o.pose !== undefined && o.pose < t.y + 3 && !(o.forme === "boite" ? Math.abs(t.lat) < Math.min(o.dl, o.dL) + t.demi : o.forme === "segment" && Array.from({ length: nb + 1 }, (_, k) => tunnels.en(o.x1 + ((o.x2 - o.x1) * k) / nb, o.z1 + ((o.z2 - o.z1) * k) / nb, -0.5)).some((q) => { const p = q?.r.points[q.i]; return p && Math.abs((o.x2 - o.x1) * p.tx + (o.z2 - o.z1) * p.tz) < 0.8 * Math.hypot(o.x2 - o.x1, o.z2 - o.z1); })); if (t) { if (dedans) o.yMax = t.y + t.haut; else o.yMin = t.y + sommet(t.haut); } } // au-dessus d'un tunnel, ou dedans ; une maison ou un mur en travers est toujours au-dessus, même en contrebas
     if (!pont) continue;
     // Posé sur le tablier même (séparateur, borne, lampadaire, panneau) : il ne gêne que ceux qui passent dessus
     if (o.pose !== undefined && Math.max(o.pose, o.forme === "segment" ? o.haut ?? o.pose : o.pose) > surfaceDe(pont) - 1) o.yMin = o.pose - 1.2; else o.yMax = surfaceDe(pont) - 1.5;
@@ -3110,6 +3216,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     noeuds: donnees.noeuds,
     hauteurSol: (x, z, y) => hauteurSol(x, z, undefined, y),
     lireSol,
+    ...(tunnels && { tunnelEn: (x: number, z: number, y: number, marge = 0) => { const t = tunnels.dedans(x, z, y, marge), p = t && t.r.points[t.i]; return p ? { y: t.y, haut: t.haut, lat: t.lat, demi: t.demi, tx: p.tx, tz: p.tz, cloison: Boolean(t.r.terrePlein) } : null; } }),
     depart: () => donnees.departs[0],
     surPlace: (x, z, y, cap) => {
       const libre = (q: { x: number; z: number; cap: number; y: number }) => !around(q.x, q.z).some((o) => testerObstacle({ x: q.x, z: q.z, cap: q.cap, vx: 0, vz: 0, w: 0, m: 1400, I: 2000, dl: 1.1, dL: 2.6 }, o, q.y + 0.5));
@@ -3121,7 +3228,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
         const R = borne(d, g.giratoire.rIlot + 2.2, g.giratoire.rExt - 2.2), t0 = d < 0.1 ? 0 : Math.atan2(z - g.z, x - g.x);
         for (let k = 0; k < 12; k++) { const t = t0 - (k * 5) / R, q = { x: g.x + Math.cos(t) * R, z: g.z + Math.sin(t) * R, cap: vers(Math.sin(t), -Math.cos(t)), y: g.y }; if (libre(q)) return q; }
       }
-      const ici = projeterTout(x, z), p = (surTablier(ici.pont, y) ? ici.pont : ici.pont ? ici.sol : null) ?? routeLaPlusProche(x, z); if (!p) return null;
+      const ici = projeterTout(x, z), p = (dansTube(ici.sous, y) ? ici.sous : tablierDe(ici, y) ?? (ici.pont ? ici.sol : null)) ?? routeLaPlusProche(x, z); if (!p) return null;
       const r = p.route, P = r.points, a = P[p.sIdx], b = P[p.sIdx + 1], dx = b.x - a.x, dz = b.z - a.z, t = borne(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), s0 = melange(a.s, b.s, t);
       if (Math.abs(p.d) > r.largeur / 2 + 30) return null;
       const sens = r.piste || r.sensUnique ? 1 : r.terrePlein ? (p.d >= 0 ? 1 : -1) : face(p.tx, p.tz), marge = Math.max(0, r.largeur / 2 - 1.7);
@@ -3137,7 +3244,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     },
     recaler: (x, z, yRef) => {
       if (aire?.dedans(x, z)) return aire.depart();
-      const ici = projeterTout(x, z), p = (surTablier(ici.pont, yRef) ? ici.pont : yRef !== undefined && ici.pont ? ici.sol : null) ?? routeLaPlusProche(x, z);
+      const ici = projeterTout(x, z), p = (dansTube(ici.sous, yRef) ? ici.sous : tablierDe(ici, yRef) ?? (yRef !== undefined && ici.pont ? ici.sol : null)) ?? routeLaPlusProche(x, z);
       if (!p) return donnees.departs[0];
       const r = p.route, a = r.points[p.sIdx], b = r.points[p.sIdx + 1];
       // Point de l'axe le plus proche, puis voie de droite du sens de circulation du côté où l'on se trouvait
@@ -3174,7 +3281,7 @@ export function* etapesCarteMonde(donnees: DonneesMonde, estMouille: () => boole
     acces: reel?.trace.acces?.map((l) => portailAcces(reel.circuit, l)), touriste: aire, mention: (reel ?? explo)?.sources.join(" · "), horsZone: reel?.dehors, superficie: reel?.superficie,
     lireBiome: (x, z) => donnees.lireBiome(x, z),
     bordRoute,
-    hauteurTerrainRendu, enRemblai, surPlateauVille: (x, z) => dansVille(x, z), pelouseVille,
+    hauteurTerrainRendu, ...(explo && { mailleFine, couverture }), surPont: (x, z, y) => tablierDe(projeterTout(x, z), y) !== null, ...(!explo && { enRemblai }), surPlateauVille: (x, z) => dansVille(x, z), pelouseVille,
     grilleHorizon,
     plante: (ix, iz) => cellulePlante(ix, iz).p,
     decor,
@@ -3266,8 +3373,8 @@ const VOIE_ACCES = 3.5;
  */
 function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, poser: (m: MarquageRoute) => void): [number, number][] {
   const sur = c > 0 ? r.surLargeurD : r.surLargeurG, P = r.points, n = P.length, u = 0.075, plages: [number, number][] = [];
-  if (!sur || !r.terrePlein || !r.autoroute || r.peage) return plages;
-  const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / SURLARGEUR)), rampe = /-rampe-/.test(r.id) || Boolean(r.aire), rive = r.terrePlein.demi + 3.5 * voiesParSens(r);
+  if (!sur || !r.terrePlein || (!r.autoroute && !r.voieAcces) || r.peage) return plages; const plein = r.voieAcces ?? SURLARGEUR;
+  const f = (i: number) => (r.surLargeurStabilisee?.[i] ? 0 : Math.min(1, sur[i] / plein)), rampe = /-rampe-/.test(r.id) || Boolean(r.aire), rive = r.terrePlein.demi + 3.5 * voiesParSens(r);
   for (let i = 0; i < n; i++) {
     if (f(i) < 0.05) continue;
     let j = i; while (j + 1 < n && f(j + 1) >= 0.05) j++;
@@ -3277,7 +3384,7 @@ function voiesAcces(r: TronconRoute, c: number, sMin: number, sMax: number, pose
       // Un bout qui n'est ni un biseau ni la fin du tronçon est le musoir : la bretelle prend le relais, sa rive aussi.
       const biseauA = !bordA && !rampe, biseauB = !bordB && !rampe, de = Math.max(sMin, biseauA ? P[i].s : pleinA), fin = Math.min(sMax, biseauB ? P[j].s : pleinB);
       plages.push([Math.max(sMin, pleinA - (biseauA ? 25 : 0)), Math.min(sMax, pleinB + (biseauB ? 25 : 0))]);
-      const [ta, tb] = plages[plages.length - 1], large = (k: number) => sur[k] > SURLARGEUR * 1.15; // une aire : la limite n'est plus une rive
+      const [ta, tb] = plages[plages.length - 1], large = (k: number) => sur[k] > plein * 1.15; // une aire : la limite n'est plus une rive
       const contA = rampe && !bordA ? 22 : 0, contB = rampe && !bordB ? 22 : 0;
       if (contA) poser({ s0: ta, s1: ta + contA, lat: c * rive, larg: 5 * u });
       if (contB) poser({ s0: tb - contB, s1: tb, lat: c * rive, larg: 5 * u });
@@ -3397,10 +3504,19 @@ function marquagesCourants(r: TronconRoute, noeuds: readonly NoeudMonde[]): Marq
     const i = borne(Math.round(s / pasR), 0, n - 1);
     return Math.abs(r.points[i].courbure) > 0.012 || Math.abs(r.points[Math.max(0, i - 2)].courbure) > 0.012 || Math.abs(r.points[Math.min(n - 1, i + 2)].courbure) > 0.012;
   };
+  // Routes de campagne à 90 : on y double vite. Trait plein là où l'on ne voit pas assez loin, dans un virage moyen ou derrière une bosse.
+  const rapide = estPlaisir(r.id) || Boolean(r.roulante), LOIN = 150, masque = rapide ? Uint8Array.from(r.points, (p, i) => {
+    if (Math.abs(p.courbure) > 1 / 210) return 1;
+    for (const c of [-1, 1]) { const j = i + c * Math.round(LOIN / pasR), q = r.points[j]; if (q) for (let k = i + 2 * c; k !== j; k += c) if (r.points[k].y > p.y + 1.1 + ((q.y - p.y) * (k - i)) / (j - i)) return 1; }
+    return 0;
+  }) : null;
+  const cache = (s: number): boolean => {
+    if (!masque) return virage(s); const i = borne(Math.round(s / pasR), 0, n - 1); return masque[i] + masque[Math.max(0, i - 2)] + masque[Math.min(n - 1, i + 2)] > 0;
+  };
   const avant = ville ? 14 : 40; // ligne continue à l'approche d'un carrefour
   const mode = (s: number): 0 | 1 | 2 => {
-    if (s < sMin + avant || s > sMax - avant || (!ville && virage(s))) return 2;
-    if (!ville && (s < sMin + avant + 39 || s > sMax - avant - 39 || virage(s + 30) || virage(s - 30))) return 1;
+    if (s < sMin + avant || s > sMax - avant || (!ville && cache(s))) return 2;
+    if (!ville && (s < sMin + avant + 39 || s > sMax - avant - 39 || cache(s + 30) || cache(s - 30) || (masque && (cache(s + 75) || cache(s - 75))))) return 1;
     return 0;
   };
   let s = sMin;

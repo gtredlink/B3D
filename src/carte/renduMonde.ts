@@ -641,6 +641,8 @@ function* reunir(l: THREE.BufferGeometry[]): Etapes<THREE.BufferGeometry | null>
 }
 
 /** Quadrilatère de ruban (deux triangles) en attente d'assemblage : sans objet three.js, le chargement est bien plus court. */
+/** Hauteur de dessin au-dessus du sol des roues, par matière, pour ce qui épouse un carrefour. */
+const EPOUSE: Record<string, number> = { bitume: 0.028, autoroute: 0.03, paves: 0.026, gravier: 0.024, terre: 0.022, aire: 0.026, marquage: 0.05 };
 interface Quad { p: number[]; uv?: number[]; c?: number[] }
 function assemblerQuads(l: readonly Quad[]): THREE.BufferGeometry {
   const n = l.length, pos = new Float32Array(n * 18), nor = new Float32Array(n * 18), uv = l[0].uv && new Float32Array(n * 12), col = l[0].c && new Float32Array(n * 18);
@@ -1559,13 +1561,38 @@ export class DecorProcedural {
     t[0].instanceMatrix.needsUpdate = true;
   }
 
+  private morceaux: Quad[] = [];
+  /** Lieu réel, près d'un carrefour : ce que le sol des roues dit ici, `leve` au-dessus ; `y` sinon. */
+  private surSol(x: number, y: number, z: number, leve: number): number {
+    for (const n of this.grilleNoeuds.get(`${Math.floor(x / 64)},${Math.floor(z / 64)}`) ?? []) if (n.giratoire && Math.hypot(x - n.x, z - n.z) < n.giratoire.rIlot + 0.7) return y;
+    const h = this.carte.hauteurSol(x, z, y + 0.4) + leve; return Math.abs(h - y) < 0.9 ? h : y;
+  }
+  /**
+   * Là où des chaussées en pente se rejoignent, le sol passe de l'une à l'autre en douceur : chaussée et peinture suivent ce sol, celui des roues.
+   * Vrai si le quadrilatère a été découpé (dans `morceaux`) ; faux s'il est déjà à sa place.
+   */
+  private epouser(q: Quad, leve: number): boolean {
+    if (!this.donnees.explo) return false; const p = q.p, mx = (p[0] + p[12]) / 2, mz = (p[2] + p[14]) / 2;
+    if (!this.donnees.noeuds.some((n) => n.rayon && Math.abs(n.x - mx) < n.rayon + 30 && Math.abs(n.z - mz) < n.rayon + 30)) return false;
+    // Coins : gauche et droite au début (A, B), gauche et droite à la fin (C, D).
+    const A = [p[0], p[1], p[2]], B = [p[3], p[4], p[5]], C = [p[6], p[7], p[8]], D = [p[12], p[13], p[14]], en = (u: number, v: number, k: number) => melange(melange(A[k], B[k], u), melange(C[k], D[k], u), v);
+    const large = Math.max(Math.hypot(A[0] - B[0], A[2] - B[2]), Math.hypot(C[0] - D[0], C[2] - D[2])), long = Math.max(Math.hypot(A[0] - C[0], A[2] - C[2]), Math.hypot(B[0] - D[0], B[2] - D[2]));
+    // Au ras du bord, prolongé depuis 15 et 45 cm à l'intérieur : jamais le dessus du trottoir.
+    const bord = large > 2 ? 0.15 / large : 0, lu = (u: number, v: number, x: number, y: number, z: number) => { if (!bord || (u > bord && u < 1 - bord)) return this.surSol(x, y, z, leve); const s = u < 0.5 ? 1 : -1, h = [1, 3].map((k) => { const w = u + s * k * bord; return this.surSol(en(w, v, 0), en(w, v, 1), en(w, v, 2), leve); }); return h[0] - (h[1] - h[0]) / 2; };
+    // Maille au mètre ; au demi-mètre là où le sol s'écarte franchement de la chaussée tracée.
+    let nu = 1, nv = 1, g: number[][] = []; const mailler = (pas: number) => { nu = Math.max(1, Math.ceil(large / pas)); nv = Math.max(1, Math.ceil(long / pas)); g = []; let ecart = 0; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const x = en(i / nu, j / nv, 0), y = en(i / nu, j / nv, 1), z = en(i / nu, j / nv, 2), h = lu(i / nu, j / nv, x, y, z); g.push([x, h, z]); const a = i / nu, b = j / nv, plat = a + b <= 1 ? A[1] + (B[1] - A[1]) * a + (C[1] - A[1]) * b : D[1] + (C[1] - D[1]) * (1 - a) + (B[1] - D[1]) * (1 - b); ecart = Math.max(ecart, Math.abs(h - plat)); } return ecart; };
+    const ecart = mailler(1.2); if (ecart < 0.014) return false; if (ecart > 0.05) mailler(0.6);
+    const t = q.uv, uv = (i: number, j: number) => [melange(t![0], t![2], i / nu), melange(t![1], t![5], j / nv)]; this.morceaux = [];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, c = a + nu + 1; this.morceaux.push({ p: [...g[a], ...g[a + 1], ...g[c], ...g[a + 1], ...g[c + 1], ...g[c]], uv: t && [...uv(i, j), ...uv(i + 1, j), ...uv(i, j + 1), ...uv(i + 1, j), ...uv(i + 1, j + 1), ...uv(i, j + 1)] }); }
+    return true;
+  }
   private *construireRoutesEtOuvrages(s: Secteur, pieces: Piece[]): Etapes {
     const dedans = (x: number, z: number) => x >= s.x0 && x < s.x0 + COTE_SECTEUR && z >= s.z0 && z < s.z0 + COTE_SECTEUR;
     const parBloc = new Map<string, THREE.BufferGeometry[]>();
     const quadsBloc = new Map<string, Quad[]>(), quadsTrottoirs: Quad[] = [];
     const ajoutBloc = (cleMat: string, x: number, z: number, geo: THREE.BufferGeometry | Quad) => {
       const k = `${cleMat}:${Math.floor(x / TAILLE_BLOC)},${Math.floor(z / TAILLE_BLOC)}`;
-      if (!(geo instanceof THREE.BufferGeometry)) { const q = quadsBloc.get(k); if (q) q.push(geo); else quadsBloc.set(k, [geo]); if (!parBloc.has(k)) parBloc.set(k, []); return; }
+      if (!(geo instanceof THREE.BufferGeometry)) { if (EPOUSE[cleMat] && this.epouser(geo, EPOUSE[cleMat])) { const l = quadsBloc.get(k); if (l) l.push(...this.morceaux); else quadsBloc.set(k, this.morceaux.slice()); if (!parBloc.has(k)) parBloc.set(k, []); return; } const q = quadsBloc.get(k); if (q) q.push(geo); else quadsBloc.set(k, [geo]); if (!parBloc.has(k)) parBloc.set(k, []); return; }
       const l = parBloc.get(k); if (l) l.push(geo); else parBloc.set(k, [geo]);
     };
 
@@ -1678,6 +1705,8 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
         if ((i - i0) % 8 === 6) yield;
         const j = Math.min(nPts - 1, i + pas);
         const coupes = coupesLisses(r.points, i, j);
+        // L'entrée d'un parking s'évase point par point : la dessiner un point sur deux laisserait de l'herbe creuse à sa rive.
+        if (decor3d.donnees.explo && j > i + 1 && !coupes.includes(i + 1) && [r.surLargeurD, r.surLargeurG].some((s) => s && Math.abs(s[i + 1] - (s[i] + s[j]) / 2) > 0.1)) { coupes.push(i + 1); coupes.sort((p, q) => p - q); }
         for (let q = 1; q < coupes.length; q++) {
         const ua = coupes[q - 1], ub = coupes[q], ia = Math.floor(ua), ib = Math.ceil(ub);
         const a = pointLisse(r.points, ua), b = pointLisse(r.points, ub);
@@ -1705,7 +1734,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
           const hA = tab ? lireTable(tab, ua) : 0, hB = tab ? lireTable(tab, ub) : 0;
           if (hA <= 0 && hB <= 0) continue;
           const pt = (p: typeof a, d: number, h: number): [number, number, number] => [p.x - p.tz * d * c, p.y + h, p.z + p.tx * d * c];
-          const rive = 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
+          const rive = decor3d.donnees.explo ? -0.6 : 0, dI = demi, dB = demi + 0.3, dO = demi + LARGEUR_TROTTOIR;
           const face = (p1: [number, number, number], p2: [number, number, number], p3: [number, number, number], p4: [number, number, number], coul: number) => {
             // p1,p2 au point a (intérieur, extérieur) ; p3,p4 au point b
             const { p } = c > 0 ? quadRuban(...p1, ...p2, ...p3, ...p4, 0, 1) : quadRuban(...p2, ...p1, ...p4, ...p3, 0, 1), k = new THREE.Color(coul), t = [k.r, k.g, k.b];
@@ -1733,6 +1762,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             ajoutBloc(stab ? "accotement" : "aire", mx, mz, quadCote(c, a1x, a1y, a1z, aEx, aEy, aEz, b1x, b1y, b1z, bEx, bEy, bEz, a.s / 6, b.s / 6));
           }
           if (estVille) continue;
+          if (decor3d.donnees.explo && (a.s < rA + 32 || total - b.s < rB + 32)) { aEy = decor3d.surSol(aEx, aEy, aEz, 0.02); bEy = decor3d.surSol(bEx, bEy, bEz, 0.02); }
           // Seule la part hors du plateau reçoit accotement et talus ; coupée net au bord du plateau, sans laisser voir le terrain creusé.
           const dt = b.s - a.s || 1, t0 = Math.max(0, (rA - a.s) / dt), t1 = Math.min(1, (total - rB - a.s) / dt); if (t0 >= t1) continue;
           const en = (t: number, p: typeof a): typeof a => (t === 0 || t === 1 ? p : { ...p, x: melange(a.x, b.x, t), y: melange(a.y, b.y, t), z: melange(a.z, b.z, t), tx: melange(a.tx, b.tx, t), tz: melange(a.tz, b.tz, t), devers: melange(a.devers, b.devers, t), s: melange(a.s, b.s, t) });
@@ -1756,14 +1786,19 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
               if (n === 6 && k % 2 === 0) yield;
             }
             bord[c > 0 ? 1 : 0] = A;
-            if ((i - i0) % 8 === 6) yield;
+            if ((i - i0) % 4 === 2) yield;
             continue;
           }
-          const proche = pres(A0) || pres(B0);
+          const proche = pres(A0) || pres(B0) || Boolean(decor3d.carte.longeCircuit?.(A0.x, A0.z));
           if (!proche || (decor3d.distanceRoute(a2x, a2z, r.id) > 0.3 && decor3d.distanceRoute(b2x, b2z, r.id) > 0.3)) {
             ajoutBloc("accotement", mx, mz, quadCote(c, aEx, aEy - 0.006, aEz, a2x, a2y, a2z, bEx, bEy - 0.006, bEz, b2x, b2y, b2z, A0.s / 6, B0.s / 6));
           } else continue;
 
+          // Lieu réel : de près, le terrain arrive à la rive (`SolTuile`) ; de loin il reste plus bas, et cette retombée raide, cachée de près sous l'herbe, ferme le jour.
+          if (decor3d.donnees.explo) {
+            const retombee = (p: typeof a, d: number): [number, number] => [p.x - p.tz * (d + 0.7) * c, p.z + p.tx * (d + 0.7) * c], [ax, az] = retombee(A0, dA2a), [bx, bz] = retombee(B0, dA2b), ca = decor3d.couleurTerrain(A0.x, A0.z, A0.y, 0.12), cb = decor3d.couleurTerrain(B0.x, B0.z, B0.y, 0.12), creux = (x: number, y: number, z: number) => y - borne(y - decor3d.donnees.hauteurNaturelle(x, z) + 2, 3, 14); // jusqu'au pied d'un remblai
+            ajoutBloc("talus", mx, mz, quadTalus(c, a2x, a2y, a2z, ax, creux(ax, a2y, az), az, b2x, b2y, b2z, bx, creux(bx, b2y, bz), bz, ca, cb)); continue;
+          }
           // Talus : rejoint le sol physique 15 m plus loin, puis plonge sous le terrain qui prend le relais
           const dTa = dA2a + largTalus, dTb = dA2b + largTalus;
           const a3x = A0.x - A0.tz * dTa * c, a3z = A0.z + A0.tx * dTa * c;
@@ -1827,7 +1862,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             const dec = (demi + 0.65) * c;
             ouvrages.ajouterTard(() => new THREE.BoxGeometry(0.48, 1.15, lg), 0xd8dce2, pose(mx + Math.cos(cap) * dec, midY + ((a.devers + b.devers) / 2) * dec + 0.56, mz + Math.sin(cap) * dec));
           }
-        } else if (r.niveau < 0 && i % 4 === 0 && q === 1 && libre) {
+        } else if (r.niveau < 0 && !decor3d.donnees.explo && i % 4 === 0 && q === 1 && libre) {
           // Galerie de montagne
           ouvrages.boite([r.largeur + 3.4, 1.0, 22.5], [a.x, a.y + 6.5, a.z], 0x6f747c, [0, -cap, 0]);
         }
@@ -2022,11 +2057,15 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
       // Même matière que les rues qui y arrivent : le carrefour ne se voit pas comme une pièce rapportée.
       const yNd = (x: number, z: number) => hauteurPlateau(nd, x, z);
       const surf = (["bitume", "paves", "gravier", "terre"] as const).find((k) => incidentes.some((r) => r.surface === k)) ?? "bitume", enVille = incidentes.some((r) => estRueUrbaine(r.id));
+      const voisin = this.donnees.explo !== undefined && this.donnees.noeuds.some((n) => n !== nd && n.rayon && Math.hypot(n.x - nd.x, n.z - nd.z) < n.rayon + rayon + 8);
       const revetir = (tris: readonly [[number, number], [number, number], [number, number]][]) => {
         const pos: number[] = [], uv: number[] = [];
         for (const [p, q, r] of tris) {
           const haut = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0;
-          for (const [x, z] of haut ? [p, q, r] : [p, r, q]) { pos.push(x, yNd(x, z) + 0.04, z); uv.push(x / 10, z / 14); }
+          // Deux plateaux qui se touchent ont une hauteur commune : le revêtement, découpé fin, la suit.
+          const n = voisin ? Math.ceil(Math.max(Math.hypot(p[0] - q[0], p[1] - q[1]), Math.hypot(r[0] - q[0], r[1] - q[1]), Math.hypot(p[0] - r[0], p[1] - r[1])) / 1.5) : 1, [P, Q, S] = haut ? [p, q, r] : [p, r, q];
+          const poser = (i: number, j: number) => { const x = P[0] + ((Q[0] - P[0]) * i + (S[0] - P[0]) * j) / n, z = P[1] + ((Q[1] - P[1]) * i + (S[1] - P[1]) * j) / n, y = yNd(x, z) + 0.04; pos.push(x, voisin ? this.surSol(x, y, z, 0.04) : y, z); uv.push(x / 10, z / 14); };
+          for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) { poser(i, j); poser(i + 1, j); poser(i, j + 1); if (j < n - i - 1) { poser(i + 1, j); poser(i + 1, j + 1); poser(i, j + 1); } }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
         ajoutBloc(surf, nd.x, nd.z, g);

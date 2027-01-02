@@ -181,6 +181,8 @@ export class Monde {
     return l;
   };
 
+  /** Le joueur est dans un tunnel : la pluie ne se voit pas. */
+  abri = false;
   /** `ciel` : nuages, brume et lumière ; `gouttes` : pluie qui tombe. Sans effet si rien n'a bougé. */
   mettrePluie(ciel: number, gouttes: number, force = false) {
     const v = ciel, m = (a: number, b: number) => a + (b - a) * v; if (!force && Math.abs(v - this.sousPluie) < 0.004 && Math.abs(gouttes - this.gouttes) < 0.004 && (v > 0 && v < 1 || v === this.sousPluie) && (gouttes > 0 && gouttes < 1 || gouttes === this.gouttes)) return;
@@ -343,6 +345,7 @@ export class Monde {
     if (this.soleilLoin) { this.soleilLoin.position.set(a[0], a[1], a[2]); this.soleilLoin.color.copy(this.soleil.color); this.soleilLoin.intensity = this.soleil.intensity; }
     this.loin.position.set(cam.x, 0, cam.z);
     this.decorProcedural?.suivre(p, t);
+    this.pluie.visible = this.gouttes > 0 && !this.abri;
     if (this.pluie.visible) {
       this.pluie.position.copy(cam).addScaledVector(vitesse, 0.25); this.pluie.position.y -= (t * 14) % 6;
     }

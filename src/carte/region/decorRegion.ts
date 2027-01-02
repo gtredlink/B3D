@@ -49,6 +49,6 @@ export async function ouvrirRegion(dossier: string, circuit: string, registre: R
   for (const q of R.ouvrages) { const f = new Faces(); dessinerOuvrage(R, q, f); const m = f.maillage(mat); if (m) { m.castShadow = true; groupe.add(m); } }
   const terrain = (t: Carte): Carte => ({ ...t, hauteurTerrainRendu: (x, z, maille) => R.terrain(t, x, z, maille) });
   const dedans = (x: number, z: number) => livree(d.index, `${Math.floor((o.e + x) / 1000)}_${Math.floor((o.n - z) / 1000)}`), reprise = place && (dedans(place.x, place.z) || navigator.onLine !== false) ? place : undefined, la = reprise ?? dep; // hors de la région, la suite vient du réseau
-  const zone = new ZoneGlissante(NOM_REGION, o, la.x, la.z, registre, mouille, serviceRegion(d, dossier, lire, ouvrirService, (t, cle) => R.nommer(t, cle)), tailleCache, { carte, dedans, reprise, retoucher: (t) => R.retoucher(t), terrain, decor: new DecorProcedural(R.donnees, R.circuit), ouvrages: groupe });
+  const zone = new ZoneGlissante(NOM_REGION, o, la.x, la.z, registre, mouille, serviceRegion(d, dossier, lire, ouvrirService, (t, cle) => R.nommer(t, cle)), tailleCache, { carte, dedans, reprise, retoucher: (t) => R.retoucher(t), terrain, sol: (t) => R.sol(t), decor: new DecorProcedural(R.donnees, R.circuit), ouvrages: groupe });
   return { zone, x: la.x, z: la.z, cap: la.cap };
 }

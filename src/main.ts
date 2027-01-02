@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026-2027 gtredlink
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
+import { reposer } from "./carte/plaisir.ts";
 import { MusiqueMenu } from "./audio/musique.ts";
 import { GOMME_COMMUNE, VerrouGomme } from "./multi/gomme.ts";
 import { actualiserPannes } from "./modeleBorne.ts";
@@ -210,6 +211,7 @@ import { matiereObstacle, type MatiereChoc } from "./audio/froissement.ts";
 import { PRIX_ENERGIE, ravitailler } from "./stations.ts";
 import { aPrise, aReservoir, type Borne, charger, dureeCharge, dureeReelle, type EtatCharge, GRACE, niveauDe, plafond, pointProche, pointsEnergie, RESEAUX, tarif, enPanne, horsService as borneEnPanne, trancheDe } from "./recharge.ts";
 import { contrainte, programmeDe } from "./programmes.ts";
+import { PoseSuivie } from "./poseSuivie.ts";
 import { heurterBordure, nomRoue, roueAPlat, SuiviPneus } from "./crevaison.ts";
 import { MargeVoix, mecaniqueDe, PORTEE_FORTE, type Mecanique, type Voisin } from "./audio/voisins.ts";
 import { souffleMoteur, SuiviMoteur } from "./surregime.ts";
@@ -2160,7 +2162,7 @@ function lireVu(x: number, z: number, y = etageVu(x, z)) {
 }
 /** Le sol sans les flaques d'accident. */
 function lireSec(x: number, z: number, y = etageVu(x, z)) {
-  const s = carteActive.lireSol(x, z, y), h = temporel.sol; if (mouille ? h >= 1 : h <= 0) return s;
+  const s = carteActive.lireSol(x, z, y), h = temporel.sol; if ((mouille ? h >= 1 : h <= 0) || monde.abri) return s;
   // Route qui se mouille ou qui sèche : l'adhérence passe de l'une à l'autre sans marche.
   return mouille ? { ...s, mu: tenueHumide(s.mu, h) } : { ...s, mu: s.mu * (tenueHumide(1, h) / tenueHumide(1, 0)) };
 }
@@ -2168,11 +2170,18 @@ function lireSec(x: number, z: number, y = etageVu(x, z)) {
 /** `y` : altitude de la chaussée visée. Sans elle, la plus haute : l'étage du véhicule avant le saut ne dit rien de l'arrivée. */
 /** Véhicule posé par le jeu : trois secondes sans dégât ni crevaison, le temps qu'il se cale sur ses roues. */
 const REPIT_POSE = 3; let poseQuand = -Infinity; const vientDePoser = () => temps - poseQuand < REPIT_POSE;
+const poseSuivie = new PoseSuivie();
+const poserRoues = (x: number, z: number, cap: number, y: number | undefined, vitesse = 0) => v.placer(x, z, cap, (a, b) => carteActive.lireSol(a, b, y === undefined ? undefined : y + 0.5), vitesse);
+/** Le sol a changé sous le véhicule qu'on vient de poser (la tuile du lieu est arrivée) : ses roues y retournent, sans chute ni dégât. */
+function suivrePose() {
+  const p = poseSuivie.suivre(carteActive, v, temps); if (!p) return;
+  poserRoues(p.x, p.z, p.cap, p.y); poseQuand = temps; stationnement.garer(v); camera.recaler();
+}
 function placerPoint(x: number, z: number, cap: number, vitesse = 0, y?: number, garderTour = false) {
   if ("fairePlace" in traficActif) traficActif.fairePlace(x, z, cap); else traficActif.degager(x, z);
   pilotesPiste?.fairePlace(x, z, cap);
   v.altitudeBase = carteActive.altitudeBase;
-  v.placer(x, z, cap, (a, b) => carteActive.lireSol(a, b, y === undefined ? undefined : y + 0.5), vitesse);
+  poserRoues(x, z, cap, y, vitesse); if (vitesse) poseSuivie.oublier(); else poseSuivie.noter(carteActive, x, z, cap, y, temps);
   if (!epreuve) poseQuand = temps; if (multi.actif) multi.proteger(true);
   if (!vitesse && !epreuve) stationnement.garer(v); // garage, stand, départ, dépannage : rien ne roule tout seul
   rangerPantin();
@@ -2290,7 +2299,9 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   // Sur un circuit, on commence toujours au parking ou aux stands ; les autres départs se choisissent dans le menu.
   departTour = departCircuit(carte, donnees.departs);
   const posMemoRaw = opts.reprendrePos && !departTour ? existant?.dernierePos : undefined;
-  const posMemo = posMemoRaw && !carte.estDansEau?.(posMemoRaw.x, posMemoRaw.z) ? posMemoRaw : undefined;
+  const posMemoSeche = posMemoRaw && !carte.estDansEau?.(posMemoRaw.x, posMemoRaw.z) ? posMemoRaw : undefined;
+  // Une droite a pris des courbes depuis la sauvegarde : on repart de la même route, pas du champ d'à côté.
+  const posMemo = posMemoSeche && { ...posMemoSeche, ...(carte.bordRoute ? reposer(donnees, carte.bordRoute, posMemoSeche.x, posMemoSeche.z, posMemoSeche.cap) : null) };
   // Garé à contresens sur une autoroute ou une bretelle : on repart dans le sens de la circulation.
   const rec = posMemo && carte.recaler(posMemo.x, posMemo.z, posMemo.y);
   if (posMemo && rec?.separee && Math.cos(rec.cap - posMemo.cap) < 0) placerPoint(rec.x, rec.z, rec.cap, 0, rec.y);
@@ -2826,6 +2837,8 @@ function agirIci(x: number, z: number, exact = false) {
     return;
   }
   if (teleportationBloquee()) return;
+  // Lieu réel, hors des tuiles présentes : la carte s'ouvre là-bas d'abord, puis le véhicule s'y pose.
+  if (enExploration && exploration && lieuCharge && !exploration.charge(x, z)) { lieuVoulu = lieuCharge; multi.proteger(true); basculerGrandeCarte(false); const q = carteActive.enceinte?.(x, z, 1e4, false) ? carteActive.recaler(x, z) : { x, z, cap: v.cap }; void exploration.allerEn(q.x, q.z, q.cap, carteActive.nom); return; }
   const rec = carteActive.recaler(x, z);
   placerPoint(rec.x, rec.z, rec.cap, 0, rec.y);
   const facture = sejour ? "" : replacer(v);
@@ -5588,6 +5601,7 @@ function image(t: number) {
   if (!degatsRepris && mondePose && !chargement) { degatsRepris = true; for (const w of [moto, voiture]) retrouverDegats(w); }
   const brut = (t - dernier) / 1000; dernier = t; copie?.avancer(Math.min(brut, 5)); majBureau?.avancer(Math.min(brut, 5)); ips += (1 / Math.max(brut, 1e-3) - ips) * 0.05;
   const dt = Math.min(Math.max(brut, 0), multi.actif ? 0.2 : 0.05); // à plusieurs, une image lente ne doit pas retarder notre voiture sur l'heure commune
+  if (!carteManque) suivrePose();
   pedales = entrees.commandes; avancer(dt); const cmd = pedales;
   const modele = v === moto ? modeleMoto : modeleVoiture;
   const freine = Math.max(cmd.freinAvant, cmd.freinArriere) > 0.05;
@@ -5632,7 +5646,7 @@ function image(t: number) {
   if (regulDe !== regulNomme) { regulNomme = regulDe; const t = (a: Action) => nomTouche(entrees.touches[a][0]); panneauRegul.nommerTouches({ regul: t("regul"), moins: t("regulMoins"), plus: t("regulPlus"), reprise: t("regulReprise"), voie: t("voie"), ecart: t("regulEcart"), autonome: t("autonome"), allure: t("regulEcart") }); }
   suivreLimite(); panneauRegul.suivre(regul, v === moto, v === moto ? "absent" : maintien.etat, maintien.mains, !autonomeEquipee() ? "absent" : !autonome.active ? "eteint" : autonome.etat === "rappel" || autonome.etat === "alerte" || autonome.etat === "arret" ? "alerte" : "actif", ALLURES[autonome.allure]);
   camera.devers = entrees.mobile.horizonFixe ? entrees.mobile.penche : 0;
-  camera.suivre(v, modele.repereCaisse, dt, solVu);
+  camera.suivre(v, modele.repereCaisse, dt, solVu, carteActive.tunnelEn); monde.abri = Boolean(carteActive.tunnelEn?.(v.x, v.z, v.y + 0.5));
   reglerChamp(); vueSecours.montrer(scenes, v.x, v.z, temps, monde.nuit, (x, z, r) => champVehicules.voit(x, z, r)); montrerCirculation();
   multi.image(dt, reste, cmd, (monde.nuit > 0.15 ? DRAPEAUX.phares : 0) | (v.rapport < 0 ? DRAPEAUX.recul : 0) | (pleinPhare && (vivants & 3) ? DRAPEAUX.appel : 0), chargement, camera.cam.position);
   animerPassants(pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("depannage").hidden ? 0 : dt);

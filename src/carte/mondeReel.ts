@@ -19,7 +19,7 @@ import { type AmenagementKarting, codes, TAILLE_TUILE, type IndexReel, type Trac
 import type { BatimentMonde, Biome, Carte, DonneesMonde, PointDepart } from "./types.ts";
 
 /** Pose d'un circuit dans un autre repère, avec ce qu'il doit éviter et laisser ouvert. */
-export interface Greffon { pose: Pose; evite(x: number, z: number, marge: number): boolean; coupe(x: number, z: number): boolean }
+export interface Greffon { pose: Pose; evite(x: number, z: number, marge: number): boolean; coupe(x: number, z: number): boolean; /** Hauteur de l'herbe du circuit en un point : elle suit le sol réuni et passe sous toute chaussée publique. */ herbe(x: number, z: number, y: number): number }
 
 /** Ce que les cartes réelles ajoutent au contrat commun ; sa présence règle aussi le terrain fin et les raccords serrés. */
 export interface ComplementReel {

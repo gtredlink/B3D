@@ -19,6 +19,10 @@ export interface PoseRegion {
   /** Par route proche de la piste : largeur (dm), puis x, z en dm depuis le portail, le premier point et des écarts. */
   axes: number[][];
   passages: Passage[];
+  /** Chaussées publiques à moins de 45 m du circuit : par point, est − ANCRE.e, ANCRE.n − nord, altitude et demi-largeur (m). L'herbe du circuit s'y arrête. */
+  voisines: number[][];
+  /** Plateaux de carrefour aussi proches : position, altitude, rayon, pente selon x et z. */
+  plateaux: [number, number, number, number, number, number][];
   noms: NomsReserves;
 }
 /** Accotement laissé de chaque côté de la chaussée sous la piste (m) : bornes et panneaux y tiennent. */

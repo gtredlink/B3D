@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Emplacements des radars fixes et des contrôles de police, tirés de la carte : toujours les mêmes sur une île donnée. */
+import { estPlaisir } from "./plaisir.ts";
 import { estCircuit, limiteEn } from "./limites.ts";
 import type { Carte, NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
 
@@ -75,8 +76,10 @@ export const NOMS_DENSITE = ["Rares", "Habituels", "Fréquents", "Très fréquen
 export const lireDensite = (x: unknown): number => (typeof x === "number" && (DENSITES as readonly number[]).includes(x) ? x : 1);
 /** Quatre radars à la densité 1, éloignés les uns des autres, chacun annoncé par son panneau. Les premiers restent en place quand on en ajoute. */
 export function placerRadars(carte: Carte, densite = 1): Radar[] {
+  // Départementales ajoutées et droites assouplies : aucun radar fixe, pour que ceux d'avant gardent leur place.
+  const ajoutee = new Set(carte.routes.filter((r) => estPlaisir(r.id) || r.origine !== undefined).map((r) => r.id));
   // Ni masqué par un panneau, ni lui-même devant : 30 m de champ libre.
-  const tous = postes(carte, 1.7, 3).filter((p) => !panneauPres(carte, p.px, p.pz, 30)), choix: Radar[] = [], par = new Map(carte.routes.map((r) => [r.id, r]));
+  const tous = postes(carte, 1.7, 3).filter((p) => !ajoutee.has(p.route) && !panneauPres(carte, p.px, p.pz, 30)), choix: Radar[] = [], par = new Map(carte.routes.map((r) => [r.id, r]));
   const genres = Object.keys(RADARS) as Genre[], ordre: Genre[] = []; for (let k = 0; k < Math.ceil(densite); k++) for (const g of genres) for (let n = 0; n < RADARS[g]; n++) ordre.push(g);
   const total = Math.max(1, Math.round((ordre.length / Math.ceil(densite)) * densite));
   for (const g of ordre.slice(0, total)) {

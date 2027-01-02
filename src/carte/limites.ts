@@ -7,10 +7,11 @@
  * le GPS et le compteur la lisent. Toute route ajoutée au monde passe par `qualifierRoutes` et reçoit ainsi sa limite.
  */
 import type { LieuTaxi } from "../lieux.ts";
+import { estPlaisir } from "./plaisir.ts";
 import type { TronconRoute } from "./types.ts";
 
 /** Ce que la règle regarde d'une route. */
-export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee" | "aire">;
+export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee" | "aire" | "roulante">;
 
 /** Sections larges et dégagées où le département a rétabli le 90. */
 export const SECTIONS_90: ReadonlySet<string> = new Set([
@@ -36,7 +37,7 @@ export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (r.autoroute || r.bretelle === "entree") return Math.min(r.limite ?? 130, pluie ? 110 : 130);
   if (r.terrePlein) return r.autoroute === false ? LIMITE_FIN_AUTOROUTE : pluie ? 100 : 110;
   if (r.sinueuse) return 70;
-  return SECTIONS_90.has(tronc(r.id)) && !pluie ? 90 : 80;
+  return (r.roulante || estPlaisir(r.id) || SECTIONS_90.has(tronc(r.id))) && !pluie ? 90 : 80;
 }
 
 /** Limite à l'abscisse `s` : la même, ramenée à 50 dans un hameau et à l'entrée d'une ville. Le palier de 70 qui la précède ne vaut que dans le sens de l'arrivée : sans `sens`, il est ignoré. */

@@ -33,7 +33,7 @@ export function ouvrirService(recevoir: (m: Message) => void, max?: number): Ser
 
 /** Décor vide qui prête ses matières aux tuiles et relaie les ordres du monde. */
 /** Circuit posé dans la zone (`carte/region/`) : carte réunie, tuiles retouchées, terrain abaissé sous la piste, décor fixe. */
-export interface Greffe { carte: CarteGlissante; /** Vrai là où les tuiles viennent du jeu et non du direct. */ dedans(x: number, z: number): boolean; retoucher(donnees: DonneesMonde): void; terrain(carte: Carte): Carte; decor: DecorProcedural; ouvrages: THREE.Object3D; /** Là où le joueur s'était arrêté ; absent : départ au parking. */ reprise?: PlaceRegion }
+export interface Greffe { carte: CarteGlissante; /** Vrai là où les tuiles viennent du jeu et non du direct. */ dedans(x: number, z: number): boolean; retoucher(donnees: DonneesMonde): void; terrain(carte: Carte): Carte; /** Le sol réuni, pour dessiner les routes de la tuile : talus et accotements s'arrêtent aux chaussées du circuit. */ sol(carte: Carte): Carte; decor: DecorProcedural; ouvrages: THREE.Object3D; /** Là où le joueur s'était arrêté ; absent : départ au parking. */ reprise?: PlaceRegion }
 interface DecorTuile { decor: DecorProcedural; sol: SolTuile }
 class DecorGlissant extends DecorProcedural {
   readonly liste = new Map<string, DecorTuile>();
@@ -126,7 +126,7 @@ export class ZoneGlissante {
 
   private *construire(cle: string): Generator<unknown, void> {
     const { donnees, carte } = yield* etapesTuile(cle, this.carte.origine, this.lues, this.mouille, this.greffe && ((d) => this.greffe!.retoucher(d))); habillerGarages(donnees.garages, this.bac);
-    const decor = new DecorProcedural(donnees, carte as Carte, this.decor), sol = new SolTuile(donnees, this.greffe?.terrain(carte) ?? carte, this.decor.matiereSol, decor.groupe); let livre = false;
+    const decor = new DecorProcedural(donnees, this.greffe?.sol(carte) ?? carte, this.decor), sol = new SolTuile(donnees, this.greffe?.terrain(carte) ?? carte, this.decor.matiereSol, decor.groupe); let livre = false;
     try {
       yield* decor.etapesExplo(); for (let k = 0; k < 16; k++) yield* sol.carre(k, false);
       // Mise en scène progressive : quelques maillages par image, sinon la carte graphique reçoit tout d'un coup.
@@ -171,6 +171,7 @@ export class ZoneGlissante {
   get avancement() { const e = { routes: 0.05, relief: 0.1, "bâtiments": 0.15, paysage: 0.22, OpenStreetMap: 0.28 }[this.etape] ?? 0; return this.tuilesPretes ? 0.3 + 0.7 * this.tuilesPretes : e; }
   /** Ce qui attend le joueur devant lui. `bord` : la suite n'est pas là, à portée de freinage. */
   devant(): "ok" | "annonce" | "bord" {
+    if (this.carte.enAttente(this.x, this.z)) return "bord"; // posé là où la carte n'est pas encore
     const v = Math.hypot(this.vx, this.vz); if (v < 0.5) return "ok"; const vide = (d: number) => this.carte.enAttente(this.x + (this.vx / v) * d, this.z + (this.vz / v) * d);
     return vide(12 + v * 0.35) ? "bord" : vide(120 + v * 3) ? "annonce" : "ok";
   }

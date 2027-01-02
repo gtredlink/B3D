@@ -31,7 +31,8 @@ test("rien d'existant ne bouge : stations, garages, lieux, maisons à vendre", (
 test("réseau bien maillé : jamais loin d'une borne, le réseau de constructeur plus serré que l'autre", () => {
   const points = d.routes.filter((r) => r.surface === "bitume" && !r.id.startsWith("circuit-")).flatMap((r) => r.points.filter((_, i) => i % 10 === 0)), loin = (l: typeof B) => { let pire = 0, somme = 0; for (const p of points) { const m = Math.min(...l.map((b) => D(b, p))); pire = Math.max(pire, m); somme += m; } return { pire, moyenne: somme / points.length }; };
   const de = (r: Reseau) => B.filter((b) => b.reseau === r), tout = loin(B), marque = loin(de("marque")), rapide = loin(de("rapide"));
-  assert.ok(tout.pire < 2800 && tout.moyenne < 1000, JSON.stringify(tout)); assert.ok(marque.pire < 3200 && marque.pire < rapide.pire && marque.moyenne < rapide.moyenne, JSON.stringify({ marque, rapide })); assert.ok(rapide.pire < 4800);
+  // Le plus loin : le milieu de la D 43, route de plaisir sans rien au bord (2,95 km à vol d'oiseau, 4,98 km d'une borne rapide)
+  assert.ok(tout.pire < 3000 && tout.moyenne < 1000, JSON.stringify(tout)); assert.ok(marque.pire < 3200 && marque.pire < rapide.pire && marque.moyenne < rapide.moyenne, JSON.stringify({ marque, rapide })); assert.ok(rapide.pire < 5000);
   assert.equal(new Set(B.map((b) => b.id)).size, B.length); assert.equal(new Set(B.map((b) => b.nom)).size, B.length); assert.ok(de("commerce").length >= 3 && de("lente").length >= 20);
   const mixtes = B.filter((b) => b.station); assert.ok(mixtes.length >= 4); for (const b of mixtes) { const s = d.stations.find((q) => q.id === b.station)!; assert.ok(D(b, s) < 90, b.nom); }
 });

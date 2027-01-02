@@ -2,7 +2,22 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.85 (2 janvier 2027)
+## 0.1.86 (2 janvier 2027)
+
+- Eifel et sa région : la sortie du circuit est propre jusqu'au rond-point, sans herbe sur la route, et la petite route qui passait sous la piste continue de l'autre côté au lieu de s'arrêter net.
+- Eifel et sa région, exploration d'un lieu réel : dans les carrefours en forte pente, la route dessinée est exactement celle où passent les roues ; plus rien ne s'enfonce dans le sol. Ponts et bretelles se rejoignent sans marche.
+- Eifel et sa région, exploration d'un lieu réel : après une téléportation, le véhicule est posé sur la route et ne tombe plus du ciel. Un point choisi loin sur la carte y mène vraiment.
+- Carte et mini-carte : le triangle d'un accident passe par-dessus les garages et les autres lieux, il n'est plus caché.
+- Grande Île d'Azur : 46 km de départementales toutes neuves, pour le plaisir de conduire. Dix routes limitées à 90, à double sens, réparties sur toute la carte : courbes moyennes et grandes courbes qui s'enchaînent, relief doux, aucune épingle, bois et bosquets sur les bords. La ligne continue protège les virages et les bosses, les pointillés laissent doubler là où l'on voit loin. Rien de ce qui existait n'a bougé.
+- Grande Île d'Azur : vingt kilomètres de longues droites ont pris de grandes courbes, et plusieurs passent à 90. Il reste de vraies lignes droites pour doubler. Ce que vous aviez découvert et gagné reste acquis ; une partie sauvegardée sur une portion déplacée reprend sur la route.
+- Eifel et sa région, exploration d'un lieu réel : le bord des routes, les talus, les carrefours et les maisons reposent sur un seul terrain, celui où passent les roues. Plus de bas-côté dans le vide ni de maison suspendue ; les pentes trop raides sont en pierre, et une route en lacets ne fait plus sauter le talus entre ses deux branches.
+- Exploration, tunnels : une route souterraine passe enfin dans un vrai tunnel, avec portails, parois, éclairage et cloison entre les deux sens ; la colline, les rues et les maisons restent au-dessus, et il ne pleut plus dedans.
+- Exploration, échangeurs : les nationales à deux chaussées gardent leur terre-plein, et leurs sorties et entrées se raccordent par une vraie voie de décélération ou d'insertion, avec tirets larges et zébras, au lieu d'un carrefour au milieu de la voie rapide.
+- Exploration, voies rapides : la chaussée est assez large pour toutes ses voies ; la voie de droite ne déborde plus dans l'herbe et ne frôle plus la paroi des tunnels.
+- Exploration, tunnels en ville : une rue qui passe juste au-dessus d'un tunnel n'y tombe plus et n'y heurte plus de mur invisible, les fourches souterraines sont de vraies salles sans paroi en travers, et aucune maison du dessus n'arrête les voitures dessous.
+- Eifel et sa région, exploration d'un lieu réel : un pont rejoint sa route et son carrefour sans marche, et sous un autre pont qui passe au-dessus, on ne tombe plus à travers le sien.
+
+## 0.1.85
 
 - Erreur en pleine partie : le jeu remet à neuf ce qui peut l'être et repart au lieu de se figer ; la cause est gardée dans le fichier de diagnostic de l'onglet Aide.
 - Mésange 700 (2014) et Schakal 690 : compteur dégagé aussi, et contrôle plus serré sur toutes les motos.

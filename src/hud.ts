@@ -938,7 +938,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
-    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, q.accident); }
+    for (const q of ctx.dangers ?? []) if (!q.accident) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
 
     this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 8 * dpr, 3.8, dpr);
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
@@ -951,6 +951,7 @@ export class Hud {
       }
     }
 
+    for (const q of ctx.dangers ?? []) if (q.accident) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, true); } // par-dessus les lieux : jamais caché
     if (tourne) this.dessinerNord(cx, cy, taille / 2 - 9 * dpr, tourne, dpr);
     c.save();
     c.translate(cx, cy);
@@ -1065,7 +1066,7 @@ export class Hud {
 
     const tourne = ctx.carteTournante ? -m.cap : 0, vers = (o: { x: number; z: number }) => tourner2((o.x - m.x) * echelle, (o.z - m.z) * echelle, tourne);
     tracerRoutes(c, ctx, m, cx, cy, echelle, taille, dpr, tourne);
-    for (const q of ctx.dangers ?? []) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, q.accident); }
+    for (const q of ctx.dangers ?? []) if (!q.accident) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr); }
 
     // Trafic proche
     c.fillStyle = "rgba(255,255,255,0.8)";
@@ -1105,6 +1106,7 @@ export class Hud {
     }
 
     // Flèche joueur
+    for (const q of ctx.dangers ?? []) if (q.accident) { const [dx, dy] = vers(q); voilerZone(c, cx + dx, cy + dy, q.r * echelle, dpr, true); } // par-dessus les lieux : jamais caché
     if (tourne) this.dessinerNord(cx, cy, taille / 2 - 9 * dpr, tourne, dpr);
     c.save();
     c.translate(cx, cy);
@@ -1429,7 +1431,7 @@ export function dessinerGrandeCarte(
     c.strokeStyle = "#1b2432"; c.lineWidth = 4 * dpr; c.stroke();
     c.strokeStyle = "#ffffff"; c.lineWidth = 2.2 * dpr; c.stroke();
   }
-  for (const q of dangers) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr, q.accident);
+  for (const q of dangers) if (!q.accident) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr);
   tracerItineraire(c, itineraire, toX, toY, 3.6 * dpr);
   if (carte.mention) {
     c.font = `500 ${11 * dpr}px ${POLICE}`; c.textAlign = "left"; const l = c.measureText(carte.mention).width;
@@ -1487,6 +1489,7 @@ export function dessinerGrandeCarte(
   // Lieux : garages BD, concessions, autres garages, stations, relais et taxi (voir reperesCarte.ts)
   survole = survolCarte && accrocher(reperesPoses, survolCarte.x * dpr, survolCarte.y * dpr, 13 * dpr);
   dessinerReperes(c, reperesPoses, vueR, survole);
+  for (const q of dangers) if (q.accident) voilerZone(c, toX(q.x), toY(q.z), q.r * scale, dpr, true);
   c.textAlign = "center"; c.font = `700 ${12 * dpr}px ${POLICE}`;
 
   // Lignes pointillées & balises des livraisons actives

@@ -119,6 +119,7 @@ const SORTES: Partial<Record<Biome, readonly Sorte[]>> = { plaine: ["mas", "vill
 export interface Terrain {
   h: () => number; pluie: () => boolean; facette: (x: number, z: number) => number;
   libre: (l: Repere, x0: number, x1: number, z0: number, z1: number, pente: number, creux: number, recul: number) => boolean;
+  /** Essai jugé sur le terrain : relu s'il est rangé d'avance. */ verdict: (f: () => boolean) => boolean; /** Ordre de passage, de même. */ ordonner: (f: () => number[]) => readonly number[];
   ranger: (o: { x: number; z: number; r: number }) => void;
   /** Fermes du bord de route. */ fermes: readonly Ferme[];
   /** Terrains déjà pris, en rectangles, et équipements, en ronds. */
@@ -133,15 +134,16 @@ export function placerHabitations(carte: Carte, d: DonneesMonde, T: Terrain): Ha
   const reperes = d.batiments.map((b) => ({ x: b.x, z: b.z, cap: b.cap })); d.batiments.forEach((b, i) => R.occuper({ l: reperes[i], rect: [-b.largeur / 2, b.largeur / 2, -b.profondeur / 2, b.profondeur / 2] }));
 
   // ===== Maisons d'origine : un chemin dès que la route ne passe pas devant la porte =====
-  const loin = d.batiments.filter((b) => (b.style === "maison" && b.ilot === undefined) || b.style === "refuge" || b.style === "phare").map((b) => ({ b, e: carte.bordRoute!(b.x, b.z) - Math.min(b.largeur, b.profondeur) / 2 }));
-  for (const { b, e } of loin.sort((p, q) => p.e - q.e || p.b.x - q.b.x)) {
-    if (e < 7.5) { anciennes.push({ x: b.x, z: b.z, chemin: null }); continue; }
+  const loin = () => d.batiments.filter((b) => (b.style === "maison" && b.ilot === undefined) || b.style === "refuge" || b.style === "phare").map((b) => ({ b, e: carte.bordRoute!(b.x, b.z) - Math.min(b.largeur, b.profondeur) / 2 }));
+  // Négatif : la route passe devant la porte
+  for (const k of T.ordonner(() => loin().sort((p, q) => p.e - q.e || p.b.x - q.b.x).map(({ b, e }) => (e < 7.5 ? -1 : 1) * (d.batiments.indexOf(b) + 1)))) {
+    const b = d.batiments[Math.abs(k) - 1]; if (k < 0) { anciennes.push({ x: b.x, z: b.z, chemin: null }); continue; }
     const s = Math.sin(b.cap), c = Math.cos(b.cap), a = b.largeur / 2, p = b.profondeur / 2, porte = (u: number, w: number, nu: number, nw: number) => ({ x: b.x + c * u - s * w, z: b.z + s * u + c * w, nx: c * nu - s * nw, nz: s * nu + c * nw });
     const portes = [porte(a, 0, 1, 0), porte(-a, 0, -1, 0), porte(0, p, 0, 1), porte(0, -p, 0, -1)], chemin = R.tracer(portes, 900) ?? R.direct(portes); anciennes.push({ x: b.x, z: b.z, chemin });
   }
 
   // ===== Outils communs =====
-  const routes = d.routes.filter((r) => r.niveau === 0 && !r.sensUnique && !r.terrePlein && !r.bretelle && !r.agglo && r.voies < 4 && r.surface === "bitume" && !r.id.startsWith("circuit-") && r.points[r.points.length - 1].s > 420), cumul: number[] = []; let total = 0;
+  const avant = d.routesAnciennes ?? d.routes, routes = avant.filter((r) => r.niveau === 0 && !r.sensUnique && !r.terrePlein && !r.bretelle && !r.agglo && r.voies < 4 && r.surface === "bitume" && !r.id.startsWith("circuit-") && r.points[r.points.length - 1].s > 420), cumul: number[] = []; let total = 0;
   for (const r of routes) cumul.push((total += r.points[r.points.length - 1].s));
   const auBord = (): { r: TronconRoute; i: number; p: PointRoute; c: 1 | -1 } => { const q = h() * total, c = h() < 0.5 ? -1 : 1, k = Math.max(0, cumul.findIndex((s) => s >= q)), r = routes[k], P = r.points; return { r, c, i: Math.min(P.length - 1, Math.round(((q - (k ? cumul[k - 1] : 0)) / P[P.length - 1].s) * (P.length - 1))), get p() { return P[this.i]; } }; };
   const repere = (r: TronconRoute, i: number, c: number): Repere => { const p = r.points[i], nx = -p.tz * c, nz = p.tx * c, sur = (c > 0 ? r.surLargeurD : r.surLargeurG)?.[i] ?? 0, e = r.largeur / 2 + sur; return { x: p.x + nx * e, z: p.z + nz * e, cap: Math.atan2(nz, nx) }; };
@@ -151,7 +153,7 @@ export function placerHabitations(carte: Carte, d: DonneesMonde, T: Terrain): Ha
     const plan = planCommun(sorte, !piscine, auto < 0.3 ? 0 : auto < 0.75 ? 1 : 2), c = mondeDe(l, x0 + t.P / 2, 0); if (!T.libre(l, x0, x0 + t.P, -t.w - serre, t.w + serre, plan.pente!, 3.4, recul) || R.traverse({ l, rect: [x0, x0 + t.P, -t.w, t.w] })) return null;
     const B = d.lireBiome(c.x, c.z); if (!SORTES[B] || (B === "montagne") !== (sorte === "chalet" && B !== "foret")) return null;
     const large = acces === "chemin" ? 0 : 3.2, zA = m * plan.acces;
-    if (acces === "route") for (const x of [0.8, 3, x0]) { const p = mondeDe(l, x, zA); if (!libreDeSolide(carte.autour(p.x, p.z), p.x, p.z, 2)) return null; }
+    if (acces === "route" && !T.verdict(() => [0.8, 3, x0].every((x) => { const p = mondeDe(l, x, zA); return libreDeSolide(carte.autour(p.x, p.z), p.x, p.z, 2); }))) return null;
     const r = Math.hypot(t.P, 2 * t.w) / 2, fond: Fond = { l: { id: "", nom: "", zone: "", genre: "quartier", bord: 0, ...l } as Fond["l"], plan, x0, z0: 0, m, zA, large, xRoute: 0.05, passage: null, facade: null, etals: [], cx: c.x, cz: c.z, r };
     return { x: c.x, z: c.z, r, fond, sorte, graine: g, piscine, hameau, acces };
   };
@@ -188,7 +190,7 @@ export function placerHabitations(carte: Carte, d: DonneesMonde, T: Terrain): Ha
   for (let essai = 0; essai < 500 && neufs < 2 && portes.length; essai++) {
     const { r, debut } = portes[Math.floor(h() * portes.length)], e = 70 + h() * 330, c = h() < 0.5 ? 1 : -1, L = r.points[r.points.length - 1].s, s = debut ? e : L - e, i = Math.round((s / L) * (r.points.length - 1)); if (e > L - 60) continue;
     const l = repere(r, i, c), LONG = 104, m = mondeDe(l, LONG / 2, 0); if (hameaux.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 900) || Math.abs(r.points[i].courbure) > 0.004 || !T.libre(l, 9, LONG + 6, -33, 33, 0.09, 7, 6)) continue;
-    let ok = true; for (const x of [0.8, 4, 9]) { const p = mondeDe(l, x, 0); if (!libreDeSolide(carte.autour(p.x, p.z), p.x, p.z, 4)) ok = false; } if (!ok) continue;
+    if (!T.verdict(() => [0.8, 4, 9].every((x) => { const p = mondeDe(l, x, 0); return libreDeSolide(carte.autour(p.x, p.z), p.x, p.z, 4); }))) continue;
     const nom = NOMS_NEUFS[neufs], prov: Maison[] = [];
     for (const cote of [1, -1]) for (let u = 9 + TRAITS.neuve.w; u + TRAITS.neuve.w < LONG; u += 2 * TRAITS.neuve.w + 0.6) { const o = mondeDe(l, u, cote * 2.75), q = batir({ x: o.x, z: o.z, cap: l.cap + (cote * Math.PI) / 2 }, 1.8, "neuve", "impasse", nom, 5); if (q) prov.push(q); }
     if (prov.length < 6) continue;
@@ -263,7 +265,10 @@ export function avecHameaux(carte: Carte, d: DonneesMonde, hameaux: readonly Ham
   if (!carte.decor) return carte;
   const panneaux = [...carte.decor.panneaux], neufs = new Map<string, Obstacle[]>(), cle = (x: number, z: number) => `${Math.floor(x / 64)},${Math.floor(z / 64)}`;
   for (const q of hameaux) {
-    if (q.neuf) continue; const r = d.routes.find((o) => o.id === q.route)!, P = r.points, L = P[P.length - 1].s; (r.hameaux ??= []).push({ nom: q.nom, s0: q.s0, s1: q.s1 });
+    if (q.neuf) continue; const r = d.routes.find((o) => o.id === q.route)!, P = r.points, L = P[P.length - 1].s;
+    // Tiré sur la route d'avant : ses abscisses suivent celle d'aujourd'hui
+    const A = d.routesAnciennes?.find((o) => o.id === q.route)?.points; if (A && A !== P) for (const k of ["s0", "s1"] as const) { const i = A.reduce((m, p, j) => (Math.abs(p.s - q[k]) < Math.abs(A[m].s - q[k]) ? j : m), 0); q[k] += P[i].s - A[i].s; }
+    (r.hameaux ??= []).push({ nom: q.nom, s0: q.s0, s1: q.s1 });
     const planter = (s: number, c: 1 | -1, vers: 1 | -1, p: Omit<(typeof panneaux)[number], "x" | "y" | "z" | "cap">) => {
       // On s'éloigne du hameau jusqu'à une place libre
       for (let e = 0; e < 100; e += 5) {

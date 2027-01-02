@@ -16,8 +16,14 @@ export function filesSeules(r: Pick<TronconRoute, "sensUnique" | "voies" | "larg
 }
 /** Voies de chaque sens d'une route à chaussées séparées : deux, trois ou quatre. */
 export const voiesParSens = (r: Pick<TronconRoute, "voies">) => Math.max(2, Math.min(4, r.voies >> 1));
+/** Demi-largeur d'un terre-plein, et bande revêtue à droite de la dernière voie, m. */
+export const DEMI_TERRE_PLEIN = 1.5, BANDE_DROITE = 0.5;
+/** Chaussée la plus étroite qui contient le terre-plein et toutes ses voies : le relevé donne parfois trois files à une chaussée de 20 m, et la voie de droite en sortait. */
+export const largeurPourVoies = (voies: number) => 2 * (DEMI_TERRE_PLEIN + 3.5 * voiesParSens({ voies }) + BANDE_DROITE);
 /** Milieu de la voie la plus à droite d'une route à chaussées séparées, m à droite de l'axe. */
 export const voieLente = (r: Pick<TronconRoute, "voies" | "terrePlein">) => (r.terrePlein?.demi ?? 0) + 3.5 * voiesParSens(r) - 1.75;
+/** Chaussée trop courte pour porter une voie de décélération ou d'insertion, m. */
+export const VOIE_ACCES_MIN = 60;
 /** Voies d'une chaussée quand le relevé ne les donne pas : d'après sa largeur, bande d'arrêt d'urgence comprise sur autoroute. */
 export const voiesSelonLargeur = (largeur: number, seule: boolean, autoroute: boolean) => autoroute ? Math.max(seule ? 2 : 4, Math.min(seule ? 4 : 8, Math.round((largeur - (seule ? 2.5 : 5)) / 3.5))) : seule ? (largeur >= 6.5 ? Math.min(3, Math.floor(largeur / 3)) : 1) : largeur >= 13 ? 4 : 2;
 export const estRueUrbaine = (id: string) => id.startsWith("ville");

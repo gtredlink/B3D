@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { COUCHES } from "./retroviseurs.ts";
 import { hauteurSol } from "./piste.ts";
 import { borne, lisse } from "./physique/maths.ts";
+import type { Carte } from "./carte/types.ts";
 import type { Vehicule } from "./physique/vehicule.ts";
 import { InertieTete } from "./inertieTete.ts";
 import { adoucir, type Cadrage, DUREES, type EtatVue, melanger, oeilDe, type Pose, poseDe } from "./vueArrivee.ts";
@@ -93,7 +94,7 @@ export class Camera {
   secouer(intensite: number) { this.secousse = Math.max(this.secousse, borne(intensite / 16, 0.08, 0.95)); }
   get interieure() { return (this.vue === 2 || this.vue === 3) && !this.cible; }
 
-  suivre(m: Vehicule, caisse: THREE.Object3D, dt: number, lireHauteur: (x: number, z: number) => number = hauteurSol) {
+  suivre(m: Vehicule, caisse: THREE.Object3D, dt: number, lireHauteur: (x: number, z: number) => number = hauteurSol, tunnelEn?: Carte["tunnelEn"]) {
     const auto = m.genre === "voiture";
     const c = this.cam, v = m.vitesse, ratio = innerWidth / Math.max(1, innerHeight);
     if (Math.abs(c.aspect - ratio) > 1e-3) c.aspect = ratio;
@@ -204,6 +205,8 @@ export class Camera {
       if (u >= 1 || f.p.distanceTo(c.position) > 45) this.fondu = null;
       else { const q = c.quaternion.clone(); c.position.lerpVectors(f.p, c.position.clone(), u); c.position.y = Math.max(c.position.y, lireHauteur(c.position.x, c.position.z) + 0.4); c.quaternion.slerpQuaternions(f.q, q, u); c.fov = f.fov + (c.fov - f.fov) * u; }
     }
+    // En tunnel, la vue de dehors reste entre les parois et sous la dalle.
+    if (tunnelEn && !this.interieure && tunnelEn(m.x, m.z, m.y + 0.5)) { const t = tunnelEn(c.position.x, c.position.z, m.y + 1, 14); if (t) { c.position.y = Math.min(c.position.y, t.y + t.haut - 0.5); const d = t.demi - 0.5, l = t.cloison ? (t.lat < 0 ? borne(t.lat, -d, -0.8) : borne(t.lat, 0.8, d)) : borne(t.lat, -d, d); c.position.x -= t.tz * (l - t.lat); c.position.z += t.tx * (l - t.lat); } }
     if (this.secousse > 0.005) {
       // Secousse en ondes rapides plutôt qu'en sauts au hasard, et quatre à cinq fois plus faible sous le casque.
       const a = this.secousse * 0.12 * (this.vue === 2 && !this.cible ? (auto ? 0.5 : 0.22) : 1), t = (this.phaseSec += dt);

@@ -49,8 +49,8 @@ export class DecorCircuit {
   private touriste?: DecorTouriste;
 
   constructor(donnees: DonneesMonde, carte: Carte) {
-    const aire = donnees.reel!.touriste; if (aire) { this.touriste = new DecorTouriste(aire, carte); this.groupe.add(this.touriste.groupe); }
-    const coupe = donnees.reel!.greffe?.coupe; const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : trace.abords ? VIBREURS_PETIT_CIRCUIT : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
+    const aire = donnees.reel!.touriste; if (aire) { this.touriste = new DecorTouriste(aire, carte, donnees.reel!.greffe?.herbe); this.groupe.add(this.touriste.groupe); }
+    const { coupe, herbe } = donnees.reel!.greffe ?? {}; const { circuit: c, trace } = donnees.reel!, n = c.points.length, vibreur = trace.karting ? VIBREURS_KART : trace.abords ? VIBREURS_PETIT_CIRCUIT : { courbure: COURBURE_VIBREUR, largeur: LARGEUR_VIBREUR };
     const enrobe = this.matiere({ map: textureEnrobe(false), roughness: 0.8 }, -1), beton = this.matiere({ map: textureEnrobe(true), roughness: 0.85 }, -2), bords = this.matiere({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), surface = this.matiere({ vertexColors: true, roughness: 0.8 }, -1), feuillage = this.matiere({ vertexColors: true, roughness: 0.95, flatShading: true });
     // Ce que chaque tronçon sait de lui-même, ramené au tour complet
     const route = new Array<number>(n); donnees.routes.forEach((r, k) => { for (let i = 0; i < r.points.length - 1; i++) route[r.piste!.i0 + i] = k; });
@@ -58,6 +58,7 @@ export class DecorCircuit {
     const extra = (i: number, cote: number) => { const r = donnees.routes[route[i]], s = cote > 0 ? r.surLargeurD! : r.surLargeurG!; return Math.max(0, s[i - r.piste!.i0] + LARGEUR_BASE / 2 - c.demi[i]); };
     const en = (i: number, d: number, dy = 0): P => { const p = c.points[i]; return [p.x - p.tz * d, p.y + p.devers * d + creux(i, d) + dy, p.z + p.tx * d]; };
     const auSol = (i: number, d: number, dy = 0): P => { const p = c.points[i], x = p.x - p.tz * d, z = p.z + p.tx * d; return [x, carte.hauteurSol(x, z) + dy, z]; };
+    const pre = (i: number, d: number, dy: number): P => { const q = auSol(i, d, dy); return herbe ? [q[0], herbe(q[0], q[2], q[1]), q[2]] : q; };
     const rails = new Map<number, (typeof glissieres)[number][]>(), glissieres = carte.decor?.glissieres ?? [], balises = trace.karting ? [] : balisesFreinage(c);
     { let k = 0; const l = c.points; for (const s of glissieres) { let m = Infinity, b = k; for (let q = -6; q <= 40; q++) { const i = (k + q + n) % n, d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m && l[i].tx * s.tx + l[i].tz * s.tz > 0.9) { m = d; b = i; } } if (m > 14) for (let i = 0; i < n; i += 2) { const d = Math.hypot(l[i].x - s.x1, l[i].z - s.z1); if (d < m) { m = d; b = i; } } k = b; const g = Math.floor(b / BLOC), t = rails.get(g); if (t) t.push(s); else rails.set(g, [s]); } }
 
@@ -79,9 +80,9 @@ export class DecorCircuit {
             const mi = (u: P, v: P, t: number): P => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t], a = en(i, wA, 0.03), e = en(j, wB, 0.03), a2 = auSol(i, wA + vibreur.largeur * cote, 0.045), e2 = auSol(j, wB + vibreur.largeur * cote, 0.045); quad(f, mi(a, e, h), mi(a2, e2, h), mi(a, e, h + 0.5), mi(a2, e2, h + 0.5), h ? 0xf1efe8 : trace.abords && !trace.abords.vert ? 0x8b8e92 : 0xc8352c);
           }
           // Accotement : suit le sol de la physique, puis plonge sous le terrain qui prend le relais ; coupé net devant une piste voisine.
-          if (k % 2) continue; const j2 = (k + 2) % n, wC = (c.demi[j2] + extra(j2, cote)) * cote, vib = eA <= 0.02 && [i, j].some((q) => Math.abs(c.points[q].courbure) > vibreur.courbure), d0 = vib ? vibreur.largeur - 0.05 : 0, ps = [0, 1.4, 2.3, 3.2, 4.3, 5.4, 6.7, 8, 11.5]; let a = auSol(i, wA + d0 * cote, -0.012), e = auSol(j2, wC + d0 * cote, -0.012);
+          if (k % 2) continue; const j2 = (k + 2) % n, wC = (c.demi[j2] + extra(j2, cote)) * cote, vib = eA <= 0.02 && [i, j].some((q) => Math.abs(c.points[q].courbure) > vibreur.courbure), d0 = vib ? vibreur.largeur - 0.05 : 0, ps = [0, 1.4, 2.3, 3.2, 4.3, 5.4, 6.7, 8, 11.5]; let a = pre(i, wA + d0 * cote, -0.012), e = pre(j2, wC + d0 * cote, -0.012);
           for (let q = 1; q < ps.length; q++) {
-            const dA = wA + ps[q] * cote, dB = wC + ps[q] * cote, bas = q === ps.length - 1 ? -0.7 : 0.005, a2 = auSol(i, dA, bas), e2 = auSol(j2, dB, bas);
+            const dA = wA + ps[q] * cote, dB = wC + ps[q] * cote, bas = q === ps.length - 1 ? -0.7 : 0.005, a2 = pre(i, dA, bas), e2 = pre(j2, dB, bas);
             // Coupé seulement devant une autre chaussée : à l'intérieur d'une épingle, l'herbe va jusqu'au bout, sinon le terrain abaissé se voit.
             if (coupe && (coupe(a2[0], a2[2]) || coupe(e2[0], e2[2]) || coupe((a2[0] + e2[0]) / 2, (a2[2] + e2[2]) / 2))) break;
             if (carte.bordRoute!(a2[0], a2[2]) < 0.3 || carte.bordRoute!(e2[0], e2[2]) < 0.3) break;

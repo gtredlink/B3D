@@ -86,6 +86,7 @@ tests/physique.test.ts|^demi.tour lent freiné . auc
 tests/boite.test.ts
 tests/crans.test.ts
 tests/exploration.test.ts
+tests/exploEchangeur.test.ts
 tests/campagne.test.ts
 tests/consommation.test.ts
 tests/pelouse.test.ts
@@ -310,7 +311,14 @@ tests/majBureau.test.ts
 tests/paquetsRegion.test.ts
 tests/pneuSale.test.ts
 tests/region.test.ts
+tests/raccordRegion.test.ts
+tests/carrefoursPente.test.ts
+tests/poseRegion.test.ts
 tests/multiLisse.test.ts
 tests/burn.test.ts
 tests/erreurs.test.ts
 tests/duelsPilotes.test.ts
+tests/plaisir.test.ts
+tests/droites.test.ts
+tests/basCotes.test.ts
+tests/exploPonts.test.ts

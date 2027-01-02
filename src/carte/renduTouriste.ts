@@ -47,11 +47,11 @@ export class DecorTouriste {
   readonly groupe = new THREE.Group(); private proche = new THREE.Group(); private bras: THREE.Group[] = []; private drapeaux: THREE.Mesh[] = []; private cones: THREE.InstancedMesh; private panneauxTour = new THREE.Group();
   private a: AireTouriste; private motos: { racine: THREE.Group; liberer: () => void }[] = []; private motosPrevues = 0; private attente = 0; private centre: P; private pose = new THREE.Object3D();
 
-  constructor(a: AireTouriste, carte: Carte) {
+  constructor(a: AireTouriste, carte: Carte, poser?: (x: number, z: number, y: number) => number) {
     this.a = a; const [cx, cz] = a.en(19310, 40); this.centre = [cx, a.hauteurEn(19310, 40), cz];
     const mat = toon({ vertexColors: true, roughness: 0.8, metalness: 0.03, side: THREE.DoubleSide }), matSol = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), matTrait = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), image = new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.6 });
     const at = new Atelier(), sol = new Faces(), trait = new Faces(), f = new Faces(), tex = { pos: [] as number[], uv: [] as number[] }, texTour = { pos: [] as number[], uv: [] as number[] };
-    const en = (s: number, d: number, dy = 0): P => { const [x, z] = a.en(s, d); return [x, a.hauteurEn(s, d) + dy, z]; }, natif = (s: number, d: number, dy = 0): P => { const [x, z] = a.en(s, d); return [x, carte.hauteurSol(x, z) + dy, z]; };
+    const en = (s: number, d: number, dy = 0): P => { const [x, z] = a.en(s, d); return [x, a.hauteurEn(s, d) + dy, z]; }, natif = (s: number, d: number, dy = 0): P => { const [x, z] = a.en(s, d); return [x, carte.hauteurSol(x, z) + dy, z]; }, herbe = (s: number, d: number, dy: number): P => { const q = natif(s, d, dy); if (poser) q[1] = poser(q[0], q[2], q[1]); return q; };
     /** Matrice d'un objet posé en (s, d) : x vers la droite de la piste, z vers l'arrière. */
     const ici = (s: number, d: number, dy = 0, tourne = 0, y0 = a.hauteurEn(s, d)) => { const [x, z] = a.en(s, d); return new THREE.Matrix4().makeRotationY(-a.cap(s) - tourne).setPosition(x, y0 + dy, z); };
     const bloc = (s: number, d: number, larg: number, haut: number, long: number, y: number, coul: number, tourne = 0, o = at) => o.ajouter(new THREE.BoxGeometry(larg, haut, long), coul, ici(s, d, y + haut / 2, tourne));
@@ -72,7 +72,7 @@ export class DecorTouriste {
       const [p, q] = [bord[i - 1], bord[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]), ns = -(q[1] - p[1]) / L, nd = (q[0] - p[0]) / L, n = Math.max(1, Math.ceil(L / 4)), pas = [0, 1.4, 3.2, 5.4, 8, 11.5];
       for (let k = 0; k < n; k++) for (let w = 1; w < pas.length; w++) {
         const m = (t: number, o: number) => [p[0] + (q[0] - p[0]) * t + ns * o, p[1] + (q[1] - p[1]) * t + nd * o] as const, [A, B, C, D] = [m(k / n, pas[w - 1]), m(k / n, pas[w]), m((k + 1) / n, pas[w - 1]), m((k + 1) / n, pas[w])]; if (a.dist(...B) < pas[w] - 0.5 && a.dist(...D) < pas[w] - 0.5) break; if (B[1] < 6 || D[1] < 6) break;
-        const bas = w === pas.length - 1 ? -0.7 : 0, v = (((k * 7919 + w * 104729 + i * 31) % 97) / 97 - 0.5) * 0.03; f.quad(natif(...C, -0.008), natif(...D, bas), natif(...A, -0.008), natif(...B, bas), [0.19 + v, 0.34 + v, 0.09 + v]);
+        const bas = w === pas.length - 1 ? -0.7 : 0, v = (((k * 7919 + w * 104729 + i * 31) % 97) / 97 - 0.5) * 0.03; f.quad(herbe(...C, -0.008), herbe(...D, bas), herbe(...A, -0.008), herbe(...B, bas), [0.19 + v, 0.34 + v, 0.09 + v]);
       }
     }
     // Bande d'herbe entre la piste et le muret

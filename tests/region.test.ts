@@ -63,7 +63,7 @@ test("région : le sol réuni n'a ni trou ni marche autour de la piste", () => {
   assert.ok(pire < 0.9, `marche de ${pire.toFixed(2)} m à ${ou}`);
 });
 test("région : le terrain dessiné ne perce ni la piste, ni le parking, ni une route publique proche", () => {
-  for (const t of carte.tuiles.values()) for (const r of t.routes) for (const o of r.points) { if (region.circuit.bordRoute!(o.x, o.z) > 40 || region.circuit.bordRoute!(o.x, o.z) < 0) continue; const y = region.terrain(t.carte, o.x, o.z); assert.ok(y < o.y + 0.02, `${r.nom} en ${o.x.toFixed(0)}, ${o.z.toFixed(0)} : ${(y - o.y).toFixed(2)}`); }
+  for (const t of carte.tuiles.values()) for (const r of t.routes) for (const o of r.points) { if (region.circuit.bordRoute!(o.x, o.z) > 40 || region.circuit.bordRoute!(o.x, o.z) < 0) continue; const y = region.terrain(t.carte, o.x, o.z); /* dans un carrefour, la chaussée dessinée suit le sol commun, pas le point de la branche */ assert.ok(y < Math.max(o.y, region.hauteur(t.carte, o.x, o.z, -1e9) - 0.05) + 0.02, `${r.nom} en ${o.x.toFixed(0)}, ${o.z.toFixed(0)} : ${(y - o.y).toFixed(2)}`); }
   for (let i = 0; i < P.length; i += 11) { const p = P[i], t = carte.sous(p.x, p.z); if (t && !region.dessous(p.x, p.z, 7)) assert.ok(region.terrain(t.carte, p.x, p.z) < p.y, `piste à s ${p.s.toFixed(0)}`); }
 });
 test("région : rien en double ni sur la chaussée", () => {
@@ -72,8 +72,9 @@ test("région : rien en double ni sur la chaussée", () => {
 });
 test("région : paquet local d'abord, direct ensuite", async () => {
   const demandes: string[][] = [], recues: string[] = [], s = serviceRegion(dossier, DOSSIER, lire, () => ({ demander: (c) => { demandes.push(c); }, arreter() {} }))((m) => { if (m.genre === "tuile") recues.push(m.cle); });
-  s.demander([`${e0}_${n0}`], [], [e0 * 1000, n0 * 1000]); await new Promise((f) => setTimeout(f, 400)); assert.deepEqual(recues, [`${e0}_${n0}`]); assert.equal(demandes.length, 0, "dans la région, aucun appel au réseau");
-  s.demander([`${e0}_${n0}`, `${e0 - 1}_${n0}`], [], [e0 * 1000, n0 * 1000]); await new Promise((f) => setTimeout(f, 400)); assert.deepEqual(demandes, [[`${e0 - 1}_${n0}`]]); assert.equal(recues.length, 1); assert.ok(!livree(dossier.index, `${e0 - 1}_${n0}`)); s.arreter();
+  const attendre = async (pret: () => boolean) => { for (let k = 0; k < 200 && !pret(); k++) await new Promise((f) => setTimeout(f, 50)); await new Promise((f) => setTimeout(f, 50)); }; // machine chargée : la lecture peut durer
+  s.demander([`${e0}_${n0}`], [], [e0 * 1000, n0 * 1000]); await attendre(() => recues.length > 0); assert.deepEqual(recues, [`${e0}_${n0}`]); assert.equal(demandes.length, 0, "dans la région, aucun appel au réseau");
+  s.demander([`${e0}_${n0}`, `${e0 - 1}_${n0}`], [], [e0 * 1000, n0 * 1000]); await attendre(() => demandes.length > 0); assert.deepEqual(demandes, [[`${e0 - 1}_${n0}`]]); assert.equal(recues.length, 1); assert.ok(!livree(dossier.index, `${e0 - 1}_${n0}`)); s.arreter();
 });
 
 /** Suit une ligne au volant d'une vraie voiture ; rend le plus gros écart, la plus forte secousse (m de débattement par pas) et ce qu'elle touche. */

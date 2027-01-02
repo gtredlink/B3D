@@ -10,6 +10,8 @@ const MER = /^(mimosa-|ville5-|sauvage-|village-calanque)/;
 const sans = genererMonde(42, "azur", "A", { littoral: false }), avec = genererMonde(42, "azur", "A");
 
 test("bord de mer : l'existant ne bouge pas, les sauvegardes restent valables", () => {
+  // Les droites assouplies ont leur propre contrôle (droites.test.ts) : ici, le bord de mer seul
+  const avec = genererMonde(42, "azur", "A", { plaisir: false });
   const routes = new Map(avec.routes.map((r) => [r.id, r]));
   for (const r of sans.routes) {
     const q = routes.get(r.id); assert.ok(q, `${r.id} a disparu`);

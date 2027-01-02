@@ -186,7 +186,7 @@ export class Decouverte {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   private cases = new Map<string, Set<number>>();
   private grille = new Map<string, { id: string; c: number; x: number; z: number; demi: number }[]>();
-  private nb = new Map<string, number>();
+  private nb = new Map<string, number>(); private pas = new Map<string, number>();
   private total = 0; private metres = 0;
   private vues = 0;
   /** Routes que cette version de la carte n'a pas : gardées telles quelles. */
@@ -198,8 +198,9 @@ export class Decouverte {
   constructor(routes: readonly TronconRoute[], sauvee?: unknown) {
     const connus = (sauvee && typeof sauvee === "object" ? sauvee : {}) as Record<string, unknown>;
     for (const r of routes) {
-      const n = Math.max(1, Math.ceil(longueurRoute(r) / PAS_DECOUVERTE)), s0 = r.points[0].s;
-      this.metres += longueurRoute(r); this.total += n; this.nb.set(r.id, n);
+      // Droite assouplie : elle garde ses cases d'avant, un peu plus longues, et ce qu'on en avait vu reste vu.
+      const n = Math.max(1, Math.ceil((r.origine ?? longueurRoute(r)) / PAS_DECOUVERTE)), s0 = r.points[0].s, pas = PAS_DECOUVERTE * (r.origine ? longueurRoute(r) / r.origine : 1);
+      this.metres += longueurRoute(r); this.total += n; this.nb.set(r.id, n); this.pas.set(r.id, pas);
       // Ni bretelle, ni pont d'échangeur, ni raccord du tracé : ils n'ont pas de nom sur les panneaux
       if (!r.bretelle && !r.piste && !r.nom.startsWith("Pont : ") && !nomTechnique(r.nom)) { const g = this.noms.get(r.nom) ?? { nom: r.nom, metres: 0, ids: [] }; g.metres += longueurRoute(r); g.ids.push(r.id); this.noms.set(r.nom, g); this.groupe.set(r.id, r.nom); }
       // Route coupée depuis la sauvegarde : ses morceaux reprennent ce qu'on en avait vu.
@@ -209,7 +210,7 @@ export class Decouverte {
       this.cases.set(r.id, vus);
       this.vues += vus.size;
       for (const p of r.points) {
-        const cle = `${Math.floor(p.x / 40)},${Math.floor(p.z / 40)}`, o = { id: r.id, c: Math.min(n - 1, Math.floor((p.s - s0) / PAS_DECOUVERTE)), x: p.x, z: p.z, demi: r.largeur / 2 + 2 };
+        const cle = `${Math.floor(p.x / 40)},${Math.floor(p.z / 40)}`, o = { id: r.id, c: Math.min(n - 1, Math.floor((p.s - s0) / pas)), x: p.x, z: p.z, demi: r.largeur / 2 + 2 };
         const l = this.grille.get(cle);
         if (l) l.push(o); else this.grille.set(cle, [o]);
       }
@@ -239,6 +240,6 @@ export class Decouverte {
     return this.vues === n0 ? 0 : Math.floor(this.part * 10 + 1e-9) - avant;
   }
 
-  vue(id: string, distance: number) { return this.cases.get(id)?.has(Math.min((this.nb.get(id) ?? 1) - 1, Math.floor(distance / PAS_DECOUVERTE))) ?? false; }
+  vue(id: string, distance: number) { return this.cases.get(id)?.has(Math.min((this.nb.get(id) ?? 1) - 1, Math.floor(distance / (this.pas.get(id) ?? PAS_DECOUVERTE)))) ?? false; }
   exporter(): Record<string, number[]> { return { ...this.autres, ...Object.fromEntries([...this.cases].filter(([, s]) => s.size).map(([id, s]) => [id, [...s]])) }; }
 }

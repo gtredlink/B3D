@@ -2448,10 +2448,10 @@ export class TraficReseau {
     this.usagers.forEach((o, i) => {
       const st = this.etats[i]; if (o.libre || st.sommeil > 0) return;
       const ro = this.routes[st.route], yEn = (r: Route, sens: number, s: number) => { const [k, t] = this.indice(r, sens, s), a = r.r.points[k], b = r.r.points[k + 1]; return a.y + (b.y - a.y) * t; };
-      if (!st.engage || !st.passage) { o.pont = ro.r.niveau > 0; o.y = yEn(ro, o.sens, st.s); return; }
+      if (!st.engage || !st.passage) { o.pont = ro.r.niveau !== 0; o.y = yEn(ro, o.sens, st.s); return; }
       // Dans un carrefour : de l'altitude de sa ligne à celle de la route où il ressort
       const y0 = yEn(ro, o.sens, this.ligne(st.route, o.sens)), so = st.sortie, y1 = so ? yEn(this.routes[so.route], so.sens, this.routes[so.route].retrait[so.sens > 0 ? 0 : 1]) : y0;
-      o.pont = ro.r.niveau > 0 && (!so || this.routes[so.route].r.niveau > 0); o.y = y0 + (y1 - y0) * borne(st.s / Math.max(1, st.passage.longueur), 0, 1);
+      o.pont = ro.r.niveau !== 0 && (!so || this.routes[so.route].r.niveau !== 0); o.y = y0 + (y1 - y0) * borne(st.s / Math.max(1, st.passage.longueur), 0, 1);
     });
     // Deux conducteurs coincés nez à nez finissent par se faufiler, sans tôle froissée.
     rattraper(this.usagers, dt); heurterUsagers(this.usagers, (o) => this.liberer(o), onChocUsagers, (a, b) => {

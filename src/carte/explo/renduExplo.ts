@@ -8,6 +8,7 @@ import { placerOmbreSol, rayonCouronne, semerOmbresSol } from "../../ombres.ts";
 import type { BatimentMonde, DonneesMonde } from "../types.ts";
 import { Lot, dresser, voisinage, type Alentours, type Detail, type Enfoui } from "./bati.ts";
 import { hauteurPlateau } from "../carrefours.ts";
+import { construireTunnels } from "./modeleTunnel.ts";
 
 export interface MatieresExplo { facade: THREE.Material; rdc: THREE.Material; decor: THREE.Material; vegetation: THREE.Material; bitume: THREE.Material; arbre: THREE.BufferGeometry }
 const EAU = new THREE.MeshStandardMaterial({ color: 0x3d6274, roughness: 0.12, metalness: 0.25 });
@@ -57,6 +58,7 @@ export class DecorExplo {
     // Eaux : nappes planes, un maillage par plan d'eau et par tuile.
     yield;
     for (const e of donnees.explo!.eaux) { const g = new THREE.ShapeGeometry(new THREE.Shape(e.contour.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, e.y - 0.45, 0), o = new THREE.Mesh(g, EAU); o.receiveShadow = true; this.groupe.add(o); }
+    const tubes = yield* construireTunnels(donnees, m.decor); if (tubes.length) this.groupe.add(...tubes);
     // Raquettes : le demi-tour en bout d'impasse est revêtu, comme le lit la physique.
     const nb = new Map<number, number>(); for (const r of donnees.routes) for (const n of [r.noeudDepart, r.noeudArrivee]) if (n !== undefined) nb.set(n, (nb.get(n) ?? 0) + 1);
     const lot = new Lot(); for (const n of donnees.noeuds) if (nb.get(n.id) === 1 && n.rayon && !n.voisin) { const c = Array.from({ length: 20 }, (_, i) => { const a = (-i / 20) * Math.PI * 2; const x = n.x + Math.cos(a) * n.rayon!, z = n.z + Math.sin(a) * n.rayon!; return [x, hauteurPlateau(n, x, z) + 0.02, z]; }); lot.face(c, [0, 1, 0], 0xffffff, c.flatMap((q) => [q[0] / 10, q[2] / 14])); }

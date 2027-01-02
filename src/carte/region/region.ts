@@ -39,12 +39,14 @@ class Cases<T> { private m = new Map<string, T[]>(); mettre(x: number, z: number
 export class Region {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly pose: Pose; readonly donnees: DonneesMonde; readonly circuit: Carte; readonly ouvrages: Ouvrage[]; private c: PointsCircuit; private origine: Origine; private noms: NomsReserves;
-  private voies = new Cases<readonly [number, number, number, number, number]>(); private points = new Cases<number>();
+  private voies = new Cases<readonly [number, number, number, number, number]>(); private points = new Cases<number>(); private voisines = new Cases<readonly [number, number, number, number, number, number, number, number]>(); private plateaux: [number, number, number, number, number, number][];
 
   constructor(d: Dossier, origine: Origine, mouille: () => boolean) {
     const q = (this.pose = poseDe(origine)); this.origine = origine; this.noms = d.pose.noms;
     for (const [larg, ...l] of d.pose.axes) { let x = l[0], z = l[1]; for (let i = 2; i < l.length; i += 2) { const a = x, b = z; x += l[i]; z += l[i + 1]; const s = [a / 10 + q.dx, b / 10 + q.dz, x / 10 + q.dx, z / 10 + q.dz, larg / 20] as const; this.voies.mettre((s[0] + s[2]) / 2, (s[1] + s[3]) / 2, Math.hypot(s[2] - s[0], s[3] - s[1]) / 2 + 30, s); } }
-    this.donnees = convertirCarteReelle(d.circuit.index, d.circuit.tuiles, poserTrace(d.circuit.trace, q), { pose: q, evite: (x, z, marge) => this.presRoute(x, z, marge >= 12 ? 22 : 3.5), coupe: (x, z) => this.dessous(x, z)?.tablier === false });
+    for (const l of d.pose.voisines) for (let i = 4; i < l.length; i += 4) { const s = [l[i - 4] + q.dx, l[i - 3] + q.dz, l[i - 2], l[i - 1], l[i] + q.dx, l[i + 1] + q.dz, l[i + 2], l[i + 3]] as const; this.voisines.mettre((s[0] + s[4]) / 2, (s[1] + s[5]) / 2, Math.hypot(s[4] - s[0], s[5] - s[1]) / 2 + 20, s); }
+    this.plateaux = d.pose.plateaux.map(([x, z, y, r, px, pz]) => [x + q.dx, z + q.dz, y, r, px, pz]);
+    this.donnees = convertirCarteReelle(d.circuit.index, d.circuit.tuiles, poserTrace(d.circuit.trace, q), { pose: q, evite: (x, z, marge) => this.presRoute(x, z, marge >= 12 ? 22 : 3.5), coupe: (x, z) => this.dessous(x, z)?.tablier === false, herbe: (x, z, y) => this.herbe(x, z, y) });
     const c = (this.c = this.donnees.reel!.circuit), R = [reculRails(c, -1), reculRails(c, 1)];
     c.points.forEach((p, i) => { if (i % 4 === 0) this.points.mettre(p.x, p.z, 60, i); });
     this.ouvrages = d.pose.passages.map((p) => { const axe: Ouvrage["axe"] = []; for (let k = 0; k < p.axe.length; k += 3) axe.push({ x: p.axe[k] + q.dx, z: p.axe[k + 1] + q.dz, y: p.axe[k + 2] }); const large = (t: Float32Array) => { let m = 0; for (let k = -8; k <= 8; k++) { const i = (p.i + k + c.points.length) % c.points.length; m = Math.max(m, c.demi[i] + t[i]); } return m + DEBORD; }; return { i: p.i, demi: p.demi, axe, x: c.points[p.i].x, z: c.points[p.i].z, g: large(R[0]), d: large(R[1]), murs: [] }; });
@@ -61,6 +63,15 @@ export class Region {
 
   /** À moins de `marge` mètres du bord d'une route publique proche de la piste. */
   presRoute(x: number, z: number, marge: number): boolean { for (const [a, b, c, d, demi] of this.voies.en(x, z)) { const u = c - a, w = d - b, t = borne(((x - a) * u + (z - b) * w) / (u * u + w * w || 1), 0, 1); if (Math.hypot(x - a - u * t, z - b - w * t) < demi + marge) return true; } return false; }
+  /** Chaussée ou carrefour public le plus proche, à moins de 12 m : distance au bord (négative dessus) et altitude. Su d'avance, sans attendre la tuile. */
+  voisine(x: number, z: number): { t: number; y: number } | null {
+    let t = 12, y = NaN; for (const [a, b, h, l, c, d, k, m] of this.voisines.en(x, z)) { const u = c - a, w = d - b, f = borne(((x - a) * u + (z - b) * w) / (u * u + w * w || 1), 0, 1), e = Math.hypot(x - a - u * f, z - b - w * f) - l - (m - l) * f; if (e < t) { t = e; y = h + (k - h) * f; } }
+    for (const [a, b, h, r, px, pz] of this.plateaux) { const e = Math.hypot(x - a, z - b) - r; if (e < t) { t = e; y = h + px * (x - a) + pz * (z - b); } } return t < 12 ? { t, y } : null;
+  }
+  /** L'herbe que dessine le circuit, menée au sol réuni ; à moins de 1,8 m d'une chaussée publique, elle passe dessous. */
+  private herbe(x: number, z: number, y: number): number { if (this.dessous(x, z, 2)) return y; const v = this.voisine(x, z); if (!v) return y; const h = melange(y, v.y, this.part(this.circuit.bordRoute!(x, z), v.t, x, z)); return v.t < 1.8 ? (v.t < 0 ? Math.min(h, v.y) : h) - 0.14 : h; }
+  /** Mètres jusqu'au bord de la chaussée publique, carrefour compris. */
+  private bordPublic(t: Carte, x: number, z: number) { return Math.min(t.bordRoute!(x, z), this.voisine(x, z)?.t ?? Infinity); }
   /** Distance à l'axe de la piste ; Infinity au-delà de 60 m. */
   loinPiste(x: number, z: number): number { let m = Infinity; for (const i of this.points.en(x, z)) m = Math.min(m, Math.hypot(this.c.points[i].x - x, this.c.points[i].z - z)); return m; }
   /** Écart signé à l'axe de la piste, à droite positif, près d'un ouvrage. */
@@ -74,26 +85,37 @@ export class Region {
     } return null;
   }
   /** Part de la tuile dans le sol, à `b` mètres de la piste ou du parking et `t` mètres de sa propre chaussée. */
-  private part(b: number, t: number, x: number, z: number) { return b <= 0 ? 0 : this.dessous(x, z, 15) ? lisse(18, FONDU, b) : Math.max(lisse(12, FONDU, b), (1 - lisse(0, 6, t)) * lisse(0.2, 3, b)); }
+  private part(b: number, t: number, x: number, z: number) { return b <= 0 ? 0 : Math.max(...(this.dessous(x, z, 15) ? [lisse(18, FONDU, b), 1 - lisse(0, 1.2, t)] : [lisse(12, FONDU, b), 1 - lisse(0, 6, t)]).map((v, i) => (i ? v * lisse(0.2, 3, b) * lisse(0.2, 7, this.circuit.touriste!.bord(x, z)) : v))); }
   /** Le même sol au bord d'une tranchée, sans attendre la tuile : près de la route publique, celle-ci l'aplanit. `t` : mètres depuis sa chaussée. */
   solTranchee(x: number, z: number, route: number, t: number) { const h = this.circuit.hauteurSol(x, z), w = lisse(18, FONDU, this.circuit.bordRoute!(x, z)); return w ? melange(h, melange(route, h, lisse(1.6, 9, t)), w) : h; }
+  /** Poids de la tuile dans le sol réuni. Un pont de la route publique n'est jamais mêlé au talus du circuit : son tablier est à elle seule. */
+  private poids(t: Carte, b: number, x: number, z: number, y?: number): number {
+    if (b <= 0.2) return 0; const w = this.part(b, this.bordPublic(t, x, z), x, z); return w < 1 && b > 5 && t.surPont?.(x, z, y) ? 1 : w;
+  }
   /** Sol réuni : la piste et ses abords, la route publique dessous ou à côté, et un fondu entre les deux. */
   hauteur(t: Carte, x: number, z: number, y?: number): number {
     const b = this.circuit.bordRoute!(x, z); if (b > FONDU) return t.hauteurSol(x, z, y);
     const p = this.dessous(x, z); if (p) { if (p.tablier) { const h = this.circuit.hauteurSol(x, z); if (y === undefined || y > h - ETAGE) return h; } return t.hauteurSol(x, z, y); }
-    const w = b <= 0.2 ? 0 : this.part(b, t.bordRoute!(x, z), x, z); return w <= 0 ? this.circuit.hauteurSol(x, z, y) : w >= 1 ? t.hauteurSol(x, z, y) : melange(this.circuit.hauteurSol(x, z, y), t.hauteurSol(x, z, y), w);
+    const w = this.poids(t, b, x, z, y); return w <= 0 ? this.circuit.hauteurSol(x, z, y) : w >= 1 ? t.hauteurSol(x, z, y) : melange(this.circuit.hauteurSol(x, z, y), t.hauteurSol(x, z, y), w);
   }
   lire(t: Carte, x: number, z: number, y?: number): ReturnType<Carte["lireSol"]> {
     const b = this.circuit.bordRoute!(x, z); if (b > FONDU) return t.lireSol(x, z, y);
     const p = this.dessous(x, z); if (p) return p.tablier && (y === undefined || y > this.circuit.hauteurSol(x, z) - ETAGE) ? this.circuit.lireSol(x, z, y) : t.lireSol(x, z, y);
-    const w = b <= 0.2 ? 0 : this.part(b, t.bordRoute!(x, z), x, z); if (w <= 0) return this.circuit.lireSol(x, z, y); if (w >= 1) return t.lireSol(x, z, y);
-    const c = w < 0.5 ? this.circuit : t, s = c.lireSol(x, z, y); return { ...s, hauteur: s.hauteur - c.hauteurSol(x, z, y) + this.hauteur(t, x, z, y) };
+    // Sur la route publique, c'est son bitume, même au ras du parking.
+    const w = this.poids(t, b, x, z, y); if (w <= 0 && (b <= 0 || t.bordRoute!(x, z) > 0)) return this.circuit.lireSol(x, z, y); if (w >= 1) return t.lireSol(x, z, y);
+    const c = w < 0.5 && t.bordRoute!(x, z) > 0 ? this.circuit : t, s = c.lireSol(x, z, y); return { ...s, hauteur: s.hauteur - c.hauteurSol(x, z, y) + this.hauteur(t, x, z, y) };
+  }
+  /** La tuile telle que le décor doit la lire près du circuit : même sol que les roues, et ses talus s'arrêtent à la piste et au parking. */
+  sol(t: Carte): Carte {
+    return { ...t, hauteurSol: (x, z, y) => this.hauteur(t, x, z, y), bordRoute: (x, z, sauf) => (this.dessous(x, z) ? t.bordRoute!(x, z, sauf) : Math.min(t.bordRoute!(x, z, sauf), this.circuit.bordRoute!(x, z))), longeCircuit: (x, z) => this.circuit.bordRoute!(x, z) < 24 };
   }
   /** Sommet du terrain dessiné : il reste sous la piste, sous le parking et sous la route qui passe dessous. */
   terrain(t: Carte, x: number, z: number, maille = 0): number {
-    const b = this.circuit.bordRoute!(x, z), ht = t.hauteurTerrainRendu!(x, z, maille); if (b > FONDU + 15) return ht;
+    const b = this.circuit.bordRoute!(x, z), ht = t.hauteurTerrainRendu!(x, z, maille), route = t.couverture!() > 0; if (b > FONDU + 15) return ht;
     const p = this.dessous(x, z, Math.max(6, maille * 1.42)); if (p) return Math.min(ht, Math.abs(p.u) > p.o.demi ? p.y - 0.3 : ht);
-    const w = this.part(Math.max(b, 0), t.bordRoute!(x, z), x, z), hc = this.circuit.hauteurTerrainRendu!(x, z, maille); return b < 8 ? Math.min(hc, melange(hc, ht, w)) : melange(hc, ht, w);
+    const w = this.part(Math.max(b, 0), this.bordPublic(t, x, z), x, z), hc = this.circuit.hauteurTerrainRendu!(x, z, maille), h = Math.min(melange(hc, ht, w), this.hauteur(t, x, z, -1e9));
+    // Creusé d'un côté sous une chaussée, le terrain l'est pour les deux : sinon le fondu le remonterait au travers.
+    return Math.min(h, b < 8 || hc < this.circuit.hauteurSol(x, z) - 0.2 ? hc : h, route || ht < t.hauteurSol(x, z, -1e9) - 0.2 ? ht : h);
   }
   /** Bord d'une tranchée, par pas de `pas` mètres : pied sur la route, tête au sol d'à côté (sous le tablier, sa sous-face). */
   longer(o: Ouvrage, cote: number, pas: number, faire: (a: Bord, b: Bord) => void, ecart = o.demi) {
@@ -116,6 +138,9 @@ export class Region {
   retoucher(t: DonneesMonde): void {
     const r = this.donnees.reel!, aire = r.touriste!, monuments = this.donnees.batiments.filter((b) => b.forme), large = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.boisVus.has(`${Math.floor(x / 250) + a},${Math.floor(z / 250) + b}`)) return true; return false; };
     if (!this.boisVus.size) this.c.points.forEach((p, i) => { if (i % 20) return; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) this.boisVus.add(`${Math.floor(p.x / 250) + a},${Math.floor(p.z / 250) + b}`); });
+    for (const o of t.routes) for (const debut of [true, false]) { // la route du portail en prend la largeur
+      const p = o.points[debut ? 0 : o.points.length - 1]; if (aire.bord(p.x, p.z) > 1) continue; const l = Float32Array.from(o.points, (v) => aire.evasement(v.x, v.z, o.largeur / 2)); o.surLargeurD = l; o.surLargeurG = l;
+    }
     t.arbres = t.arbres!.filter((a) => { const d = this.loinPiste(a.x, a.z); if (d < 16 || aire.bord(a.x, a.z) < 4 || this.dessous(a.x, a.z, 1)) return false; return !(large(a.x, a.z) && r.codeSol(a.x, a.z) === codes.bois) || this.presRoute(a.x, a.z, 24); });
     t.batiments = t.batiments.filter((b) => { const m = Math.hypot(b.largeur, b.profondeur) / 2; return this.loinPiste(b.x, b.z) >= 60 && aire.bord(b.x, b.z) > m + 6 && !monuments.some((q) => Math.hypot(q.x - b.x, q.z - b.z) < Math.max(q.largeur, q.profondeur) / 2 + m + 2); });
   }
@@ -144,10 +169,12 @@ export class CarteRegion extends CarteGlissante {
   }
   protected override refaire() { super.refaire(); this.completer(); }
 
-  private surPiste(x: number, z: number, y?: number) { const p = this.region.dessous(x, z); return p ? p.tablier && (y === undefined || y > this.region.circuit.hauteurSol(x, z) - ETAGE) : this.region.circuit.bordRoute!(x, z) < 5 && !((this.sous(x, z)?.carte.bordRoute!(x, z) ?? 1) < 0); }
+  private surPiste(x: number, z: number, y?: number) { const p = this.region.dessous(x, z); return p ? p.tablier && (y === undefined || y > this.region.circuit.hauteurSol(x, z) - ETAGE) : this.region.circuit.bordRoute!(x, z) < 5 && !this.surPublique(x, z, y); }
+  /** Sur une chaussée publique, pont compris. */
+  private surPublique(x: number, z: number, y?: number) { const c = this.sous(x, z)?.carte; return c !== undefined && (c.bordRoute!(x, z) < 0 || c.surPont!(x, z, y)); }
   enceinte(x: number, z: number, y: number, avant: boolean): boolean {
     if (this.region.dessous(x, z)) return this.surPiste(x, z, y); if (this.touriste!.bord(x, z) < 1) return true;
-    if (this.surPiste(x, z, y)) return true; return avant && this.region.circuit.bordRoute!(x, z) < 40 && (this.sous(x, z)?.carte.bordRoute!(x, z) ?? 1) > 0;
+    if (this.surPiste(x, z, y)) return true; return avant && this.region.circuit.bordRoute!(x, z) < 40 && !this.surPublique(x, z, y);
   }
   /** Chaque question va à la piste, à la tuile, ou aux deux. */
   private reunir() {

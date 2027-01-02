@@ -57,8 +57,8 @@ export function controler(brute: TuileReelle): Bilan {
     let routes: { r: Route; p: [number, number, number][]; change: boolean }[] = [];
     for (const r of brute.routes) {
       const A = noeuds.get(r[1]), B = noeuds.get(r[2]), p = fini(r[14]) ? pointsDe(r) : []; if (!A || !B || p.length < 2 || !(r[5] > 0)) { noter("extremite"); continue; }
-      const ecart = (n: typeof A, q: number[]) => Math.hypot(n[1] / 100 - q[0], n[2] / 100 - q[1]); // Chaussée d'autoroute seule, bretelle : elle aboutit dans sa moitié de la voie rapide, à côté du nœud.
-      const large = A[4] && B[4] ? 1 : 15; if (ecart(A, p[0]) > large || ecart(B, p[p.length - 1]) > large) { noter("extremite"); if (!couture(r[1]) && !couture(r[2])) continue; }
+      const ecart = (n: typeof A, q: number[]) => Math.hypot(n[1] / 100 - q[0], n[2] / 100 - q[1]); // Chaussée d'autoroute seule, bretelle : elle aboutit dans sa moitié de la voie rapide, à côté du nœud (17 m pour quatre voies par sens).
+      const large = A[4] && B[4] ? 1 : 20; if (ecart(A, p[0]) > large || ecart(B, p[p.length - 1]) > large) { noter("extremite"); if (!couture(r[1]) && !couture(r[2])) continue; }
       let saut = false; for (let i = 1; i < p.length; i++) if (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) > 30) saut = true; if (saut) { noter("saut"); if (!couture(r[1]) && !couture(r[2])) continue; }
       // Pente : les bouts restent, l'intérieur se tend jusqu'à respecter la limite (ou la pente moyenne si elle est déjà plus forte).
       const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const tot = L[L.length - 1], trop = () => p.some((q, i) => i > 0 && Math.abs(q[2] - p[i - 1][2]) > PENTE_MAX * (L[i] - L[i - 1]) + 0.03); let change = false;
@@ -73,7 +73,7 @@ export function controler(brute: TuileReelle): Bilan {
     routes = routes.filter(({ r }) => { const k = racine(r[1]); if (lie.has(k) || long.get(k)! >= 400) return true; noter("isolee"); return false; });
     // ----- Bâtiments : aucun sur une chaussée -----
     const CASE = 40, grille = new Map<number, [number, number, number][]>(), cle = (x: number, z: number) => (Math.floor(x / CASE) + 50) * 1000 + Math.floor(z / CASE) + 50;
-    for (const { r, p } of routes) p.forEach(([x, z], i) => { const R = r[5] / 20 + 0.3, q = p[i + 1]; for (const f of q && Math.hypot(q[0] - x, q[1] - z) > 3 ? [0, 0.5] : [0]) { const v: [number, number, number] = [f ? (x + q[0]) / 2 : x, f ? (z + q[1]) / 2 : z, R], k = cle(v[0], v[1]), l = grille.get(k); if (l) l.push(v); else grille.set(k, [v]); } });
+    for (const { r, p } of routes) if (r[10] >= 0) p.forEach(([x, z], i) => { const R = r[5] / 20 + 0.3, q = p[i + 1]; for (const f of q && Math.hypot(q[0] - x, q[1] - z) > 3 ? [0, 0.5] : [0]) { const v: [number, number, number] = [f ? (x + q[0]) / 2 : x, f ? (z + q[1]) / 2 : z, R], k = cle(v[0], v[1]), l = grille.get(k); if (l) l.push(v); else grille.set(k, [v]); } });
     for (const n of noeuds.values()) if (n[4] > 0) { const v: [number, number, number] = [n[1] / 100, n[2] / 100, n[4] / 10], k = cle(v[0], v[1]), l = grille.get(k); if (l) l.push(v); else grille.set(k, [v]); }
     const bat: number[] = [], b = brute.bat;
     for (let i = 0; i < b.length; i += 7) {

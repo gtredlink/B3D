@@ -108,6 +108,8 @@ export class AireTouriste {
   }
 
   contour(): readonly SD[] { return BORD; }
+  /** Surlargeur de chaque côté d'une route de demi-largeur `demi` qui part du portail : elle prend la largeur du passage, puis s'affine en 7 m. */
+  evasement(x: number, z: number, demi: number): number { const q = this.lire(x, z), { s0, s1, d } = PORTAIL; if (!q || q.s < s0 || q.s > s1 || q.d < d - 3) return 0; return Math.max(0, (s1 - s0) / 2 - 0.3 - demi) * (1 - lisse(0, 7, q.d - d)); }
   bordEn(s: number) { return bordEn(s); }
   hauteurEnXZ(x: number, z: number) { const q = this.lire(x, z); return q ? this.hauteur(q.i, q.t, q.d) : 0; }
   private point(s: number) { const n = this.c.points.length, i = ((Math.round(s / this.c.pas) % n) + n) % n; return this.c.points[i]; }

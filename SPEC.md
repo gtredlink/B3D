@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 2 janvier 2027, version 0.1.85.
+État : 3 janvier 2027, version 0.1.86.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -860,3 +860,11 @@ En cours ou de côté :
 - Burn : à l'arrêt, gaz et frein sans antipatinage, la roue motrice brûle sa gomme ; un départ canon équipé garde la priorité en voiture.
 - Un pilote de circuit paie en adhérence la courbure de sa propre ligne.
 - Glace de rétroviseur : posée sur la coquille fermée ; rien ne doit la couvrir depuis l'œil du conducteur. Compteur de moto : une grille de 21 points par vitre doit être visible en vue casque.
+
+## Ajouts de la 0.1.86
+
+- Lieux réels : terrain, bas-côtés, talus et carrefours forment un seul maillage, posé sur la surface où passent les roues (`tests/basCotes.test.ts`, `carrefoursPente.test.ts`). Un pont rejoint sa route sans marche ; sous un autre pont, on reste sur le sien (`outils/ponts.ts`, `tests/exploPonts.test.ts`).
+- Lieux réels : une route souterraine est un tunnel (`carte/explo/tunnels.ts`, `modeleTunnel.ts`), une sortie de voie rapide se prend par une voie de décélération (`tests/exploEchangeur.test.ts`) ; la chaussée est assez large pour toutes ses voies. Données converties : version 16.
+- Téléportation dans un lieu réel : posée sur la route du point choisi, jamais en l'air.
+- Grande Île d'Azur : départementales à 90, double sens, rayon d'au moins 120 m (`tests/plaisir.test.ts`) ; droites assouplies en grandes courbes (`tests/droites.test.ts`). Une sauvegarde posée sur une portion déplacée reprend sur la route.
+- Cartes : le triangle d'un accident passe devant tous les lieux.
