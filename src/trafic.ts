@@ -454,6 +454,8 @@ interface EtatReseau {
   couloir?: { gare: string; rang: number };
   /** Marche arrière en cours pour se donner de quoi braquer, mètres restants. */
   recul?: number;
+  /** Manœuvre décidée pour se sortir d'un blocage : tant en arrière, puis tant en avant, vers cet écart à l'axe (m). `essais` : celles qui n'ont rien donné. */
+  plan?: { recul: number; avance: number; d: number; /** s à rester reculé, le temps que l'autre sorte */ pause?: number }; essais?: number;
   /** Geste en cours ; côté où roule le joueur (0 : pas à côté) ; secondes depuis qu'il l'était ; secondes passées collé derrière. */
   /** Clignotant oublié pour cette manœuvre ; clignotant resté allumé après coup ; dépassement par la voie d'en face (secondes restantes). */
   /** Secondes depuis le dernier changement de file : un geste commencé va au bout, et l'on ne change pas d'avis aussitôt après. */
@@ -2181,6 +2183,85 @@ export class TraficReseau {
     }
     // Deux voitures qui s'attendent nez à nez : la première de la liste passe.
     if (chef && chef.qui > i && st.attente > 14 && this.usagers[chef.qui].vit < 0.4 && this.usagers[chef.qui].libre === 0 && Math.abs(tourner(this.usagers[chef.qui].cap - o.cap)) > 0.6) { st.ignore = chef.qui; st.ignoreT = 3; }
+    if (st.attente < 0.1 && !st.plan && o.vit > 3) st.essais = 0;
+    if (o.constat) st.attente = 0; else if (!st.plan && st.attente > 3) this.debloquer(i, chef, j);
+  }
+
+  // --- Blocage : chacun cherche la petite manœuvre qui le sort de là, comme un vrai conducteur.
+
+  private prochainEssai = 0;
+  /** Coincé hors de sa voie, nez à nez, ou derrière quelqu'un qui ne bougera pas : il recule un peu, se décale, mord sur le bas-côté. Une file ordinaire attend son tour. */
+  private debloquer(i: number, chef: { ecart: number; v: number; qui: number } | null, j: Vehicule) {
+    const o = this.usagers[i], st = this.etats[i], T = TYPES[o.type], { r, L } = this.routes[st.route];
+    if (this.temps < this.prochainEssai || st.engage || st.rouge || st.recul || o.constat || o.libre || T.velo || o.secours || r.peage || this.sirenes.length || this.lignesSecours.length || this.coupure) return;
+    const normal = this.decalage(st.route, st.voie), dehors = Math.abs(o.d - normal) > 0.6, a = chef && chef.qui >= 0 ? this.usagers[chef.qui] : null;
+    const fixe = chef !== null && chef.qui !== -5 && Math.abs(chef.v) < 0.5 && (a ? enPanne(a) || Math.cos(a.cap - o.cap) < 0.8 : true);
+    if (!dehors && !fixe) return;
+    // Celui qui est chez lui laisse d'abord l'autre se ranger.
+    const patience = (dehors ? 4 : 8) * (st.genre === "presse" || st.genre === "sportif" ? 0.8 : st.genre === "flaneur" ? 1.3 : 1) * (1 + 0.5 * Math.min(3, st.essais ?? 0));
+    if (st.attente < patience) return;
+    this.prochainEssai = this.temps + 0.4;
+    const demi = r.largeur / 2 - o.dl, herbe = r.niveau !== 0 || T.lourd ? -0.1 : r.agglo ? 1 : 1.8, places = [normal];
+    for (let e = 0.5; e < 8; e += 0.5) for (const d of [normal + e, normal - e]) if (d <= demi + herbe && d >= -demi - herbe && (!r.sensUnique || Math.abs(d) <= demi)) places.push(d);
+    let mieux: NonNullable<EtatReseau["plan"]> | null = null, note = 2.5; const D = this.ligne(st.route, o.sens) - st.s, voisins = this.autourDe(i, j, 3), vient = this.faceLibre(i, j) ? 0 : 1;
+    for (const recul of [0, 1.2, 2.5, 4.5]) for (const d of places) {
+      // Par la voie d'en face, seulement si personne n'y roule vers lui ; y rester arrêté ne vaut rien.
+      if (vient && d < Math.min(0.4, o.d - 0.1)) continue;
+      const prix = 1.5 * recul + 0.9 * Math.abs(d - normal) + (d < 0.4 ? 2 : 0); if (recul > st.s - o.dL - 1 || 14 - prix <= note) continue;
+      const f = this.essayer(o, st, recul, Math.min(14, L - st.s - 1, D - 1), d, voisins); if (!f) continue;
+      // Ce qui compte : le chemin gagné, et se retrouver dans sa voie.
+      const gain = f.avance - prix + (dehors && Math.abs(f.d - normal) < 0.5 ? 5 : 0); if (f.avance > recul + 1.5 && gain > note) { note = gain; mieux = { recul, avance: f.avance, d }; }
+    }
+    // Rien devant : hors de sa voie, il recule pour faire de la place, à condition d'en avoir derrière lui.
+    if (!mieux && (dehors || (st.essais ?? 0) > 1)) for (const recul of [6, 4, 2.5, 1.2]) if (recul < st.s - o.dL - 1 && this.essayer(o, st, recul, 0, normal, voisins)) { mieux = { recul, avance: 0, d: normal }; break; }
+    const cede = !mieux && this.demanderPlace(i, j);
+    st.essais = (st.essais ?? 0) + 1; if (mieux) { st.plan = mieux; o.klaxon = Math.min(o.klaxon, 0); } else st.attente = cede ? patience - 1 : 0.5 * patience; if (cede) st.essais--;
+  }
+  /** Coincé entre deux pare-chocs : ceux qui le suivent reculent, le dernier de la file d'abord. */
+  private demanderPlace(i: number, j: Vehicule, rang = 0): boolean {
+    const o = this.usagers[i], st = this.etats[i]; let k = -1, pres = 3.5;
+    this.usagers.forEach((a, n) => { const e = this.etats[n], v = st.s - o.dL - e.s - a.dL; if (n !== i && e.route === st.route && !e.engage && a.sens === o.sens && Math.abs(a.d - o.d) < 1.6 && v > -1 && v < pres) { pres = v; k = n; } });
+    if (k < 0 || rang > 7) return false; const a = this.usagers[k], e = this.etats[k]; if (a.vit > 0.15 || a.libre || a.constat || e.plan || e.recul) return false;
+    const voisins = this.autourDe(k, j, 3);
+    for (const recul of [3, 1.5]) if (recul < e.s - a.dL - 1 && this.essayer(a, e, recul, 0, a.d, voisins)) { e.plan = { recul, avance: 0, d: a.d, pause: 10 }; return true; }
+    return this.demanderPlace(k, j, rang + 1);
+  }
+  /** Tout ce qu'il ne doit pas toucher, à portée de manœuvre ; qui roule compte aussi pour le chemin des `temps` secondes à venir. */
+  private autourDe(i: number, j: Vehicule, temps = 0): Corps[] {
+    const o = this.usagers[i], l: Corps[] = [], ajoute = (x: number, z: number, cap: number, dl: number, dL: number, y?: number) => { if (Math.hypot(x - o.x, z - o.z) < 26 && !autreEtage(o, { x, z, y })) l.push({ x, z, cap, dl, dL } as Corps); };
+    for (const a of this.police ? [j, this.police] : [j]) ajoute(a.x, a.z, a.cap, a.gabarit.demiLargeur, a.gabarit.demiLongueur, a.y);
+    for (const a of [...this.joueurs, ...this.barrages]) ajoute(a.x, a.z, a.cap, a.dl, a.dL, a.y);
+    for (const a of this.aPied) ajoute(a.x, a.z, 0, 0.35, 0.35);
+    this.usagers.forEach((a, k) => { if (k === i) return; const e = (a.vit * temps) / 2; ajoute(a.x + Math.sin(a.cap) * e, a.z - Math.cos(a.cap) * e, a.cap, a.dl, a.dL + e, a.y); }); return l;
+  }
+  /** Vrai si sa caisse, posée là, ne touche personne ni rien de dur. Ce qu'il frôlait déjà ne compte qu'au contact. */
+  private tient(o: Usager, p: { x: number; z: number; cap: number }, voisins: readonly Corps[], marge: number, hors: boolean): boolean {
+    const k = { x: p.x, z: p.z, cap: p.cap, dl: o.dl + marge, dL: o.dL + marge * 1.6 } as Corps, R = k.dL + k.dl;
+    for (const a of voisins) if (Math.hypot(a.x - k.x, a.z - k.z) < R + a.dL + a.dl && contactBoites(k, a)) return false;
+    return !hors || !this.decor || !this.decor(p.x, p.z).some((b) => testerObstacle(k, b, o.y));
+  }
+  /** Joue la manœuvre sans la faire : chemin gagné en avant et place atteinte, ou rien si l'arrière n'est pas libre. */
+  private essayer(o: Usager, st: EtatReseau, recul: number, avance: number, d: number, voisins: readonly Corps[]): { avance: number; d: number } | null {
+    const q = { ...o, vit: 1.3 } as Usager, pas = 0.3, bord = this.routes[st.route].r.largeur / 2 - o.dl; let s = st.s;
+    const pose = () => { const p = this.surRoute(st.route, o.sens, s, q.d); return { x: p.x, z: p.z, cap: this.surRoute(st.route, o.sens, Math.max(0, s - reculCap(o)), q.d).cap + q.biais }; }, colle = new Set(voisins.filter((a) => !this.tient(o, pose(), [a], 0.15, false)));
+    const depart = pose(), libres = voisins.filter((a) => !colle.has(a)), touches = [...colle].filter((a) => !this.tient(o, depart, [a], 0.02, false)), serres = [...colle].filter((a) => !touches.includes(a)), de = (a: Corps, p: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z);
+    // Déjà contre quelqu'un : il peut s'en écarter, pas appuyer.
+    const ok = () => { const p = pose(), hors = Math.abs(q.d) > bord; return this.tient(o, p, libres, 0.15, hors) && this.tient(o, p, serres, 0.02, false) && touches.every((a) => de(a, p) > de(a, depart) - 0.02 || this.tient(o, p, [a], 0.02, false)); };
+    for (let x = 0; x < recul; x += pas) { s -= pas; reculer(q, d - q.d, pas); if (!ok()) return null; }
+    let fait = 0; for (; fait < avance; fait += pas) { s += pas * Math.cos(q.biais); q.d += virerVers(q, d - q.d, 1.5, false, pas / q.vit, true); if (!ok()) break; }
+    return { avance: Math.max(0, fait - (fait < avance ? 2 * pas : 0)), d: q.d };
+  }
+  private manoeuvrer(i: number, dt: number, j: Vehicule) {
+    const o = this.usagers[i], st = this.etats[i], p = st.plan!, avant = { s: st.s, d: o.d, biais: o.biais, x: o.x, z: o.z };
+    if (p.recul > 0) { const m = Math.min(p.recul, 0.9 * dt); st.s -= m; reculer(o, p.d - o.d, m); p.recul -= m; o.vit = 0; }
+    else if (p.pause) { p.pause = p.pause > dt ? p.pause - dt : 0; o.vit = 0; o.clignotant = 0; return; }
+    else { o.vit = Math.min(1.3, o.vit + 1.2 * dt); const m = o.vit * dt; st.s += m * Math.cos(o.biais); o.d += virerVers(o, p.d - o.d, 1.5, false, dt, true); o.tour += m / RAYON_ROUE; p.avance -= m; }
+    o.freine = false; if (Math.abs(p.d - avant.d) > 0.4) o.clignotant = p.d > avant.d ? 1 : -1;
+    // Quelqu'un a bougé entre-temps : il s'arrête là et regardera de nouveau.
+    const ici = this.surRoute(st.route, o.sens, st.s, o.d), cap = this.surRoute(st.route, o.sens, Math.max(0, st.s - reculCap(o)), o.d).cap + o.biais, touche = this.autourDe(i, j, 1).some((a) => Math.hypot(a.x - ici.x, a.z - ici.z) < Math.hypot(a.x - avant.x, a.z - avant.z) && !this.tient(o, { ...ici, cap }, [a], 0.02, false));
+    if (touche) { st.s = avant.s; o.d = avant.d; o.biais = avant.biais; o.vit = 0; }
+    if (!touche && (p.recul > 0 || p.avance > 0)) return;
+    st.plan = undefined; st.attente = 0; const normal = this.decalage(st.route, st.voie); o.deport = Math.abs(o.d - normal) > 0.5; if (o.deport) st.evite = o.d; else o.bloque = 0; st.double = 0;
   }
 
   private changerDeFile(i: number, chef: { ecart: number; v: number; qui: number } | null, v0: number, j: Vehicule) {
@@ -2322,6 +2403,7 @@ export class TraficReseau {
   }
   private avancer(i: number, dt: number, j: Vehicule) {
     const o = this.usagers[i], st = this.etats[i];
+    if (st.plan) { this.manoeuvrer(i, dt, j); return; }
     if (st.recul) {
       st.s -= Math.min(st.recul, 0.9 * dt); st.recul = st.engage ? 0 : Math.max(0, st.recul - reculer(o, this.cibleLaterale(o, st) - o.d, Math.min(st.recul, 0.9 * dt))); o.vit = 0; return;
     }

@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.92.
+État : 3 janvier 2027, version 0.1.93.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -902,3 +902,7 @@ En cours ou de côté :
 - Route barrée d'un bord à l'autre (aucun passage de la largeur d'un camion entre les épaves) : le premier véhicule de secours bloqué plus de dix secondes fait dégager la voie. Les épaves glissent une à une sur le côté droit, la plus lointaine d'abord, sans bond ; une route où il reste un passage n'est pas touchée.
 - Circuit, moto touchée par le joueur : même règle que sur route et qu'entre pilotes (jamais de chute sous 5 km/h d'impact, certaine dès 13 km/h).
 - Tests publiés : seuls ceux que le changement concerne, toute la suite chaque lundi ou quand la compilation ou les tests eux-mêmes changent ; applications non refaites pour un texte ou une photo.
+
+## Ajouts de la 0.1.93
+
+- Un conducteur arrêté hors de sa voie, ou derrière un obstacle qui ne bouge pas, cherche après quelques secondes (selon son caractère) une petite manœuvre sûre : reculer de 0 à 4,5 m, puis avancer vers sa voie, à côté de l'obstacle ou sur le bas-côté. Faute de place, ceux qui le suivent reculent, le dernier de la file d'abord.

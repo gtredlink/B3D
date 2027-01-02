@@ -18,7 +18,7 @@ Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et 
 
 4. Double-cliquez sur **Retour au mode Jeu**. B3D se trouve dans **Bibliothèque** → onglet **Non Steam** (tout à droite), pas avec les jeux Steam. Puis [réglez la manette](#4-régler-la-manette) au premier lancement.
 
-Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
+Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Si une fenêtre propose de partager l'écran ou d'autoriser un contrôle à distance au redémarrage de Steam, annulez-la : B3D n'en a pas besoin. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
 
 - **Dans le jeu** : à partir de la 0.1.83, l'application reçoit aussi les nouvelles versions pendant que vous jouez, même installée à la main ; elles servent au lancement suivant
 - **Depuis le mode Jeu** : un navigateur ne peut pas y installer de programme, il faut passer une fois par le mode Bureau
