@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.86.
+État : 3 janvier 2027, version 0.1.87.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -868,3 +868,8 @@ En cours ou de côté :
 - Téléportation dans un lieu réel : posée sur la route du point choisi, jamais en l'air.
 - Grande Île d'Azur : départementales à 90, double sens, rayon d'au moins 120 m (`tests/plaisir.test.ts`) ; droites assouplies en grandes courbes (`tests/droites.test.ts`). Une sauvegarde posée sur une portion déplacée reprend sur la route.
 - Cartes : le triangle d'un accident passe devant tous les lieux.
+
+## Ajouts de la 0.1.87
+
+- Région de l'Eifel : le pays choisit la signalisation (plaques de localité, directions, sorties, numéros de route) ; celle de la France est inchangée. Limite : valeur relevée, sinon 50 en localité et 100 dehors, autoroute libre où c'est relevé ; panneau, compteur, circulation, régulateur et police lisent la même valeur (`tests/panneauxRegion.test.ts`). Données converties : version 17.
+- Tunnel : un panneau se pose au mur, à hauteur de chaussée, ou pas du tout ; le terrain s'arrête au-dessus du plafond.

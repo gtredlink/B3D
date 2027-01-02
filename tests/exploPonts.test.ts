@@ -36,3 +36,9 @@ test("ponts de la région : du tablier à la route qui le continue, et au platea
   const cles = ["1000_7034", "967_7052", "973_7043", "994_7029", "995_7035", "997_7036", "999_7051"], index = indexRegion(), voulus = new Set(cles.flatMap(voisinesDe).map((k) => fichierDe(index, k))), lues = await lireRegion((f) => voulus.has(f));
   const l = cles.flatMap((k) => parcourirPonts(k, lues)), mauvais = l.filter((f) => f.marche > 0.1); assert.ok(l.length >= 12, `${l.length} files de pont`); assert.deepEqual(mauvais.map(direPont), []);
 });
+
+test("ponts de la région : un tablier d'un mètre ne laisse pas la route quatre mètres plus bas, deux ponts qui se séparent non plus", async () => {
+  // 980_7048 avait 4,2 m de marche, 982_7053 de 1,6 à 2,9 m.
+  const cles = ["980_7048", "982_7053"], index = indexRegion(), voulus = new Set(cles.flatMap(voisinesDe).map((k) => fichierDe(index, k))), lues = await lireRegion((f) => voulus.has(f));
+  const l = cles.flatMap((k) => parcourirPonts(k, lues)); assert.ok(l.length >= 12, `${l.length} files de pont`); assert.deepEqual(l.filter((f) => f.marche > 0.35).map(direPont), []);
+});

@@ -28,6 +28,8 @@ const GABARIT = 5.4;
 type Pt = { lat: number; lon: number };
 const PORTE = aire.en(19313, 82.4), FOND = aire.en(19313, 26), CIBLE = aire.en(19313, 82.4 + 32), EFFET = 170;
 export const PORTAIL = PORTE;
+/** Le circuit, sous le nom du jeu, s'annonce aux carrefours comme un village. */
+export const BOUCLE = ["Boucle de l'Eifel", Math.round(ORIGINE.e + PORTE[0]), Math.round(ORIGINE.n - PORTE[1]), 2];
 /** Voie d'accès au parking : une voie de service, à garder en lisant l'extrait. */
 export const ACCES = 31009175;
 const metres = (g: Pt): [number, number] => { const [e, n] = versLambert(g.lon, g.lat); return [e - ORIGINE.e, ORIGINE.n - n]; }, degres = (x: number, z: number): Pt => { const [lon, lat] = versDegres(ORIGINE.e + x, ORIGINE.n - z); return { lat, lon }; };
@@ -100,5 +102,6 @@ export function nettoyer(t: TuileReelle, e: number, n: number): TuileReelle {
   const x0 = e * 1000 - ORIGINE.e, z0 = ORIGINE.n - (n + 1) * 1000, noms: string[] = [], rang = (q: string) => { const i = noms.indexOf(q); return i < 0 ? noms.push(q) - 1 : i; }, rue = (q: string, x: number, z: number) => rang(COURSE.test(q) || piste(x0 + x, z0 + z, ABORDS).i >= 0 ? numero(q) : q);
   const noeuds = t.noeuds.map((q) => { const o = [...q] as typeof q; o[7] = rue(t.noms[q[7]], q[1] / 100, q[2] / 100); if (o[8] === 1 && Math.hypot(x0 + q[1] / 100 - FOND[0], z0 + q[2] / 100 - FOND[1]) < 3) { o[8] = 2; o[1] = Math.round((PORTE[0] - x0) * 100); o[2] = Math.round((PORTE[1] - z0) * 100); o[3] = Math.round(aire.hauteurEnXZ(...PORTE) * 100); } return o; });
   const bord = new Set<string>(), routes = t.routes.map((q) => { const o = [...q] as typeof q, p = pointsDe(q), m = p[p.length >> 1]; if (p.some((v) => piste(x0 + v[0], z0 + v[1], 90).i >= 0)) bord.add(q[0]); o[12] = rue(t.noms[q[12]], m[0], m[1]); o[13] = rang(t.noms[q[13]]); o[14] = rogner(p, x0, z0) ?? q[14]; return o; });
-  return { ...t, noms, noeuds, routes, services: t.services.filter((s) => !bord.has(s[1])) };
+  const passages = t.passages?.map((q) => { const o = [...q] as typeof q; if (o[5] >= 0) o[5] = rang(t.noms[o[5]]); return o; });
+  return { ...t, noms, noeuds, routes, ...(passages && { passages }), services: t.services.filter((s) => !bord.has(s[1])) };
 }

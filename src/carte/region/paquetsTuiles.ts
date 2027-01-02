@@ -17,6 +17,8 @@ export interface IndexPaquets {
   bloc: number;
   /** `VERSION_CONVERSION` du jour de la préparation : une autre valeur invite à refaire les paquets (coutures avec le direct). */
   conversion: number;
+  /** Localités de toute la région : nom, est, nord (m), 1 ville, 2 village, 3 hameau ou quartier. */
+  lieux?: [string, number, number, 1 | 2 | 3][];
   sources: string[];
 }
 /** Nom du paquet qui contient une tuile, ou null hors du rectangle. */

@@ -15,8 +15,9 @@ import { convertirCarteReelle } from "../mondeReel.ts";
 import { construireCarteMonde } from "../mondeProcedural.ts";
 import { codes } from "../tuileReelle.ts";
 import type { Apercu, Carte, DonneesMonde } from "../types.ts";
-import { nommer, type NomsReserves } from "./noms.ts";
+import { empreinte, nommer, type NomsReserves } from "./noms.ts";
 import type { Dossier } from "./paquet.ts";
+import type { IndexPaquets } from "./paquetsTuiles.ts";
 import { MENTION_REGION, DEMI_PASSAGE, ID_REGION, NOM_REGION } from "./types.ts";
 import { type Pose, poseDe, poserTrace } from "./pose.ts";
 
@@ -134,6 +135,11 @@ export class Region {
     const o = coinTuile(this.origine, cle), P = this.c.points, loin = (x: number, z: number) => { let m = Infinity; for (let i = 0; i < P.length; i += 20) m = Math.min(m, Math.hypot(P[i].x - o.x - x, P[i].z - o.z - z)); return m; };
     return nommer(t, this.noms, loin);
   }
+  /** Localités à écrire sur les cartes : un hameau homonyme d'un virage, près de la piste, n'y figure pas. */
+  localites(lieux: NonNullable<IndexPaquets["lieux"]>): NonNullable<Carte["localites"]>[number][] {
+    const P = this.c.points, pres = (x: number, z: number) => P.some((p, i) => i % 20 === 0 && Math.hypot(p.x - x, p.z - z) < 1500);
+    return lieux.map(([nom, e, n, rang]) => ({ nom, x: e - this.origine.e, z: this.origine.n - n, rang })).filter((q) => q.rang < 3 || !this.noms.includes(empreinte(q.nom)) || !pres(q.x, q.z)).sort((a, b) => a.rang - b.rang);
+  }
   /** Retire d'une tuile ce que le circuit dessine déjà, ou ce qui toucherait la piste et le parking. */
   retoucher(t: DonneesMonde): void {
     const r = this.donnees.reel!, aire = r.touriste!, monuments = this.donnees.batiments.filter((b) => b.forme), large = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.boisVus.has(`${Math.floor(x / 250) + a},${Math.floor(z / 250) + b}`)) return true; return false; };
@@ -152,6 +158,7 @@ export interface Bord { x: number; z: number; nx: number; nz: number; route: num
 export class CarteRegion extends CarteGlissante {
   // © gtredlink, GPL-3.0-only: https://github.com/gtredlink/B3D
   readonly region: Region; readonly circuit: Carte["circuit"]; readonly touriste: Carte["touriste"]; readonly acces: Carte["acces"]; override readonly mention = MENTION_REGION; override readonly rayon = 4200; bornes: NonNullable<Carte["bornes"]>;
+  readonly localites: NonNullable<Carte["localites"]>;
   /** Lecture du fond de la grande carte, posée par `ouvrirRegion`. */
   lireApercu: (() => Promise<Apercu>) | null = null; private fond: Apercu | null = null; private attente: (() => void) | null = null;
   apercu(pret: () => void): Apercu | null {
@@ -159,8 +166,8 @@ export class CarteRegion extends CarteGlissante {
     if (seul) this.lireApercu().then((a) => { this.fond = a; this.attente?.(); }, () => { this.attente = null; }); return null; // hors ligne : relu à la prochaine ouverture
   }
   private triees = new WeakMap<Obstacle, boolean>();
-  constructor(region: Region, origine: Origine) {
-    super(ID_REGION, NOM_REGION, origine); const c = region.circuit; this.region = region; this.circuit = c.circuit; this.touriste = c.touriste; this.acces = c.acces; this.bornes = [...(c.bornes ?? [])]; this.reunir(); this.completer();
+  constructor(region: Region, origine: Origine, lieux: IndexPaquets["lieux"] = []) {
+    super(ID_REGION, NOM_REGION, origine); this.localites = region.localites(lieux); const c = region.circuit; this.region = region; this.circuit = c.circuit; this.touriste = c.touriste; this.acces = c.acces; this.bornes = [...(c.bornes ?? [])]; this.reunir(); this.completer();
   }
   private completer() {
     const c = this.region?.circuit; if (!c) return; this.stations.push(...c.stations); this.garages.push(...c.garages); this.departs = [...c.departs];

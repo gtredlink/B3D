@@ -44,7 +44,7 @@ function dessinerOuvrage(R: Region, o: Ouvrage, f: Faces) {
 }
 
 export async function ouvrirRegion(dossier: string, circuit: string, registre: RegistreLieux, mouille: () => boolean, tailleCache?: number, /** Où commencer ; `null` : au parking. */ place: PlaceRegion | null = registre.placeRegion, lire: Lire = async (c) => { const r = await fetch(c); if (!r.ok) throw new Error(`${r.status} ${c}`); return c.endsWith(".bin") ? r.arrayBuffer() : r.json(); }): Promise<{ zone: ZoneGlissante; x: number; z: number; cap: number }> {
-  const d = await lireDossier(dossier, circuit, lire), o = origineDe(ANCRE.e, ANCRE.n), R = new Region(d, o, mouille), carte = new CarteRegion(R, o), dep = carte.depart(); carte.lireApercu = async () => deplier((await lire(`${dossier}/apercu.json`)) as ApercuRegion, d.index.rect, o);
+  const d = await lireDossier(dossier, circuit, lire), o = origineDe(ANCRE.e, ANCRE.n), R = new Region(d, o, mouille), carte = new CarteRegion(R, o, d.index.lieux), dep = carte.depart(); carte.lireApercu = async () => deplier((await lire(`${dossier}/apercu.json`)) as ApercuRegion, d.index.rect, o);
   const groupe = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
   for (const q of R.ouvrages) { const f = new Faces(); dessinerOuvrage(R, q, f); const m = f.maillage(mat); if (m) { m.castShadow = true; groupe.add(m); } }
   const terrain = (t: Carte): Carte => ({ ...t, hauteurTerrainRendu: (x, z, maille) => R.terrain(t, x, z, maille) });

@@ -397,12 +397,13 @@ class Facades {
   }
 }
 
-/** Atlas 8 × 4 des panneaux de police français : une case par panneau, et les dos gris. */
-const COLS_POLICE = 8, RANGS_POLICE = 4;
+/** Atlas 8 × 6 des panneaux de police : une case par panneau, et les dos gris. Les deux derniers rangs servent aux limites des autres pays. */
+const COLS_POLICE = 8, RANGS_POLICE = 6;
 const CASES_POLICE: Record<string, readonly [number, number]> = {
   B14_50: [0, 0], B14_70: [1, 0], B14_80: [2, 0], B14_90: [3, 0], B14_110: [0, 1], B14_130: [1, 1], AB25: [2, 1], AB3a: [3, 1],
   dosRond: [0, 2], dosTriangle: [1, 2], dosPointe: [2, 2], J5: [3, 2], dosCarre: [0, 3], A1a: [1, 3], A1b: [2, 3],
   B14_30: [4, 0], B14_100: [5, 0], B33_50: [6, 0], B33_70: [7, 0], B33_90: [4, 1], B33_110: [5, 1], B30: [6, 1], B51: [7, 1], B1: [4, 2], C207: [5, 2], C208: [6, 2], A15b: [3, 3], A13a: [4, 3], M1_300: [5, 3],
+  B31: [6, 3], B14_10: [0, 4], B14_20: [1, 4], B14_40: [2, 4], B14_60: [3, 4], B14_120: [4, 4], B33_10: [5, 4], B33_20: [6, 4], B33_30: [7, 4], B33_40: [0, 5], B33_60: [1, 5], B33_80: [2, 5], B33_100: [3, 5], B33_120: [4, 5], B33_130: [5, 5],
 };
 /** Plaque d'entrée ou de sortie d'agglomération : plus petite et plus basse qu'un panneau de direction. */
 const estPlaque = (p: { fond?: string }) => p.fond === "agglo" || p.fond === "finAgglo";
@@ -432,6 +433,8 @@ export function texturePanneaux(): THREE.CanvasTexture {
   for (const [k, [col, lig]] of Object.entries(CASES_POLICE)) {
     const [type, valeur] = k.split("_");
     if (type === "B14") rond(col, lig, "#c9231e", "#f6f4ee", valeur);
+    // B31 : fin de toutes les limitations, disque blanc à fines barres noires
+    if (type === "B31") { rond(col, lig, "#15171c", "#15171c"); const x = (col + 0.5) * T, y = (lig + 0.5) * T; ctx.fillStyle = "#f6f4ee"; ctx.beginPath(); ctx.arc(x, y, T * 0.455, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#15171c"; ctx.lineWidth = 5; for (const k of [-16, -8, 0, 8, 16]) { const l = 40 - Math.abs(k) * 0.35; ctx.beginPath(); ctx.moveTo(x + l + k / 1.4, y - l + k / 1.4); ctx.lineTo(x - l + k / 1.4, y + l + k / 1.4); ctx.stroke(); } }
     // B33 : disque blanc à filet noir, chiffres gris barrés d'une bande noire
     if (type === "B33") { rond(col, lig, "#15171c", "#15171c"); const x = (col + 0.5) * T, y = (lig + 0.5) * T; ctx.fillStyle = "#f6f4ee"; ctx.beginPath(); ctx.arc(x, y, T * 0.455, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#7d8288"; ctx.font = `800 ${valeur.length > 2 ? 46 : 56}px system-ui, -apple-system, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(valeur, x, y + 3); ctx.strokeStyle = "#15171c"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x + 40, y - 40); ctx.lineTo(x - 40, y + 40); ctx.stroke(); }
   }
@@ -526,7 +529,7 @@ function dessinerSchema(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
     if (Math.abs(b.angle) < 0.5 && !enHaut) { enHaut = true; ctx.textAlign = "center"; police([b.nom], L - 24, 26); ctx.fillText(b.nom, cx, y + 27, L - 24); continue; }
     // Coupé en deux lignes équilibrées si le nom est long
     const mots = b.nom.split(/(?<=[ -])/), coupes = mots.slice(1).map((_, k) => [mots.slice(0, k + 1).join("").trim(), mots.slice(k + 1).join("")]);
-    cotes[ux < 0 ? 0 : 1].push({ lignes: b.nom.length > 9 && coupes.length ? coupes.reduce((a, c) => (Math.max(...c.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? c : a)) : [b.nom], y: py });
+    cotes[ux < 0 ? 0 : 1].push({ lignes: b.lignes ?? (b.nom.length > 9 && coupes.length ? coupes.reduce((a, c) => (Math.max(...c.map((t) => t.length)) < Math.max(...a.map((t) => t.length)) ? c : a)) : [b.nom]), y: py });
   }
   // Une même taille des deux côtés ; les noms suivent l'ordre des flèches et s'écartent pour ne jamais se recouvrir
   const tous = cotes.flat().flatMap((q) => q.lignes), haut = y + (enHaut ? 44 : 14), bas = y + H - 12, plein = Math.max(1, ...cotes.map((c) => c.reduce((n, q) => n + q.lignes.length + 0.35, 0)));
@@ -539,7 +542,7 @@ function dessinerSchema(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
     for (const q of c) q.lignes.forEach((t, n) => ctx.fillText(t, k ? x + L - 12 : x + 12, q.y + (n - (q.lignes.length - 1) / 2) * h, L / 2 - bout - 26));
   });
 }
-type FaceDirection = { lignes?: string[]; fond?: string; schema?: SchemaCarrefour };
+type FaceDirection = { lignes?: string[]; fond?: string; pays?: "DE"; schema?: SchemaCarrefour };
 export const textureDirection = (panneaux: FaceDirection[]): THREE.CanvasTexture => finir(etapesDirection(panneaux));
 function* etapesDirection(panneaux: FaceDirection[]): Etapes<THREE.CanvasTexture> {
   if (panneaux.length > PLACES_DIRECTION) throw new Error(`atlas des panneaux de direction : ${panneaux.length} pour ${PLACES_DIRECTION} places`);
@@ -550,8 +553,19 @@ function* etapesDirection(panneaux: FaceDirection[]): Etapes<THREE.CanvasTexture
   const ctx = c.getContext("2d")!;
   ctx.fillStyle = "#8d939b";
   ctx.fillRect(0, 0, c.width, c.height);
+  /** Panneau allemand : jaune cerné de noir ; plaque d'entrée, ou de sortie avec la localité suivante au-dessus de celle qu'on quitte. */
+  const allemand = (p: FaceDirection, x: number, y: number, H: number) => {
+    const noir = "#15171c", ecrire = (t: string, yy: number, taille: number, large = L - 40) => { ctx.font = `700 ${taille}px system-ui, -apple-system, sans-serif`; ctx.fillText(t, x + L / 2, yy, large); };
+    ctx.fillStyle = noir; ctx.fillRect(x, y, L, H); ctx.fillStyle = "#f2c21a"; ctx.fillRect(x + 5, y + 5, L - 10, H - 10); ctx.fillStyle = noir; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (p.schema) return dessinerSchema(ctx, x, y, p.schema, noir);
+    const [nom, suivante, loin] = p.lignes ?? [""];
+    if (p.fond !== "finAgglo") { const mots = nom.split(/(?<=[ -])/), k = Math.ceil(mots.length / 2); if (nom.length > 14 && mots.length > 1) { ecrire(mots.slice(0, k).join("").trim(), y + H * 0.34, 46); ecrire(mots.slice(k).join(""), y + H * 0.68, 46); } else ecrire(nom, y + H / 2 + 3, 58); return; }
+    const bas = suivante ? y + H * 0.74 : y + H / 2; if (suivante) { ecrire(`${suivante}  ${loin}`, y + H * 0.27, 36); ctx.fillRect(x + 5, y + H / 2 - 2, L - 10, 4); }
+    ecrire(nom, bas, suivante ? 42 : 58); ctx.strokeStyle = "#c9231e"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x + L - 16, suivante ? y + H / 2 + 10 : y + 14); ctx.lineTo(x + 16, y + H - 14); ctx.stroke();
+  };
   const dessiner = (p: FaceDirection, i: number) => {
     const x = (i % COLS) * L, y = Math.floor(i / COLS) * pasV, H = p.schema ? pasV : CASE_DIRECTION.lignes;
+    if (p.pays && p.fond !== "bleu") return allemand(p, x, y, H);
     const bleu = p.fond === "bleu", vert = p.fond === "vert";
     ctx.fillStyle = "#f6f4ee"; ctx.fillRect(x, y, L, H);
     ctx.fillStyle = bleu ? "#1f4f9c" : vert ? "#1d6b45" : "#f6f4ee"; ctx.fillRect(x + 5, y + 5, L - 10, H - 10);
@@ -1796,7 +1810,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
 
           // Lieu réel : de près, le terrain arrive à la rive (`SolTuile`) ; de loin il reste plus bas, et cette retombée raide, cachée de près sous l'herbe, ferme le jour.
           if (decor3d.donnees.explo) {
-            const retombee = (p: typeof a, d: number): [number, number] => [p.x - p.tz * (d + 0.7) * c, p.z + p.tx * (d + 0.7) * c], [ax, az] = retombee(A0, dA2a), [bx, bz] = retombee(B0, dA2b), ca = decor3d.couleurTerrain(A0.x, A0.z, A0.y, 0.12), cb = decor3d.couleurTerrain(B0.x, B0.z, B0.y, 0.12), creux = (x: number, y: number, z: number) => y - borne(y - decor3d.donnees.hauteurNaturelle(x, z) + 2, 3, 14); // jusqu'au pied d'un remblai
+            const retombee = (p: typeof a, d: number): [number, number] => [p.x - p.tz * (d + 0.7) * c, p.z + p.tx * (d + 0.7) * c], [ax, az] = retombee(A0, dA2a), [bx, bz] = retombee(B0, dA2b), ca = decor3d.couleurTerrain(A0.x, A0.z, A0.y, 0.12), cb = decor3d.couleurTerrain(B0.x, B0.z, B0.y, 0.12), creux = (x: number, y: number, z: number) => { const t = decor3d.donnees.explo?.tunnels?.en(x, z, 2), bas = y - borne(y - decor3d.donnees.hauteurNaturelle(x, z) + 2, 3, 14); return t && y > t.y + t.haut ? Math.max(bas, t.y + t.haut + 0.05) : bas; }; // jusqu'au pied d'un remblai
             ajoutBloc("talus", mx, mz, quadTalus(c, a2x, a2y, a2z, ax, creux(ax, a2y, az), az, b2x, b2y, b2z, bx, creux(bx, b2y, bz), bz, ca, cb)); continue;
           }
           // Talus : rejoint le sol physique 15 m plus loin, puis plonge sous le terrain qui prend le relais
@@ -1987,7 +2001,7 @@ const nappe = (p: { x: number; z: number }) => r.niveau === 0 && !estVille && Bo
             f.mur(p.x - sx * 0.06, p.z - sz * 0.06, -sx, -sz, 0.35, p.y + 0.75, p.y + 1.45, ...tuile(...CASES_POLICE.J5), 0xffffff);
             f.mur(p.x + sx * 0.06, p.z + sz * 0.06, sx, sz, 0.35, p.y + 0.75, p.y + 1.45, ...tuile(...CASES_POLICE.dosCarre), 0xffffff);
           } else {
-            const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
+            const disque = p.type === "B14" || p.type === "B33" || p.type === "B31" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
             const gab = gabaritPanneau(p), yc = p.y + gab.y1 - gab.l, demiP = gab.l, panonceau = p.type === "AB25" && p.valeur !== undefined;
             atMats.boite([0.08, yc + 0.4 - p.y, 0.08], [p.x, (p.y + yc + 0.4) / 2, p.z], 0x8d939b);
             const [u0, u1, v0, v1] = tuile(...casePolice(p)), [d0, d1, e0, e1] = tuile(...CASES_POLICE[disque ? "dosRond" : carre ? "dosCarre" : p.type === "AB3a" ? "dosPointe" : "dosTriangle"]);

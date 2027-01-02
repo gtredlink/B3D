@@ -6,6 +6,9 @@
  * Tuiles (format `tuile.ts`) -> `DonneesMonde` d'une tuile. Fonction pure, sans DOM ni horloge ni hasard ; les tuiles voisines
  * ne servent qu'au sol et aux raccords.
  */
+import { pointsDe } from "./controleTuile.ts";
+import { cleDirection, type Destination } from "../panneauxPays.ts";
+import { ALLURE_LIBRE, REGLES, SANS_LIMITE, type Pays } from "./pays.ts";
 import { habiller } from "./architecture.ts";
 import { MarquesNettes } from "./marquesNettes.ts";
 import { habillerGarages, type IdEnseigne } from "../../enseignes.ts";
@@ -90,7 +93,7 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
     if (feux) nd.feux = { decalage: oC ? Math.floor(H(nd.x, nd.z) * 42) : (i * 11.3) % 42, groupes: {} }; noeuds.push(nd);
   } }
   /** La limitation qu'un panneau sait montrer, la plus proche de celle relevée. */
-  const affichable = (v: number) => [30, 50, 70, 80, 90, 100, 110, 130].reduce((a, b) => (Math.abs(b - v) <= Math.abs(a - v) ? b : a));
+  const affichable = (v: number, pays?: Pays) => REGLES[pays ?? "FR"].panneaux.reduce((a, b) => (Math.abs(b - v) <= Math.abs(a - v) ? b : a));
   type Morceau = { cle: string; r: TuileReelle["routes"][number]; t: TuileReelle; x: number; z: number };
   const morceaux = new Map<string, Morceau[]>(); for (const [cle, t] of tuiles) { const o = coin(cle); for (const r of t.routes) { const l = morceaux.get(r[0]), m = { cle, r, t, ...o }; if (l) l.push(m); else morceaux.set(r[0], [m]); } }
   yield;
@@ -138,6 +141,14 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
       const [, a, b, , nb, larg, voies, drap, vmax, surf, niveau, importance, nom, lieu] = l[d].r, debut = l[d].r[3] === 0, fin = l[f].r[3] === nb - 1, ville = id.startsWith("ville"), tp = (drap & 2) !== 0;
       const route: TronconRoute = { id: debut && fin ? id : `${id}#${l[d].r[3]}`, nom: nomRoute(l[d].t.noms[nom]), zone: l[d].t.noms[lieu], points: pts, largeur: larg / 10 + (tp ? 2.7 : 0) + (ponts.get(id) ?? 0), voies, sensUnique: (drap & 1) !== 0, vitesseMax: vmax, affichee: affichable(vmax), surface: SURFACES[surf], niveau, importance, noeudDepart: debut ? rang.get(a) : undefined, noeudArrivee: fin ? rang.get(b) : undefined };
       if (tp) route.terrePlein = { demi: DEMI_TP, coupures: [] };
+      const pays = l[d].t.pays; if (pays) {
+        // Même valeur partout : panneaux, compteur, circulation, régulateur et police lisent `limites.ts`. Une petite route étroite se prend moins vite que la loi ne le permet.
+        route.pays = pays; if (vmax === SANS_LIMITE) { route.libre = true; delete route.affichee; } else route.affichee = affichable(vmax, pays);
+        const L = pts.reduce((s, q, i) => s + (i ? Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) : 0), 0); route.vitesseMax = Math.min(vmax === SANS_LIMITE ? ALLURE_LIBRE : route.affichee!, ville || tp || importance <= 2 ? 999 : route.largeur < 4.6 ? 60 : route.largeur < 5.6 ? 80 : 999);
+        // Rue dont un bout sort de la localité (la limite y remonte) : seul le passage bâti en fait partie.
+        if (ville && (route.affichee ?? 999) <= 70) route.agglo = route.zone.split(" – ")[0];
+        let de = 0; for (let k = d; k <= f; k++) { const t = l[k].t, p = pointsDe(l[k].r); for (const [id0, rg, s0, s1, v, nom] of t.passages ?? []) if (id0 === id && rg === l[k].r[3]) (route.approches ??= []).push({ s0: de + s0, s1: Math.min(L, de + s1 + 1), limite: affichable(v, pays), ...(nom >= 0 && !route.agglo && { nom: t.noms[nom] }) }); for (let i = 1; i < p.length; i++) de += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); }
+      }
       if (oC && l[d].cle !== cible) { const ici = pts.some((q) => pres(q, 60)); if (!ici && !pts.some(presGare)) { d = f + 1; continue; } route.voisine = true; if (!ici) lointaines.add(route); }
       if (pts.length >= 3) { deriver(route, ville, plat(route.noeudDepart), plat(route.noeudArrivee)); const g = tp ? 2 : drap & 1; if (!route.niveau) evaser(route, debut ? marche(id, a, route.largeur, g) : 0, fin ? marche(id, b, route.largeur, g) : 0, importance === 1 || tp); if (debut && fin) accoler(route, id); routes.push(route); }
       d = f + 1;
@@ -211,10 +222,12 @@ export function* etapesDonnees(index: IndexReel, tuiles: ReadonlyMap<string, Tui
   const couleurSol = (x: number, z: number): [number, number, number] => { const c = codeSol(x, z), v = (hash(Math.round((x + gx) / 5), Math.round((z + gz) / 5)) - 0.5) * 0.03, b: readonly number[] = c === codes.champ ? couleurChamp(x, z) : c === codes.jardin ? [0.20, 0.36, 0.09] : c === codes.dense ? [0.36, 0.34, 0.30] : c === codes.eau ? [0.12, 0.14, 0.09] : [0.12, 0.22, 0.06]; return [b[0] + v, b[1] + v, b[2] + v]; };
   const lireBiome = (x: number, z: number): Biome => { const c = codeSol(x, z); return c === codes.eau ? "mer" : c === codes.bois || c === codes.haie ? "foret" : "plaine"; };
   const c0 = (oC ? lieux.filter((l) => l.rang === 1).sort((a, b) => Math.hypot(a.x - oC.x - 500, a.z - oC.z - 500) - Math.hypot(b.x - oC.x - 500, b.z - oC.z - 500))[0] : lieux.find((l) => l.nom === index.nom)) ?? { x: 0, z: 0 };
+  const directions = new Map<string, Destination[]>(), rangN = new Map(routes.flatMap((r) => { const q = morceaux.get(r.id.split("#")[0])?.[0].r; return q ? [[q[1], r.noeudDepart] as const, [q[2], r.noeudArrivee] as const].filter((u) => u[1] !== undefined) : []; }));
+  for (const t of tuiles.values()) for (const [n, route, ...l] of t.directions ?? []) { const k = rangN.get(n); if (k !== undefined) directions.set(cleDirection(k, route), Array.from({ length: l.length >> 1 }, (_, i) => ({ nom: t.noms[l[2 * i] as number], m: (l[2 * i + 1] as number) * 100 }))); }
   const explo: ComplementExplo = { sources: index.sources, centre: { x: c0.x, z: c0.z, nom: ("nom" in c0 && c0.nom) || index.nom }, eaux: oC ? eaux.filter((e) => e.cle === cible) : eaux, niveauEau, zoneEn, couleurSol, dansBatiment, ...(tunnels && { tunnels }) };
   return {
     id: `exploration-${index.id}`, nom: index.nom, graine: 1, rayon: D / 2, altitudeBase: 0, routes, batiments, arbres, stations, garages, relais, departs: index.departs, noeuds,
-    ...(peages.length && { peages }), longueurTotale: routes.reduce((s, r) => s + r.points[r.points.length - 1].s, 0), hauteurNaturelle, lireBiome, explo, lieux: [], ...(oC && { tuile: { ...oC, cote: TAILLE_TUILE } }),
+    ...(peages.length && { peages }), ...(directions.size && { directions }), longueurTotale: routes.reduce((s, r) => s + r.points[r.points.length - 1].s, 0), hauteurNaturelle, lireBiome, explo, lieux: [], ...(oC && { tuile: { ...oC, cote: TAILLE_TUILE } }),
   };
 }
 

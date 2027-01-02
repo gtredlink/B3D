@@ -102,6 +102,9 @@ export interface TronconRoute {
   serree?: boolean;
   /** Lieu réel : limitation relevée, km/h. */
   affichee?: number;
+  /** Lieu réel hors de France : pays dont suivre la signalisation ; `libre` : aucune limitation générale. */
+  pays?: import("./explo/pays.ts").Pays;
+  libre?: boolean;
   /** Hameaux traversés : 50 km/h entre les plaques, d'une abscisse à l'autre (`limiteEn`). */
   hameaux?: { nom: string; s0: number; s1: number }[];
   /** Abords d'une agglomération ou d'un giratoire : limite abaissée d'une abscisse à l'autre, dans un seul sens si `sens` est donné. `nom` : l'agglomération commence là. */
@@ -178,6 +181,8 @@ export interface NoeudMonde {
 export interface DonneesMonde {
   /** Lieu réel exploré : compléments d'une tuile (absent des autres cartes). */
   explo?: import("./explo/donneesTuile.ts").ComplementExplo;
+  /** Où mène chaque bras des carrefours (région préparée) ; clé : `cleDirection`. */
+  directions?: import("./panneauxPays.ts").Directions;
   /** Gares de péage dont la barrière est ici (exploration). */
   peages?: import("./explo/peages.ts").GarePosee[];
   /** Une seule tuile d'une zone glissante : coin nord-ouest et côté. */
@@ -234,9 +239,9 @@ export interface PlanteMonde {
 }
 
 /** Carrefour annoncé par un panneau à schéma. Angle d'un bras : 0 tout droit, positif à droite (rad), vu de qui arrive. */
-export interface SchemaCarrefour { giratoire: boolean; bras: { angle: number; nom: string }[] }
+export interface SchemaCarrefour { giratoire: boolean; bras: { angle: number; nom: string; /** Texte déjà coupé en lignes. */ lignes?: string[] }[] }
 
-export type TypePanneau = "B14" | "B33" | "B30" | "B51" | "C207" | "C208" | "B1" | "AB25" | "AB3a" | "A1a" | "A1b" | "A13a" | "A15b" | "J5" | "D";
+export type TypePanneau = "B14" | "B31" | "B33" | "B30" | "B51" | "C207" | "C208" | "B1" | "AB25" | "AB3a" | "A1a" | "A1b" | "A13a" | "A15b" | "J5" | "D";
 /** Du centre d'un panneau à deux mâts à chacun d'eux, m : lu par le rendu et par les collisions. */
 export const ecartMats = (fond?: string) => (fond === "agglo" || fond === "finAgglo" ? 0.8 : 1.5);
 /** Mobilier routier solide : une seule liste, lue par le rendu et par les collisions. */
@@ -250,7 +255,7 @@ export interface DecorRoutier {
   /**
    * Panneaux de police. Limitations : B14 (valeur en km/h), B33 (fin de limitation), B30 et B51 (entrée et fin de zone 30),
    * C207 et C208 (début et fin d'autoroute) ; B1 : sens interdit ; type D à fond « agglo » ou « finAgglo » : entrée ou sortie d'agglomération. AB25 (giratoire ; `valeur` : distance au panonceau, m), AB3a (cédez le passage), A13a (enfants, près d'une école), A15b (passage d'animaux sauvages). `cap` = sens de marche des usagers qui le lisent. */
-  panneaux: { x: number; y: number; z: number; cap: number; type: TypePanneau; valeur?: number; route?: string; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" | "agglo" | "finAgglo"; schema?: SchemaCarrefour }[];
+  panneaux: { x: number; y: number; z: number; cap: number; type: TypePanneau; valeur?: number; route?: string; lignes?: string[]; fond?: "bleu" | "vert" | "blanc" | "jaune" | "agglo" | "finAgglo"; pays?: "DE"; schema?: SchemaCarrefour }[];
   /** Feux tricolores, à droite de la ligne d'arrêt. `cap` = sens de marche de qui le lit. */
   feux: { x: number; y: number; z: number; cap: number; noeud: number; groupe: 0 | 1 }[];
   /** Zébras des divergents et convergents : quadrilatères de peinture (4 sommets x, y, z à la suite). */
@@ -285,6 +290,8 @@ export interface Carte {
   /** Lieux du taxi ; vide sur la piste d'essai, où les courses vont d'un relais à l'autre. */
   readonly lieux: readonly LieuTaxi[];
   readonly routes: readonly TronconRoute[];
+  /** Localités à nommer sur les cartes : 1 ville, 2 village, 3 hameau ou quartier. */
+  readonly localites?: readonly { nom: string; x: number; z: number; rang: 1 | 2 | 3 }[];
   readonly departs: readonly PointDepart[];
   readonly noeuds?: readonly NoeudMonde[];
   /** `y` (facultatif) : altitude approximative de l'appelant, pour choisir entre un pont et la route qui passe dessous. Sans `y` : la surface la plus haute. */

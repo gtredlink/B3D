@@ -30,5 +30,9 @@ export function nommer(t: TuileReelle, r: NomsReserves, loin: (x: number, z: num
   const routes = t.routes.map((q) => { const o = [...q] as typeof q, pres = loin(q[14][0] / 100, q[14][1] / 100) < PRES, numero = numeroDe(t.noms[q[12]]); rues.set(q[0], { numero, pres }); o[12] = rang(taire(t.noms[q[12]], r, pres, numero || "Route locale")); o[13] = rang(taire(t.noms[q[13]], r, pres, numero || defaut || VIDE)); return o; });
   const noeuds = t.noeuds.map((q) => { const o = [...q] as typeof q; o[7] = rang(taire(t.noms[q[7]], r, loin(q[1] / 100, q[2] / 100) < PRES, numeroDe(t.noms[q[7]]) || "Route locale")); return o; });
   const services = t.services.map((s) => { const o = [...s] as typeof s, u = rues.get(s[1]); o[4] = taire(s[4], r, u?.pres ?? false, u?.numero || defaut) || "Atelier"; return o; });
-  return { ...t, noms, routes, noeuds, services };
+  // Un vrai village garde son nom ; un homonyme de virage, près de la piste, n'entre ni sur un panneau ni sur une plaque.
+  const permis = (q: string, pres: boolean) => !(pres && r.includes(empreinte(q))), lieuN = new Map(t.noeuds.map((q) => [q[0], loin(q[1] / 100, q[2] / 100) < PRES]));
+  const passages = t.passages?.map((q) => { const o = [...q] as typeof q; o[5] = q[5] >= 0 && permis(t.noms[q[5]], rues.get(q[0])?.pres ?? false) ? rang(t.noms[q[5]]) : -1; return o; });
+  const directions = t.directions?.map(([n, route, ...l]) => { const d: number[] = []; for (let i = 0; i + 1 < l.length; i += 2) if (permis(t.noms[l[i]], lieuN.get(n) ?? false)) d.push(rang(t.noms[l[i]]), l[i + 1]); return [n, route, ...d] as [string, string, ...number[]]; }).filter((q) => q.length > 2);
+  return { ...t, noms, routes, noeuds, services, ...(passages && { passages }), ...(directions && { directions }) };
 }

@@ -15,7 +15,7 @@ export function gabaritPanneau(p: Pick<PanneauPose, "type" | "fond" | "schema" |
     return { l, y0: y1 - (p.schema ? l * 1.2 : l), y1 };
   }
   if (p.type === "J5") return { l: 0.35, y0: 0.75, y1: 1.45 };
-  const disque = p.type === "B14" || p.type === "B33" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
+  const disque = p.type === "B14" || p.type === "B33" || p.type === "B31" || p.type === "B1", carre = p.type === "B30" || p.type === "B51" || p.type[0] === "C";
   // Gamme normale à grande des panneaux français : disque 0,85 à 1,05 m, triangle 1 à 1,25 m, carré 0,7 à 1,05 m.
   // Giratoire annoncé sur autoroute : très grande gamme, avec sa distance sur un panonceau.
   if (p.type === "AB25" && p.valeur) return { l: 0.75, y0: 1.2, y1: 3.15 };

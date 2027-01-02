@@ -5,9 +5,11 @@
 // Exploration : tunnels et bretelles, sur un lieu inventé (nationale à deux chaussées sous une colline, puis une sortie et une entrée). Jamais de réseau.
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as THREE from "three";
 import { CarteGlissante, etapesTuile, origineDe } from "../src/carte/explo/carteGlissante.ts";
 import { convertirTuile } from "../src/carte/explo/convertir.ts";
 import type { Lot } from "../src/carte/explo/sourcesReelles.ts";
+import { SolTuile } from "../src/carte/explo/solTuile.ts";
 import { HAUT_TUBE, Tunnels } from "../src/carte/explo/tunnels.ts";
 import { voieLente } from "../src/carte/largeurs.ts";
 import type { TuileReelle } from "../src/carte/explo/tuile.ts";
@@ -77,4 +79,13 @@ test("rue trop basse au-dessus d'un tunnel, fourche souterraine : la rue reste l
   // De t1 vers t3, en tournant au coin : toujours dans le tunnel, sans rien heurter.
   const l = [[60, 1.7], [88, 1.2], [95, 1], [98.5, 2.5], [100, 6], [100, 12], [100, 60]]; for (let i = 1; i < l.length; i++) for (let k = 0; k < 20; k++) { const x = l[i - 1][0] + ((l[i][0] - l[i - 1][0]) * k) / 20, z = l[i - 1][1] + ((l[i][1] - l[i - 1][1]) * k) / 20; assert.ok(T.dedans(x, z, 30.5), `trou en ${x}, ${z}`); for (const o of obs) assert.equal(testerObstacle(auto(x, z, Math.atan2(l[i][0] - l[i - 1][0], l[i - 1][1] - l[i][1])), o, 30.2), null, `paroi en ${x.toFixed(1)}, ${z.toFixed(1)}`); }
   assert.ok(obs.some((o) => testerObstacle(auto(100, -6.3, 0), o, 30.2)), "la salle de la fourche est fermée en face");
+});
+
+test("tunnel : le bord des carrés de terrain ne pend pas à travers le plafond, et les panneaux de la route souterraine sont au mur", () => {
+  const T = donnees.explo!.tunnels!, groupe = new THREE.Group(), sol = new SolTuile(donnees, carte, null as unknown as THREE.Material, groupe); for (const fin of [true, false]) for (let k = 0; k < 16; k++) for (const _ of sol.carre(k, fin)); let vus = 0;
+  // La limite entre deux carrés (x = 250) coupe le tunnel : chaque triangle de terrain y est relevé point par point.
+  groupe.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (!g) return; const p = g.getAttribute("position").array, q = g.index!.array; for (let i = 0; i < q.length; i += 3) { const [A, B, C] = [q[i], q[i + 1], q[i + 2]].map((s) => [p[s * 3], p[s * 3 + 1], p[s * 3 + 2]]); for (const [u, v] of [[1 / 3, 1 / 3], [0.1, 0.1], [0.8, 0.1], [0.1, 0.8]]) { const [x, y, z] = [0, 1, 2].map((d) => A[d] * u + B[d] * v + C[d] * (1 - u - v)), t = T.en(x, z, -1); if (!t || t.s < 12 || t.r.points.at(-1)!.s - t.s < 12) continue; vus++; assert.ok(y > t.y + t.haut - 0.01 || y < t.y - 0.1, `terrain à ${(y - t.y).toFixed(2)} m dans le tunnel, en ${x.toFixed(0)}, ${z.toFixed(0)}`); } } });
+  assert.ok(vus > 100, `${vus} points`);
+  const ids = new Set(T.routes.map((r) => r.id)), dessous = carte.decor!.panneaux.filter((p) => ids.has(p.route!)); for (const p of dessous) { const t = T.en(p.x, p.z, 0.1); assert.ok(t && p.type !== "D" && Math.abs(p.y - t.y) < 0.3 && Math.abs(t.lat) > t.r.largeur / 2 + 0.3, `${p.type} à ${p.y.toFixed(1)} m`); }
+  assert.ok(dessous.length, "aucun panneau de limite dans le tunnel");
 });

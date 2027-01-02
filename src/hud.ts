@@ -1044,6 +1044,15 @@ export class Hud {
     c.restore();
   }
 
+  /** Localités dans le cadre de la mini-carte, trois au plus. */
+  private nommerAutour(ctx: ContexteHud, vers: (o: { x: number; z: number }) => number[], cx: number, cy: number, taille: number, dpr: number) {
+    const c = this.c, poses: { x: number; y: number; l: number }[] = []; if (!ctx.carte.localites) return; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.lineJoin = "round"; c.font = `700 ${9.5 * dpr}px ${POLICE}`;
+    for (const q of ctx.carte.localites) {
+      if (q.rang > 2 || poses.length > 2) break; const [dx, dy] = vers(q), l = c.measureText(q.nom).width / 2; if (Math.abs(dx) + l > taille / 2 - 3 * dpr || Math.abs(dy) > taille / 2 - 8 * dpr || Math.hypot(dx, dy) < 12 * dpr) continue;
+      const x = cx + dx, y = cy + dy; if (poses.some((e) => Math.abs(e.x - x) < e.l + l && Math.abs(e.y - y) < 11 * dpr)) continue; poses.push({ x, y, l });
+      c.lineWidth = 2.5 * dpr; c.strokeStyle = "rgba(12,20,32,0.85)"; c.strokeText(q.nom, x, y); c.fillStyle = "#ffe9a8"; c.fillText(q.nom, x, y);
+    }
+  }
   private dessinerMinimap(m: Vehicule, ctx: ContexteHud, dpr: number) {
     const c = this.c;
     const taille = (ctx.tactileActif ? 124 : 168) * dpr;
@@ -1080,6 +1089,7 @@ export class Hud {
     }
     for (const o of ctx.joueurs ?? []) { const [dx, dy] = vers(o); if (Math.max(Math.abs(dx), Math.abs(dy)) > taille / 2) continue; c.beginPath(); c.arc(cx + dx, cy + dy, 3.6 * dpr, 0, Math.PI * 2); c.fillStyle = "#35d6ff"; c.fill(); c.strokeStyle = "#0b1220"; c.lineWidth = dpr; c.stroke(); }
 
+    this.nommerAutour(ctx, vers, cx, cy, taille, dpr);
     this.dessinerPleins(m, ctx, vers, cx, cy, taille / 2 - 10 * dpr, 5, dpr);
 
     this.dessinerServices(m, ctx, cx, cy, echelle, taille, dpr, tourne);
@@ -1243,6 +1253,16 @@ let redessinerCarte: (() => void) | null = null;
 /** Repères de lieux posés au dernier dessin, position de la souris (px d'écran dans la toile) et repère qu'elle survole. */
 let reperesPoses: RepereCarte[] = [], survolCarte: { x: number; y: number } | null = null, survole: RepereCarte | null = null;
 /** Départs rapides affichés : ils s'accrochent comme les autres repères. */
+/** Noms des localités : les villes d'abord, puis les villages et les hameaux à mesure qu'on agrandit ; jamais deux noms l'un sur l'autre. */
+function nommerLocalites(c: CanvasRenderingContext2D, carte: Carte, X: (x: number) => number, Y: (z: number) => number, W: number, H: number, pxParM: number, dpr: number, poses: { x: number; y: number; l: number }[], pris: (x: number, y: number, l: number) => boolean) {
+  const large = (pxParM * 1000) / dpr, max = large > 90 ? 3 : large > 14 ? 2 : 1; c.textAlign = "center"; c.lineJoin = "round";
+  for (const q of carte.localites ?? []) {
+    if (q.rang > max) break; const x = X(q.x), y = Y(q.z); if (x < 0 || y < 0 || x > W || y > H) continue;
+    const t = [14, 11.5, 10][q.rang - 1] * dpr; c.font = `${q.rang === 1 ? 800 : 600} ${t}px ${POLICE}`; const l = c.measureText(q.nom).width / 2 + 4 * dpr;
+    if (pris(x, y, l) || poses.some((e) => Math.abs(e.x - x) < e.l + l && Math.abs(e.y - y) < 15 * dpr)) continue; poses.push({ x, y, l });
+    c.lineWidth = 3 * dpr; c.strokeStyle = "rgba(18,22,32,0.8)"; c.strokeText(q.nom, x, y); c.fillStyle = q.rang === 1 ? "#ffe9a8" : "#f4f6fa"; c.fillText(q.nom, x, y);
+  }
+}
 let departsPoses: { x: number; y: number; cibles: Cible[] }[] = [];
 /** Lieux du repère touché en ce point de l'écran ; plusieurs s'il réunit des concessions voisines. */
 export function lieuxSurCarte(canvas: HTMLCanvasElement, clientX: number, clientY: number): readonly Cible[] {
@@ -1461,6 +1481,7 @@ export function dessinerGrandeCarte(
   c.font = `700 ${12 * dpr}px ${POLICE}`;
   c.textAlign = "center";
   const etiquettes: { x: number; y: number; l: number }[] = [];
+  nommerLocalites(c, carte, toX, toY, W, H, scale, dpr, etiquettes, sous);
   departsPoses = [];
   for (const d of carte.departs) {
     const px = toX(d.x), py = toY(d.z);

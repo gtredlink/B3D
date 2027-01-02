@@ -23,6 +23,7 @@ import { lireLot, lireReliefMondial, MARGE, type Lire } from "../src/carte/explo
 import type { TuileReelle } from "../src/carte/explo/tuile.ts";
 import { PAS_HORIZON } from "../src/carte/explo/tuilesEnDirect.ts";
 import type { IndexPaquets } from "../src/carte/region/paquetsTuiles.ts";
+import { ajouterDirections, rattacher, type Localite } from "./directionsRegion.ts";
 import { decoderPng, grilleMondiale, lireMondial, ReliefLaser, type Grille, type Rect } from "./reliefRegion.ts";
 
 const BLOC = 4, FONDU = 1000, NOMS = 2500, SOURCES = ["© les contributeurs d'OpenStreetMap (ODbL)", "Relief : © GeoBasis-DE / LVermGeoRP 2026, dl-de/by-2-0, www.lvermgeo.rlp.de [données modifiées]", "Relief : données et informations Copernicus financées par l'Union européenne, couches EU-DEM (tuiles Terrarium) [données modifiées]"];
@@ -122,8 +123,15 @@ function reponseOverpass(l: any[], b: Rect): any[] {
 
 // ----- Paquets -----
 const tampon = `${sortie}.tmp`, mesure = args.includes("--mesure"), defauts: Record<string, number> = {}, poids: number[] = [], parts: Record<string, number> = {}; let nb = 0, clair = 0, km = 0; if (!mesure) { fs.rmSync(tampon, { recursive: true, force: true }); fs.mkdirSync(tampon, { recursive: true }); }
+// Toutes les tuiles d'abord : une direction se lit sur la région entière.
+const toutes = new Map<string, TuileReelle>(), cles = new Map<string, string[]>();
 for (let i = 0; rect.e0 + i * BLOC <= rect.e1; i++) { for (let j = 0; rect.n0 + j * BLOC <= rect.n1; j++) {
-  const e0 = rect.e0 + i * BLOC, n0 = rect.n0 + j * BLOC, t = convertirBloc({ e0, n0, e1: Math.min(e0 + BLOC - 1, rect.e1), n1: Math.min(n0 + BLOC - 1, rect.n1) }, defauts), texte = JSON.stringify(t), z = zlib.gzipSync(texte, { level: 9 }); nb += Object.keys(t).length; clair += texte.length; poids.push(z.length);
+  const e0 = rect.e0 + i * BLOC, n0 = rect.n0 + j * BLOC, t = convertirBloc({ e0, n0, e1: Math.min(e0 + BLOC - 1, rect.e1), n1: Math.min(n0 + BLOC - 1, rect.n1) }, defauts); for (const [k, v] of Object.entries(t)) toutes.set(k, v); cles.set(`b${i}_${j}`, Object.keys(t));
+} dire(`${toutes.size} tuiles converties`); }
+const RANGS: Record<string, 1 | 2 | 3> = { city: 1, town: 1, village: 2 }, lieux = osm.filter((o) => o.type === "node" && o.tags?.place && o.tags.name).map((o): Localite => { const [e, n] = versLambert(o.lon, o.lat); return [String(o.tags.name).replace(/[^\p{L}\p{N} '’.\-]/gu, "").trim(), Math.round(e), Math.round(n), RANGS[o.tags.place] ?? 3]; }).filter(([, e, n]) => e >= rect.e0 * 1000 && e < (rect.e1 + 1) * 1000 && n >= rect.n0 * 1000 && n < (rect.n1 + 1) * 1000);
+if (!args.includes("--brut")) dire(`${rattacher(toutes)} bouts de rue rattachés à leur localité`), dire(`directions : ${JSON.stringify(ajouterDirections(toutes, [...lieux, ...(R ? [R.BOUCLE as Localite] : [])]))}`);
+for (let i = 0; rect.e0 + i * BLOC <= rect.e1; i++) { for (let j = 0; rect.n0 + j * BLOC <= rect.n1; j++) {
+  const t = Object.fromEntries(cles.get(`b${i}_${j}`)!.map((k) => [k, toutes.get(k)!])), texte = JSON.stringify(t), z = zlib.gzipSync(texte, { level: 9 }); nb += Object.keys(t).length; clair += texte.length; poids.push(z.length);
   for (const u of Object.values(t)) for (const r of u.routes) for (let k = 3, vx = 0, vz = 0; k < r[14].length; k += 3) { vx += r[14][k]; vz += r[14][k + 1]; km += Math.hypot(vx, vz) / 1e5; }
   if (mesure) for (const k of ["h", "sol", "noms", "noeuds", "routes", "bat", "eaux", "services"] as const) parts[k] = (parts[k] ?? 0) + zlib.gzipSync(JSON.stringify(Object.values(t).map((u) => u[k])), { level: 9 }).length;
   if (!mesure) fs.writeFileSync(path.join(tampon, `b${i}_${j}.bin`), z);
@@ -132,7 +140,7 @@ const total = poids.reduce((a, b) => a + b, 0); dire(`${nb} tuiles, ${km.toFixed
 if (mesure) console.log(Object.entries(parts).map(([k, v]) => `${k} ${(v / nb / 1e3).toFixed(1)} ko`).join(", "), `; pour 1600 tuiles : ${((total / nb) * 1600 / 1e6).toFixed(1)} Mo`);
 else {
   fs.writeFileSync(path.join(tampon, "horizon.json"), JSON.stringify(await horizon(grille)));
-  fs.writeFileSync(path.join(tampon, "index.json"), JSON.stringify({ v: 1, nom: "Eifel et sa région", rect, bloc: BLOC, conversion: VERSION_CONVERSION, sources: laser ? SOURCES : [SOURCES[0], SOURCES[2]] } satisfies IndexPaquets));
+  fs.writeFileSync(path.join(tampon, "index.json"), JSON.stringify({ v: 1, nom: "Eifel et sa région", rect, bloc: BLOC, conversion: VERSION_CONVERSION, lieux, sources: laser ? SOURCES : [SOURCES[0], SOURCES[2]] } satisfies IndexPaquets));
   // Les autres fichiers du dossier restent.
   fs.mkdirSync(sortie, { recursive: true }); for (const f of fs.readdirSync(sortie)) if (/^(b\d+_\d+\.bin|\d+_\d+\.json)$/.test(f)) fs.rmSync(path.join(sortie, f)); for (const f of fs.readdirSync(tampon)) fs.renameSync(path.join(tampon, f), path.join(sortie, f)); fs.rmdirSync(tampon); dire(`écrit dans ${sortie}`);
   if (R && sortie === "public/cartes/eifel-region") await import("./carteRegion.ts"); // la pose du circuit dépend des tuiles

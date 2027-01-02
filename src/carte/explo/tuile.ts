@@ -8,6 +8,8 @@
  * Dans une tuile, x et z partent de son coin nord-ouest. Longueurs en cm (routes, nœuds), dm (bâtiments, eaux) ; altitudes en cm.
  * Identifiants globaux et stables : nœud = « est_nord » en mètres Lambert-93, route = plus petit identifiant IGN de ses tronçons.
  */
+import type { Pays } from "./pays.ts";
+
 export const TAILLE_TUILE = 1000, NB_RELIEF = 51, CASES_TUILE = 100;
 export const codes = { champ: 0, jardin: 1, dense: 2, bois: 3, haie: 4, eau: 5 } as const;
 export const SURFACES = ["bitume", "paves", "gravier", "terre"] as const;
@@ -35,6 +37,12 @@ export interface TuileReelle {
   osm?: 0 | 1;
   /** Hors des données IGN : relief approximatif. */
   approx?: 1;
+  /** Pays dont suivre la signalisation ; absent : la France. Les km/h d'une route y valent `SANS_LIMITE` là où la loi n'en fixe pas. */
+  pays?: Pays;
+  /** Là où la limitation d'une route est plus basse que la sienne : route, morceau, d'une abscisse à l'autre du morceau (m), km/h, localité traversée (rang dans `noms`, -1 : aucune). */
+  passages?: [string, number, number, number, number, number][];
+  /** Directions d'un carrefour, préparées sur toute une région : nœud, route, puis localité (rang dans `noms`) et distance par la route (hectomètres), la plus proche d'abord. */
+  directions?: [string, string, ...number[]][];
 }
 export interface IndexReel {
   v: 1; id: string; nom: string; origine: { e: number; n: number }; cote: number; tuiles: string[]; sources: string[];

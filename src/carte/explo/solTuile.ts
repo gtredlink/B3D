@@ -26,7 +26,7 @@ export class SolTuile {
     for (let j = 0; j < N; j++) { if (fin || j % 3 === 2) yield; for (let i = 0; i < N; i++) ys[j * N + i] = terrain(x0 + (i - 1) * pas, z0 + (j - 1) * pas); }
     for (let j = 0; j < N; j++) { if (j % 6 === 5) yield; for (let i = 0; i < N; i++) {
       const q = j * N + i, ib = Math.min(n, Math.max(0, i - 1)), jb = Math.min(n, Math.max(0, j - 1)), jupe = ib !== i - 1 || jb !== j - 1, w = (jb + 1) * N + ib + 1, x = x0 + ib * pas, z = z0 + jb * pas;
-      pos[q * 3] = x; pos[q * 3 + 1] = ys[w] - (jupe ? 6 : 0); pos[q * 3 + 2] = z;
+      pos[q * 3] = x; pos[q * 3 + 1] = jupe ? this.pied(x, ys[w], z, fin ? 6 : pas) : ys[w]; pos[q * 3 + 2] = z;
       const nx = ys[w - 1] - ys[w + 1], nz = ys[w - N] - ys[w + N], l = Math.hypot(nx, 2 * pas, nz); nor[q * 3] = nx / l; nor[q * 3 + 1] = (2 * pas) / l; nor[q * 3 + 2] = nz / l;
       const c = this.donnees.explo!.couleurSol(x, z); for (let b = 0; b < 3; b++) col[q * 4 + b] = borne(c[b], 0, 1) * 255; col[q * 4 + 3] = 255;
     } }
@@ -40,6 +40,8 @@ export class SolTuile {
     const T = this.donnees.explo?.tunnels; if (!T?.routes.length) return undefined;
     return (...q) => { const [A, B, C] = q.map((k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]); if (!T.presque((A[0] + B[0] + C[0]) / 3, (A[2] + B[2] + C[2]) / 3)) return false; for (let u = 0; u <= 6; u++) for (let v = 0; u + v <= 6; v++) { const w = 6 - u - v, m = [0, 1, 2].map((k) => (A[k] * u + B[k] * v + C[k] * w) / 6); if (T.creux(m[0], m[2], m[1])) return true; } return false; };
   }
+  /** Bas de la jupe d'un carré : 6 m plus bas, mais jamais à travers le plafond d'un tunnel. */
+  private pied(x: number, y: number, z: number, marge: number): number { const t = this.donnees.explo?.tunnels?.en(x, z, marge), c = t ? t.y + t.haut + 0.05 : -Infinity; return y > c - 0.3 ? Math.max(y - 6, Math.min(y, c)) : y - 6; }
   private *carreCousu(k: number): Generator<void> {
     const t = this.donnees.tuile!, C = t.cote / 4, n = 50, pas = C / n, x0 = t.x + (k % 4) * C, z0 = t.z + Math.floor(k / 4) * C, N = 4 * n + 1, q = pas / 4, M = n + 2;
     // Hauteurs et marges gardées : la découpe et le maillage lisent les mêmes points.
@@ -76,7 +78,7 @@ export class SolTuile {
       // Trop raide pour de l'herbe : enrochement.
       const pierre = borne((0.8 - nor[s + 1]) / 0.16, 0, 1); if (pierre > 0) for (const [d, v] of [0.36, 0.34, 0.3].entries()) K[s + d] += (v * (0.9 + 0.2 * (((a * 7 + b * 13) % 5) / 4)) - K[s + d]) * pierre; }
     yield; // Jupe : jamais de jour entre deux finesses ni au bord de la zone.
-    const jupe = (pts: number[], sens: boolean) => { let avant: [number, number] | null = null; for (const c of pts) { const s = rang[c]; if (s < 0) continue; const b = P.length / 3; P.push(P[s * 3], P[s * 3 + 1] - 6, P[s * 3 + 2]); K.push(K[s * 3], K[s * 3 + 1], K[s * 3 + 2]); for (let d = 0; d < 3; d++) nor[b * 3 + d] = nor[s * 3 + d]; if (avant) { const [S, B] = avant; if (sens) idx.push(S, B, s, B, b, s); else idx.push(S, s, B, B, s, b); } avant = [s, b]; } };
+    const jupe = (pts: number[], sens: boolean) => { let avant: [number, number] | null = null; for (const c of pts) { const s = rang[c]; if (s < 0) continue; const b = P.length / 3; P.push(P[s * 3], this.pied(P[s * 3], P[s * 3 + 1], P[s * 3 + 2], 6), P[s * 3 + 2]); K.push(K[s * 3], K[s * 3 + 1], K[s * 3 + 2]); for (let d = 0; d < 3; d++) nor[b * 3 + d] = nor[s * 3 + d]; if (avant) { const [S, B] = avant; if (sens) idx.push(S, B, s, B, b, s); else idx.push(S, s, B, B, s, b); } avant = [s, b]; } };
     const bord = Array.from({ length: N }, (_, i) => i); jupe(bord, false); jupe(bord.map((i) => (N - 1) * N + i), true); jupe(bord.map((i) => i * N), true); jupe(bord.map((i) => i * N + N - 1), false);
     const V = P.length / 3, col = new Uint8Array(V * 4); for (let s = 0; s < V; s++) { for (let d = 0; d < 3; d++) col[s * 4 + d] = borne(K[s * 3 + d], 0, 1) * 255; col[s * 4 + 3] = 255; }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor.slice(0, V * 3), 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(V > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1)); g.computeBoundingSphere();

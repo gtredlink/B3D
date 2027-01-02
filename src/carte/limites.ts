@@ -11,7 +11,7 @@ import { estPlaisir } from "./plaisir.ts";
 import type { TronconRoute } from "./types.ts";
 
 /** Ce que la règle regarde d'une route. */
-export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee" | "aire" | "roulante">;
+export type RouteLimitee = Pick<TronconRoute, "id" | "autoroute" | "bretelle" | "acces" | "limite" | "terrePlein" | "agglo" | "zone30" | "sinueuse" | "serree" | "affichee" | "pays" | "libre" | "aire" | "roulante">;
 
 /** Sections larges et dégagées où le département a rétabli le 90. */
 export const SECTIONS_90: ReadonlySet<string> = new Set([
@@ -25,9 +25,12 @@ export const estCircuit = (id: string) => id.startsWith("circuit-") || id.starts
 
 /** Traversée d'une aire d'autoroute : on y roule au pas des piétons et des voitures qui manœuvrent. */
 export const LIMITE_AIRE = 50;
-/** Limite en km/h, par temps sec ou de pluie ; `null` sur un circuit fermé, où rien ne s'applique. */
+/** Limite en km/h, par temps sec ou de pluie ; `null` sur un circuit fermé, où rien ne s'applique, et sur une autoroute sans limitation (`libre`). */
 export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
   if (estCircuit(r.id)) return null;
+  // Hors de France : la valeur relevée, par tous les temps ; rien là où la loi ne fixe pas de limite.
+  if (r.libre) return null;
+  if (r.pays && r.affichee) return r.affichee;
   // Lieu réel : la limite relevée sur place (ou celle du genre de voie), abaissée sous la pluie comme le veut la règle.
   if (r.affichee) return pluie ? (r.affichee >= 130 ? 110 : r.affichee >= 110 ? 100 : r.affichee >= 90 ? 80 : r.affichee) : r.affichee;
   if (r.zone30) return 30;
@@ -42,10 +45,10 @@ export function limiteLegale(r: RouteLimitee, pluie = false): number | null {
 
 /** Limite à l'abscisse `s` : la même, ramenée à 50 dans un hameau et à l'entrée d'une ville. Le palier de 70 qui la précède ne vaut que dans le sens de l'arrivée : sans `sens`, il est ignoré. */
 export function limiteEn(r: RouteLimitee & Pick<TronconRoute, "hameaux" | "approches">, s: number, pluie = false, sens?: 1 | -1): number | null {
-  let l = limiteLegale(r, pluie); if (l === null) return l;
+  let l = limiteLegale(r, pluie) ?? (r.libre ? Infinity : null); if (l === null) return l;
   if (r.hameaux?.some((h) => s > h.s0 && s < h.s1)) l = Math.min(l, 50);
   for (const a of r.approches ?? []) if (s >= a.s0 && s <= a.s1 && (!a.sens || a.sens === sens)) l = Math.min(l, a.limite);
-  return l;
+  return l === Infinity ? null : l;
 }
 
 /** Mètres laissés après un panneau pour ralentir : on y juge encore sur l'ancienne limite. */

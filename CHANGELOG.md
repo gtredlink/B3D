@@ -2,7 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.86 (2 janvier 2027)
+## 0.1.87 (2 janvier 2027)
+
+- Eifel et sa région : les vrais noms des villes et des villages sur la grande carte, la mini-carte et les panneaux. Plaques jaunes à l'entrée et à la sortie de chaque localité, avec la suivante et sa distance, directions aux carrefours, sorties d'autoroute, numéros de route.
+- Eifel et sa région : limitations à l'allemande, relevées route par route : 50 en localité, 30 ou moins où c'est relevé, 100 dehors, autoroute libre là où elle l'est. Panneau, compteur, circulation, régulateur et police lisent la même valeur.
+- Exploration, tunnels : les panneaux d'une route souterraine sont au mur du tunnel, plus dans l'herbe au-dessus, et plus aucune bande verte ne traverse le plafond.
+- Eifel et sa région, exploration d'un lieu réel : les deux plus grosses marches, au bout de ponts très courts ou qui se séparent, sont reprises.
+
+## 0.1.86
 
 - Eifel et sa région : la sortie du circuit est propre jusqu'au rond-point, sans herbe sur la route, et la petite route qui passait sous la piste continue de l'autre côté au lieu de s'arrêter net.
 - Eifel et sa région, exploration d'un lieu réel : dans les carrefours en forte pente, la route dessinée est exactement celle où passent les roues ; plus rien ne s'enfonce dans le sol. Ponts et bretelles se rejoignent sans marche.
