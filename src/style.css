@@ -1145,4 +1145,5 @@ details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[
 /* Voyant de drapeau, sur piste : le même drapeau que celui des commissaires. */
 #voyant-drapeau { position: fixed; z-index: 5; top: 12px; left: calc(50% - 21px); width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(12, 15, 21, .82); border: 2px solid currentColor; pointer-events: none; color: #ffd21c; } #voyant-drapeau[hidden] { display: none; }
 #voyant-drapeau[data-couleur="bleu"] { color: #4a90ff; } #voyant-drapeau svg { width: 30px; height: 30px; } #voyant-drapeau .toile { fill: currentColor; } #voyant-drapeau .mat { stroke: #e8ecf2; stroke-width: 2; stroke-linecap: round; fill: none; }
-@media (prefers-reduced-motion: no-preference) { #voyant-drapeau { animation: fanion .9s ease-in-out infinite alternate; } @keyframes fanion { from { opacity: 1; } to { opacity: .72; } } }
+@keyframes fanion { from { opacity: 1; } to { opacity: .72; } }
+@media (prefers-reduced-motion: no-preference) { #voyant-drapeau { animation: fanion .9s ease-in-out infinite alternate; } }

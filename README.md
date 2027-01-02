@@ -2,7 +2,7 @@
 
 Jeu de conduite moto et voiture en 3D dans le navigateur (TypeScript, Three.js, Vite).
 
-Jouable en ligne : <https://gtredlink.github.io/b3d/>
+Jouable en ligne : <https://gtredlink.github.io/b3d/> • [Installer sur Steam Deck](https://gtredlink.github.io/b3d/deck/)
 
 <table>
   <tr>
@@ -26,13 +26,13 @@ Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://git
 
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
 
-**Sur Steam Deck**, ouvrez <https://gtredlink.github.io/b3d/deck/> en mode Bureau : un fichier à double-cliquer installe le jeu, l'ajoute à Steam avec ses images et le tient à jour. Ou, dans Konsole :
+### 🎮 [Installer sur Steam Deck](https://gtredlink.github.io/b3d/deck/)
 
-```sh
-curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh
-```
+1. Passez en **mode Bureau** : bouton Steam → Alimentation → Passer au Bureau.
+2. Ouvrez [gtredlink.github.io/b3d/deck](https://gtredlink.github.io/b3d/deck/), téléchargez l'installeur, double-cliquez dessus et acceptez.
+3. Retour au **mode Jeu** : B3D est dans la bibliothèque, rubrique « Hors Steam ».
 
-Aucun mot de passe n'est demandé. Détails, mise à jour et désinstallation : [guide Steam Deck](STEAM_DECK.md).
+Sans mot de passe, et le jeu se met à jour tout seul. Réglage de la manette, ligne de commande, désinstallation : [guide Steam Deck](STEAM_DECK.md).
 
 Au lancement, le site charge la dernière version en ligne, même si le navigateur a gardé l'ancienne. Un onglet laissé ouvert prévient quand une version plus récente existe.
 
