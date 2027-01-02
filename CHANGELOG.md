@@ -2,7 +2,12 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.94 (2 janvier 2027)
+## 0.1.95 (2 janvier 2027)
+
+- Bac à sable : radars fixes, voitures-radars et police se choisissent dans les réglages, éteints au départ. Tout y est sans suite : ni amende, ni point, ni pneu crevé, ni véhicule saisi. Le boîtier d'alerte est compris et gratuit. Les réglages de la carrière restent à part.
+- Grande carte : une fois agrandie, elle se déplace avec des flèches à l'écran, les flèches du clavier ou le stick droit ; les gâchettes règlent le zoom, et le bouton du milieu choisit le point visé.
+
+## 0.1.94
 
 - Ponts d'Azur : les murets ne dépassent plus sur la route là où une départementale rejoint le pont. Dix ponts étaient touchés, dont celui du Bois-Noir près du lac Bleu.
 

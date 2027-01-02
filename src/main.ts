@@ -65,7 +65,7 @@ import {
 } from "./garage.ts";
 import { LIGNES, LIGNES_POUR, lireEchappement } from "./echappements.ts";
 import { Frolements } from "./frolements.ts";
-import { cadrerVue, dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
+import { cadrerVue, carteAgrandie, deplacerVue, surCadrage, dessinerGrandeCarte, Hud, lieuxSurCarte, rayonCarte, surDeplacementRepere } from "./hud.ts";
 import { avancerItineraire, Decouverte, Guide, poserRepere, primeRoute, RAYON_ARRIVEE_REPERE, type Itineraire, type Repere } from "./itineraire.ts";
 import { CopieDisque, pont } from "./copieDisque.ts";
 import { SILHOUETTES } from "./carte/silhouettes.ts";
@@ -602,7 +602,13 @@ const meteo = new Meteo(lus.prochaineAverse, Math.random, partPluie);
 /** Mode carrière : radars fixes et police, à activer ou couper à tout moment. Les deux coupés, plus de permis à points. */
 /** Secours réels : en solo seulement, les scènes d'accident ne se partagent pas encore à plusieurs. */
 let secoursReels = lus.secoursReels !== false;
-let radarsFixes = lus.radarsFixes === true, voituresRadar = lus.voituresRadar === true, policeActive = lus.police === true, rappelsCode = lus.rappelsCode !== false, densiteRadars = lireDensite(lus.densiteRadars), densitePolice = lireDensite(lus.densitePolice);
+interface Controles { fixes: boolean; mobiles: boolean; police: boolean }
+/** Chaque mode garde ses contrôles. En bac à sable ils ne coûtent rien, et le boîtier d'alerte est compris. */
+const controlesCarriere: Controles = { fixes: lus.radarsFixes === true, mobiles: lus.voituresRadar === true, police: lus.police === true }, controlesBac: Controles = { fixes: lus.controlesBac?.fixes === true, mobiles: lus.controlesBac?.mobiles === true, police: lus.controlesBac?.police === true };
+let boitierBac = lus.controlesBac?.boitier !== false;
+let { fixes: radarsFixes, mobiles: voituresRadar, police: policeActive } = lus.mode === "bac" ? controlesBac : controlesCarriere;
+const rangerControles = () => Object.assign(mode === "bac" ? controlesBac : controlesCarriere, { fixes: radarsFixes, mobiles: voituresRadar, police: policeActive });
+let rappelsCode = lus.rappelsCode !== false, densiteRadars = lireDensite(lus.densiteRadars), densitePolice = lireDensite(lus.densitePolice);
 const averseActive = () => averses && partPluie > 0 && mode === "carriere";
 let meteoGardee = 0;
 /** Ciel, gouttes et eau au sol, qui changent peu à peu. `voulue` : pluie choisie par le joueur, hors averses. */
@@ -915,10 +921,11 @@ function reglerHeure(m: ModeHeure) {
 }
 const garder = () => {
   if (partieRemplacee) return;
+  rangerControles();
   try {
     localStorage.setItem(CLE, JSON.stringify({
       ...lusTels, aides: { ...aides, adherence: verrouGomme.propre(aides) }, boites: memoireBoite, grip: VERSION_GRIP, ...(surBureau && styleAuto ? { style: repris.depart, stylePlafond: repris.depart } : { style: allege ? styleChoisi : style, stylePlafond: qualiteAuto.plafond }), styleAuto, styleAppareil: appareil, conduite, mode, onglet, circulationCircuit, circulationPiste, roulage: 2, conduiteCircuit,
-      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, musique: musique.volume, heure: modeHeure, horloge: heure, jour: jourCourant(), dureeCycle, densiteRadars, densitePolice, partPluie, cycleLent: true, teteMobile: camera.teteMobile, retroGlaces: retros.glaces, retroChoisi: retros.choix !== null, retroVirtuel: retros.virtuel, resolution, graphismes, choixRetro, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes, voituresRadar, police: policeActive, secoursReels, rappelsCode, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, karts: reglageKarts,
+      circulation: retour?.circulation ?? circulation, conso: retour?.conso ?? consoCle, vehicule: (retour ?? service)?.genre ?? v.genre, motoId: (retour ?? service)?.motoId ?? moto.fiche.id, voitureId: (retour ?? service)?.voitureId ?? voiture.fiche.id, volume: son.volume, musique: musique.volume, heure: modeHeure, horloge: heure, jour: jourCourant(), dureeCycle, densiteRadars, densitePolice, partPluie, cycleLent: true, teteMobile: camera.teteMobile, retroGlaces: retros.glaces, retroChoisi: retros.choix !== null, retroVirtuel: retros.virtuel, resolution, graphismes, choixRetro, carteTournante, vueVerrouillee: camera.verrouillee, assurance: garageStore.formuleInitiale, difficulte, perso: lirePerso(), radarsFixes: controlesCarriere.fixes, voituresRadar: controlesCarriere.mobiles, police: controlesCarriere.police, controlesBac: { ...controlesBac, boitier: boitierBac }, secoursReels, rappelsCode, averses, prochaineAverse: meteo.attente, usure: echelleUsure, maintienVoie: voieVoulue, karts: reglageKarts,
     }));
   } catch { /* stockage refusé ou plein : le jeu continue sans mémoriser */ }
 };
@@ -1289,7 +1296,7 @@ function reglerCirculation(c: string) {
     traficActif.part = epreuve ? 1 : partTrafic(); // une épreuve garde la circulation prévue, quelle que soit l'heure
     // Le réglage donne une heure moyenne : un tiers de plus en pointe, presque personne au cœur de la nuit.
     const M = moyens, crans = Object.keys(CIRCULATIONS), tenu = circulationTenue(c, moyens.circulation, crans), n = CIRCULATIONS[tenu][1], urgent = secours.urgence && !epreuve;
-    traficActif.cyclistes = epreuve ? 0 : M.cyclistes; traficActif.voituresRadar = voituresRadar && mode === "carriere" && !epreuve ? densiteRadars : 0; suivreAffluence();
+    traficActif.cyclistes = epreuve ? 0 : M.cyclistes; traficActif.voituresRadar = voituresRadar && !epreuve ? densiteRadars : 0; suivreAffluence();
     const base = usagersVoulus(n, M.usagers), plus = urgent ? usagersUrgence(crans.map((k) => CIRCULATIONS[k][1]), crans.indexOf(tenu), M.usagers) : base;
     renfort = urgent ? base / Math.max(1, plus) : null;
     traficActif.regler(epreuve ? n : plus, v.x, v.z);
@@ -1723,7 +1730,8 @@ function finDePartie() {
 
 // --- Courrier : contraventions à payer, majoration, saisie (courrier.ts)
 const lieuActuel = () => carteActive.zoneEn?.(v.x, v.z) ?? "Route";
-function poster(titre: string, detail: string, amende: number, points: number, delit: boolean) { garageStore.courrier.push(nouvelleLettre(titre, detail, amende, points, delit)); garageStore.garderPermis(); }
+function poster(titre: string, detail: string, amende: number, points: number, delit: boolean) { if (garageStore.illimite) return; // bac à sable : sans suite
+  garageStore.courrier.push(nouvelleLettre(titre, detail, amende, points, delit)); garageStore.garderPermis(); }
 let courrierVu = -1, courrierGarde = 0;
 function suivreCourrier(dt: number) {
   const L = garageStore.illimite ? [] : garageStore.courrier, n = mode === "carriere" && !epreuve && !pret ? L.filter(recue).length : 0;
@@ -1787,8 +1795,8 @@ const police = new ViePolice(monde.scene, {
   flasher: (k, limite) => {
     const s = sanctionner(k, limite, garageStore.permis.recidive > 0); if (!s) return;
     flasherEcran(); poster("Excès de vitesse", `${lieuActuel()} : ${Math.round(k)} km/h mesurés, ${limite + s.exces} retenus pour ${limite}`, s.amende, s.points, s.delit);
-    dire(`Flashé : ${limite + s.exces} km/h retenus sur ${Math.round(k)} mesurés, pour ${limite} : l'avis arrivera par courrier`, 5);
-    if (offreBoitier("proposePv")) { finMessage += 7000; $("message").append(boutonBoitier(`S'abonner au boîtier d'alerte : ${tarifBoitier()}`)); }
+    dire(`Flashé : ${limite + s.exces} km/h retenus sur ${Math.round(k)} mesurés, pour ${limite} : ${garageStore.illimite ? "sans suite en bac à sable" : "l'avis arrivera par courrier"}`, 5);
+    if (!garageStore.illimite && offreBoitier("proposePv")) { finMessage += 7000; $("message").append(boutonBoitier(`S'abonner au boîtier d'alerte : ${tarifBoitier()}`)); }
   },
   jeter: (o, roulis, vn) => { if (Math.hypot(o.x - v.x, o.z - v.z) < 140) jeterMotard(o, roulis, vn, parcPolice().moto.visuel.piloteCouleur!); },
   tir: (t) => tirerPneus(t), evenement: (e) => evenementPolice(e), prevenir: (t) => { dire(t, 4); son.signaler(); },
@@ -1804,10 +1812,11 @@ const police = new ViePolice(monde.scene, {
 });
 police.regler(densiteRadars, densitePolice);
 const controlesActifs = () => radarsFixes || voituresRadar || policeActive;
-const permisEnJeu = () => mode === "carriere" && controlesActifs() && !epreuve && !sejour && !enExploration && (secours.transport || (!pret && !enService())); // urgence et bus : ni radars ni police ; transport en ambulance : comme tout le monde
+const permisEnJeu = () => (mode === "carriere" || !multi.actif) && controlesActifs() && !epreuve && !sejour && !enExploration && (secours.transport || (!pret && !enService())); // urgence et bus : ni radars ni police ; transport en ambulance : comme tout le monde
 const texteSanction = (paye: number, points: number) => `−${euros(paye)}${points ? `, −${points} point${points > 1 ? "s" : ""} (reste ${garageStore.permis.points} sur ${garageStore.permis.max})` : ", aucun point retiré"}`;
 /** Prélève l'amende, dans la limite de l'argent disponible, et retire les points. Rend le montant payé. */
 function infliger(amende: number, points: number, delit: boolean): number {
+  if (garageStore.illimite) return 0;
   const paye = Math.min(garageStore.credits, amende); garageStore.depenser(paye); if (amende - paye >= 1 && !garageStore.illimite) garageStore.courrier.push(soldeImpaye("Amende impayée", Math.round(amende - paye))); retirer(garageStore.permis, points, delit); garageStore.garderPermis(); return paye;
 }
 /** Excès de vitesse relevé par la patrouille, fuite comprise. En France, un même contrôle ne coûte jamais plus de huit points. */
@@ -1828,13 +1837,14 @@ function coutPolice() {
 function facturerPolice() { const n = coutPolice(); police.touchees = []; if (n && !garageStore.illimite) { garageStore.courrier.push(degatsPolice(n, police.patrouille.service)); garageStore.garderPermis(); } return n; }
 /** Véhicule détruit pendant la poursuite : plus rien à confisquer, tout arrive par courrier. */
 function sanctionnerParCourrier() {
+  if (garageStore.illimite) { police.touchees = []; police.patrouille.annuler(); return; }
   const b = bilanPolice(), du = facturerPolice(); if (b.amende || b.points) poster(b.refus ? "Refus d'obtempérer" : parForce("Contrôle de police"), lieuActuel(), b.amende, b.points, b.grave); police.patrouille.annuler();
   if (!b.amende && !b.points) return;
   const titre = parForce("Contrôle de police"), degatsA = parForce("Dégâts du véhicule de police"), enseigne = enseignePolice(); // relevé maintenant : la fenêtre s'ouvre plus tard
   procesVerbal = () => vueDepannage(titre, `${b.exces ? `Mesuré à ${Math.round(b.mesure)} km/h, retenu ${b.limite + b.exces} pour une limite de ${b.limite}.` : ""}${b.refus ? " Vous avez aussi refusé d'obtempérer." : ""}${b.danger ? " Votre fuite a causé un accident grave." : ""}`.trim(), [carteDepannage("Prendre le procès-verbal", [...lignesPolice(b), ...(du ? [[`${degatsA} : ${euros(du)}, facture par courrier`] as [string]] : []), ["À régler par courrier"]], euros(b.amende), enseigne, () => { $("depannage").hidden = true; }, true), ...ligneBoitier()]);
 }
 /** Départ ailleurs (épreuve, service, autre monde ou autre mode) en pleine poursuite : l'avis arrive par courrier. */
-function solderPolice() { if (!police.patrouille.engagee || garageStore.illimite) return; sanctionnerParCourrier(); if (procesVerbal) dire(parForce("La police a relevé votre plaque : l'avis arrivera par courrier"), 5); procesVerbal = null; }
+function solderPolice() { if (!police.patrouille.engagee) return; if (garageStore.illimite) { police.patrouille.annuler(); return; } sanctionnerParCourrier(); if (procesVerbal) dire(parForce("La police a relevé votre plaque : l'avis arrivera par courrier"), 5); procesVerbal = null; }
 /** Suite d'un véhicule détruit : les agents d'abord, s'ils avaient quelque chose à dire. */
 function ouvrirEpave(): boolean { if (garageStore.perte && procesVerbal) { const montrer = procesVerbal; procesVerbal = null; attentePv = 0; montrer(); return true; } return epave.ouvrir(); }
 /** Fenêtre des agents, montrée une fois avant la suite de l'accident. */
@@ -1847,21 +1857,28 @@ const lignesPolice = (b: ReturnType<typeof bilanPolice>): [string, string?][] =>
 /** Dégâts du joueur à l'ordre d'arrêt : ce qui s'y ajoute pendant la fuite reste à sa charge. */
 let degatsAvantFuite = Infinity;
 function suivreFuite() {
-  if (!police.patrouille.enFuite || degatsActifs().total < degatsAvantFuite + 0.01 || !garageStore.possede(v.genre, v.fiche.id)) return;
+  if (garageStore.illimite || !police.patrouille.enFuite || degatsActifs().total < degatsAvantFuite + 0.01 || !garageStore.possede(v.genre, v.fiche.id)) return;
   const c = garageStore.carnet(v.genre, v.fiche.id); if (!c.fuite) { c.fuite = true; garageStore.garderCarnets(); }
 }
 /** Les agents d'un barrage visent les pneus, jamais autre chose. À moto, la roue arrière se dégonfle sans éclater. */
 function tirerPneus(t: { x: number; y: number; z: number; touche: boolean }) {
   const d = Math.hypot(t.x - v.x, t.z - v.z); son.tir(1 - d / 160); effets.souffler(t.x, t.y, t.z, [(v.x - t.x) / d * 6, 0.4, (v.z - t.z) / d * 6], ETINCELLE);
-  const c = garageStore.carnet(v.genre, v.fiche.id), deux = v === moto; if (!t.touche || c.creve || !garageStore.possede(v.genre, v.fiche.id)) return;
+  const c = garageStore.carnet(v.genre, v.fiche.id), deux = v === moto; if (garageStore.illimite || !t.touche || c.creve || !garageStore.possede(v.genre, v.fiche.id)) return;
   const droite = (t.x - v.x) * Math.cos(v.cap) + (t.z - v.z) * Math.sin(v.cap) > 0; c.creve = { roue: deux ? 1 : (Math.random() < 0.5 ? 0 : 2) + (droite ? 1 : 0), air: 1, vite: !deux, metres: 0, jante: 0, aile: 0 };
   annoncerPneu(deux ? "creve" : "eclate", c);
 }
+const limiteDite = (b: { mesure: number; limite: number }) => `${Math.round(b.mesure)} km/h pour ${b.limite}`;
 function evenementPolice(e: EvenementPolice) {
   if (e === "ordre") { degatsAvantFuite = degatsActifs().total; dire(parForce(regles().assurance ? "Police : arrêtez-vous sur le côté. En cas de fuite, aucune assurance ne paiera les dégâts" : "Police : rangez-vous sur le côté et arrêtez-vous"), 7); return; }
   if (e === "bouge") { dire("Contrôle en cours : restez à l'arrêt", 5); return; }
   if (e === "refus") { dire("Refus d'obtempérer : arrêtez-vous immédiatement", 6); return; }
   const b = bilanPolice();
+  // Bac à sable : on joue au chat et à la souris, puis chacun repart. Ni amende, ni point, ni véhicule saisi.
+  if (garageStore.illimite) {
+    police.touchees = []; const vu = b.exces ? `${limiteDite(b)}` : b.vues.length ? b.vues.map((f) => f.nom).join(", ") : "";
+    if (e === "perdu") dire("Vous avez semé la police", 5); else if (e === "panne") dire(parForce("La voiture de police est hors d'usage"), 5);
+    else { if (e !== "releve") police.patrouille.conclure(); dire(`${parForce("Contrôle de police")}${vu ? ` : ${vu}` : ""} • sans suite en bac à sable`, 6); } return;
+  }
   // Semée ou hors d'usage : le joueur s'en sort, sans renfort ni barrage. Sa plaque est connue, l'amende arrive majorée.
   if ((e === "perdu" || e === "panne") && b.refus) {
     const du = facturerPolice(), amende = Math.round(b.amende * MAJOREE); poster("Refus d'obtempérer, amende majorée", lieuActuel(), amende, b.points, b.grave);
@@ -1910,16 +1927,17 @@ function suivreVoituresRadar(dt: number, jeu: boolean) {
   const m = jeu ? enRoulant.pas(dt, tousUsagers, v) : (enRoulant.oublier(), null); if (!m || (m.face && v === moto)) return; // une moto n'a pas de plaque à l'avant
   const q = lireVoie?.(v.x, v.z, v.y), r = q?.trace?.r, limite = q && r && limiteRelevee(r, q.s ?? 0, mouille, Math.sin(v.cap) * q.tx - Math.cos(v.cap) * q.tz > 0 ? 1 : -1); if (!limite) return;
   const k = v.vitesse * 3.6, s = sanctionner(k, limite, garageStore.permis.recidive > 0, true); if (s) poster("Excès de vitesse", `Voiture-radar, ${lieuActuel()} : ${Math.round(k)} km/h mesurés, ${limite + s.exces} retenus pour ${limite}`, s.amende, s.points, s.delit);
+  if (s && garageStore.illimite) dire(`Voiture-radar : ${limite + s.exces} km/h retenus pour ${limite}, sans suite en bac à sable`, 4);
 }
 function suivrePolice(dt: number) {
   const jeu = permisEnJeu(), q = garageStore.permis, bon = carteActive === carteSurveillee; if (!bon) { if (carteSurveillee) solderPolice(); carteSurveillee = carteActive; police.installer(enExploration ? null : carteActive); }
-  police.pas(Math.min(0.05, dt), v, { moto: v === moto, radars: jeu && radarsFixes, police: jeu && policeActive && traficActif instanceof TraficReseau, boitier: mode === "carriere" && q.abonne, accidents: tousUsagers.filter((o) => o.libre > 2), mobiles: jeu && voituresRadar ? tousUsagers.filter(estRadar) : [] });
+  police.pas(Math.min(0.05, dt), v, { moto: v === moto, radars: jeu && radarsFixes, police: jeu && policeActive && traficActif instanceof TraficReseau, boitier: garageStore.illimite ? boitierBac : q.abonne, accidents: tousUsagers.filter((o) => o.libre > 2), mobiles: jeu && voituresRadar ? tousUsagers.filter(estRadar) : [] });
   suivreVoituresRadar(Math.min(0.05, dt), jeu && voituresRadar);
-  if (jeu && !q.abonne && !q.proposeVue && performance.now() > finMessage && police.enVue(v) && offreBoitier("proposeVue")) { dire("Contrôle routier dans le secteur. Un boîtier d'alerte prévient avant :", 12); $("message").append(boutonBoitier(`S'abonner : ${tarifBoitier()}`)); }
+  if (jeu && !garageStore.illimite && !q.abonne && !q.proposeVue && performance.now() > finMessage && police.enVue(v) && offreBoitier("proposeVue")) { dire("Contrôle routier dans le secteur. Un boîtier d'alerte prévient avant :", 12); $("message").append(boutonBoitier(`S'abonner : ${tarifBoitier()}`)); }
   if (traficActif instanceof TraficReseau) { const p = police.patrouille; traficActif.police = p.surRoute && p.auto ? p.auto.voiture : null; traficActif.policeSonne = p.sirene; traficActif.barrages = [...police.barrages.autos.map((a) => a.corps), ...corpsSecours()]; }
   suivreFuite();
   suivreCode(Math.min(0.05, dt), jeu); suivreCourrier(Math.min(0.05, dt));
-  if (jeu && v.vitesse > 1) {
+  if (jeu && !garageStore.illimite && v.vitesse > 1) {
     const rendus = avancerPermis(q, dt); if (rendus > 0) { garageStore.garderPermis(); dire(`Permis : ${rendus} point${rendus > 1 ? "s" : ""} récupéré${rendus > 1 ? "s" : ""}, ${q.points} sur ${q.max}`, 5); }
     if ((permisGarde += dt) > 60) { permisGarde = 0; garageStore.garderPermis(); }
   }
@@ -2768,8 +2786,8 @@ const teleportationPermise = () => mode === "bac" || sejour !== null || carteAct
 function dessinerCarte() {
   teleporterDepuisCarte = dessinerGrandeCarte($("canvas-grande-carte") as HTMLCanvasElement, carteActive, v, multi.actif ? [...tousUsagers, ...pointsMulti()] : tousUsagers, traceMonde, enService() ? enMission() : livraisons.actives, itineraire, decouverte, repere, zonesCarte());
   const tele = teleportationPermise() && carteTeleporte;
-  $("carte-aide").textContent = tele ? "Appui : se téléporter • molette ou pincement : agrandir" : repere ? "Glissez le repère pour le déplacer, touchez-le pour l'effacer" : "Appui : poser un repère, le GPS y mène • molette ou pincement : agrandir";
-  $("carte-effacer").hidden = !repere;
+  $("carte-aide").textContent = tele ? "Appui : se téléporter • molette ou pincement : agrandir • glisser ou flèches : déplacer" : repere ? "Glissez le repère pour le déplacer, touchez-le pour l'effacer" : "Appui : poser un repère, le GPS y mène • molette ou pincement : agrandir • glisser ou flèches : déplacer";
+  $("carte-effacer").hidden = !repere; montrerFleches();
   $("carte-clic").hidden = !teleportationPermise() || carteActive.estPiste;
   $("carte-clic").textContent = carteTeleporte ? "Poser un repère" : "Se téléporter";
 }
@@ -2826,17 +2844,31 @@ addEventListener("keydown", (e) => {
   if (!carteOuverte || e.ctrlKey || e.metaKey) return;
   if (e.key === "+" || e.key === "=") cadrerVue(1.5); else if (e.key === "-") cadrerVue(1 / 1.5); else if (e.key === "0") cadrerVue(0);
 });
-($("canvas-grande-carte") as HTMLCanvasElement).onclick = (e) => {
+const montrerFleches = () => { $("carte-fleches").hidden = !carteAgrandie(); };
+surCadrage.suite = montrerFleches;
+// Carte agrandie : flèches à l'écran (tenues, elles continuent), flèches ou ZQSD au clavier, stick droit et gâchettes à la manette.
+const TOUCHES_CARTE: Readonly<Record<string, [number, number]>> = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+addEventListener("keydown", (e) => { const t = TOUCHES_CARTE[e.code]; if (!carteOuverte || !t || e.ctrlKey || e.metaKey || !carteAgrandie()) return; e.preventDefault(); deplacerVue(t[0] * 0.08, t[1] * 0.08); });
+for (const b of $("carte-fleches").querySelectorAll<HTMLButtonElement>("[data-dx]")) {
+  const [dx, dz] = [Number(b.dataset.dx), Number(b.dataset.dz)]; let tenu = 0, glisse = false; const fin = () => { cancelAnimationFrame(tenu); tenu = 0; };
+  b.onclick = () => { if (!glisse) deplacerVue(dx * 0.2, dz * 0.2); glisse = false; };
+  b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); glisse = false; const t0 = performance.now(); let avant = t0; const suite = (t: number) => { if (t - t0 > 280) { glisse = true; deplacerVue(dx * 0.0007 * (t - avant), dz * 0.0007 * (t - avant)); } avant = t; tenu = requestAnimationFrame(suite); }; tenu = requestAnimationFrame(suite); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = fin;
+}
+$("carte-centre").onclick = () => { const r = $("canvas-grande-carte").getBoundingClientRect(); choisirSurCarte(r.left + r.width / 2, r.top + r.height / 2); };
+($("canvas-grande-carte") as HTMLCanvasElement).onclick = (e) => choisirSurCarte(e.clientX, e.clientY);
+/** Appui en un point de l'écran : repère, fiche d'un lieu ou téléportation. */
+function choisirSurCarte(px: number, py: number) {
   if (!teleporterDepuisCarte) return;
-  const { x, z } = teleporterDepuisCarte(e.clientX, e.clientY), toile = $("canvas-grande-carte") as HTMLCanvasElement, metre = rayonCarte(toile, 1);
+  const { x, z } = teleporterDepuisCarte(px, py), toile = $("canvas-grande-carte") as HTMLCanvasElement, metre = rayonCarte(toile, 1);
   // Repère GPS touché : il s'efface, même posé sur un lieu.
   const surRepere = repere && !epreuve && (!teleportationPermise() || !carteTeleporte) && Math.hypot(repere.x - x, repere.z - z - 14 * metre) < 18 * metre;
   // Un lieu sous le doigt : sa fiche s'ouvre, plutôt que d'agir juste à côté.
-  const la = surRepere || epreuve ? [] : lieuxSurCarte(toile, e.clientX, e.clientY);
+  const la = surRepere || epreuve ? [] : lieuxSurCarte(toile, px, py);
   if (la.length) { ficheLieux(la, () => agirIci(x, z, true)); return; }
   if (!$("carte-lieux").hidden) { fermerLieux(); return; }
   agirIci(x, z);
-};
+}
 /** Action de la carte en un point précis : téléportation, pose ou effacement du repère. */
 function agirIci(x: number, z: number, exact = false) {
   if (!teleportationPermise() || (!carteActive.estPiste && !carteTeleporte)) {
@@ -3932,13 +3964,14 @@ function menuSecours() {
 /** Police, radars, permis et boîtier d'alerte, dans l'onglet Partie. */
 function menuPermis() {
   const q = garageStore.permis, bouton = (t: string, on: boolean | null, f: () => void, actif = true) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (on !== null) b.setAttribute("aria-pressed", String(on)); b.disabled = !actif; b.onclick = () => { f(); garageStore.garderPermis(); garder(); menu(); }; return b; };
-  $("police").replaceChildren(bouton("Ni radars ni police", !controlesActifs(), () => { radarsFixes = voituresRadar = policeActive = false; }), bouton("Radars fixes", radarsFixes, () => { radarsFixes = !radarsFixes; }), bouton("Voitures-radars", voituresRadar, () => { voituresRadar = !voituresRadar; reglerCirculation(circulation); }), bouton("Police", policeActive, () => { policeActive = !policeActive; }), ...(controlesActifs() ? [bouton("Rappels du code", rappelsCode, () => { rappelsCode = !rappelsCode; })] : []));
+  $("police").replaceChildren(bouton("Ni radars ni police", !controlesActifs(), () => { radarsFixes = voituresRadar = policeActive = false; }), bouton("Radars fixes", radarsFixes, () => { radarsFixes = !radarsFixes; }), bouton("Voitures-radars", voituresRadar, () => { voituresRadar = !voituresRadar; reglerCirculation(circulation); }), bouton("Police", policeActive, () => { policeActive = !policeActive; }), ...(controlesActifs() ? [bouton("Rappels du code", rappelsCode, () => { rappelsCode = !rappelsCode; })] : []), ...(mode === "bac" && controlesActifs() ? [bouton("Boîtier d'alerte", boitierBac, () => { boitierBac = !boitierBac; })] : []));
+  $("police-bac").hidden = mode !== "bac";
   for (const [id, actif, valeur, poser] of [["radars", radarsFixes || voituresRadar, densiteRadars, (x: number) => { densiteRadars = x; }], ["controles", policeActive, densitePolice, (x: number) => { densitePolice = x; }]] as const) {
     const c = $(`${id}-part`) as HTMLInputElement, texte = () => { $(`${id}-val`).textContent = NOMS_DENSITE[c.valueAsNumber]; };
     $(`${id}-reglage`).hidden = !actif; c.max = String(DENSITES.length - 1); c.value = String((DENSITES as readonly number[]).indexOf(valeur)); texte();
     c.oninput = texte; c.onchange = () => { poser(DENSITES[c.valueAsNumber]); police.regler(densiteRadars, densitePolice); garder(); };
   }
-  const suivi = controlesActifs(); $("bloc-permis").hidden = !suivi;
+  const suivi = controlesActifs() && mode !== "bac"; $("bloc-permis").hidden = !suivi;
   $("permis-info").textContent = q.ecole > 0 ? "Permis invalidé : une minute d'auto-école vous attend dès que vous reprenez la route." : `Permis : ${q.points} points sur ${q.max}${q.max < POINTS ? " (période probatoire)" : ""}${q.recidive > 0 ? " • Récidive en cas de nouveau grand excès" : ""}`;
   $("permis-stage").replaceChildren(bouton(`Stage de récupération : +${STAGE.points} points, ${euros(STAGE.prix)}`, null, () => { if (stagePossible(q, garageStore.credits) && garageStore.depenser(STAGE.prix)) { faireStage(q); dire(`Stage effectué : ${q.points} points sur ${q.max}`, 4); } }, stagePossible(q, garageStore.credits)));
   $("stage-info").textContent = q.stage > 0 ? `Prochain stage possible dans ${Math.ceil(q.stage / 60)} min de conduite.` : q.points >= q.max ? "Tous vos points sont là : aucun stage à faire." : "Le stage se règle ici, sans avoir à le suivre. Rouler sans infraction rend aussi des points.";
@@ -4161,7 +4194,7 @@ function changerMode(m: Mode) {
   solderPolice(); finirService(); noterDegats();
   rapatrier(); sauverPositionCourante(); sauverDecouverte();
   const ici = memoire.parId(carteActive.id);
-  finirAverse(); mode = m; cleTour = "";
+  rangerControles(); finirAverse(); mode = m; cleTour = ""; ({ fixes: radarsFixes, mobiles: voituresRadar, police: policeActive } = m === "bac" ? controlesBac : controlesCarriere);
   memoire = new MemoireMondes(stockage, CLE_MEMOIRE_MONDES + suffixe()); if (ici) memoire.enregistrer(ici);
   const decouvre = m === "bac" && stockage?.getItem(CLE_GARAGE + suffixe()) === null;
   garageStore.utiliser(CLE_GARAGE + suffixe(), m === "bac");
@@ -4404,7 +4437,7 @@ function montrerBilan() {
     ["Missions", String(c.missions)], ["Médailles", `${b.medailles} sur ${SCENARIOS.length * 3}`],
     ["Tours de circuit", String(c.tours ?? 0)], ["Routes découvertes", `${Math.floor(b.routes * 100)} %`],
     ["Objectifs", `${OBJECTIFS.filter((o) => c.faits.includes(o.id)).length} sur ${OBJECTIFS.length}`], ["Bonus trouvés", `${c.bonus.length} sur ${NOMBRE_BONUS}`],
-    ...(policeActive || radarsFixes || voituresRadar ? [["Points de permis", `${q.points} sur ${q.max}`] as [string, string]] : []),
+    ...(mode !== "bac" && controlesActifs() ? [["Points de permis", `${q.points} sur ${q.max}`] as [string, string]] : []),
   ];
   const fiches = (l: [string, string][]) => l.map(([nom, valeur]) => { const d = document.createElement("div"), t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = nom; x.textContent = valeur; d.append(t, x); return d; });
   boite.replaceChildren(...fiches(L));
@@ -4544,7 +4577,7 @@ function menu() {
   })));
   $("argent").replaceChildren(...(Object.keys(DIFFICULTES) as Difficulte[]).map((d) => bouton(DIFFICULTES[d].nom, difficulte === d, () => { difficulte = d; reglesChangees(); garder(); })));
   $("perso").hidden = difficulte !== "libre"; if (difficulte === "libre") $("perso").replaceChildren(...champsPerso(() => { reglesChangees(); garder(); menu(); }));
-  $("bloc-assurance").hidden = !regles().assurance; $("bloc-boitier").hidden = $("bloc-police").hidden = mode !== "carriere"; menuSecours(); if (mode === "carriere") menuPermis();
+  $("bloc-assurance").hidden = !regles().assurance; $("bloc-boitier").hidden = mode !== "carriere"; menuSecours(); menuPermis();
   $("argent-info").textContent = `Vous avez ${euros(garageStore.credits)}. ${DIFFICULTES[difficulte].dire}`;
   $("usures").replaceChildren(...(Object.keys(ECHELLES) as Echelle[]).map((k) => bouton(ECHELLES[k].nom, k === echelleUsure, () => { echelleUsure = k; garder(); })));
   $("usures").hidden = mode !== "carriere";
@@ -5142,7 +5175,7 @@ function montrerSansMission() {
 }
 /** Panneau ouvert au premier plan, s'il y en a un. */
 const panneauOuvert = () => ["epreuve-fin", "auto-ecole", "depannage", "assistant", "campagne", "showroom", "garage", "livraisons", "grande-carte", "menu"].map((id) => $(id)).find((e) => !e.hidden) ?? null;
-function naviguerManette() {
+function naviguerManette(dt: number) {
   if (entrees.mobile.manetteEnMain !== entrees.auPad) {
     entrees.mobile.manetteEnMain = entrees.auPad;
     document.body.classList.toggle("au-pad", entrees.auPad);
@@ -5151,6 +5184,7 @@ function naviguerManette() {
   const g = entrees.geste, p = panneauOuvert();
   if (g && !p && session.ouvert) { if (g.retour) session.ouvrir(false); else naviguer(session.el, g); return; }
   if (!g || !p) return;
+  if (p.id === "grande-carte") { const c = g.carte; if (c.zoom) cadrerVue(Math.exp(c.zoom * 1.6 * dt)); if (c.x || c.y) deplacerVue(c.x * 0.8 * dt, c.y * 0.8 * dt); }
   if (g.onglet && p.id === "menu" && (page === "jeu" || page === "reglages")) { const l = ongletsVisibles(); changerOnglet(l[(l.indexOf(onglet) + g.onglet + l.length) % l.length]); $("onglets").querySelector<HTMLElement>('[aria-selected="true"]')?.focus(); }
   if (g.retour) { if (p.id !== "menu") agir("menu"); else if (page !== "accueil" && !(page === "jeu" && aRoule)) allerPage(pageAvant()); else if (!sansVehicule()) mettrePause(false); }
   else naviguer(p, g);
@@ -5164,7 +5198,7 @@ function avancer(dt: number) {
   moto.retour = entrees.reponse.retour; moto.douceur = entrees.reponse.douceur; voiture.mains = autonome.active ? null : { retour: entrees.reponse.rend, douceur: Math.max(0, entrees.reponse.braque) };
   let cmd = entrees.lire(dt, v === voiture, aides.origine && aides.abs && !v.abs ? v.freinTenable : null, v.vitesse * (v === voiture && voiture.fiche.kart ? 1.8 : 1)); // un kart est vif à 60 km/h comme une auto à 110
   { const l = entrees.appuis(); if (l.length) camera.interrompre(); l.forEach(agir); }
-  naviguerManette();
+  naviguerManette(dt);
   if (pause || carteOuverte || garageOuvert || livraisonsOuvertes || !$("epreuve-fin").hidden || !$("auto-ecole").hidden || !$("depannage").hidden) {
     auMenu = true;
     if (!multi.enPiste || chargement) { son.racler(0, false); return; }

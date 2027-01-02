@@ -97,7 +97,7 @@ export class ChoixManette {
   }
 }
 
-export interface Geste { dx: number; dy: number; valider: boolean; retour: boolean; defile: number; /** Onglet précédent ou suivant (LB, RB). */ onglet: number }
+export interface Geste { dx: number; dy: number; valider: boolean; retour: boolean; defile: number; /** Onglet précédent ou suivant (LB, RB). */ onglet: number; /** Carte agrandie : stick droit pour la déplacer, gâchettes pour le zoom. */ carte: { x: number; y: number; zoom: number } }
 
 /** Croix ou stick gauche pour se déplacer, avec répétition si on maintient ; A valide, B revient, stick droit défile. */
 export class GestesMenu {
@@ -115,7 +115,7 @@ export class GestesMenu {
     else dx = dy = 0;
     const front = [0, 1, 4, 5].map((i) => { const on = b[i] > 0.5, k = [0, 1, 4, 5].indexOf(i), f = on && !this.avant[k]; this.avant[k] = on; return f; });
     const d = m.axes[3] ?? 0;
-    return { dx, dy, valider: front[0], retour: front[1], defile: Math.abs(d) > 0.2 ? d : 0, onglet: (front[3] ? 1 : 0) - (front[2] ? 1 : 0) };
+    return { dx, dy, valider: front[0], retour: front[1], defile: Math.abs(d) > 0.2 ? d : 0, onglet: (front[3] ? 1 : 0) - (front[2] ? 1 : 0), carte: { x: Math.abs(m.axes[2] ?? 0) > 0.2 ? m.axes[2] : 0, y: Math.abs(d) > 0.2 ? d : 0, zoom: [b[7] ?? 0, -(b[6] ?? 0)].reduce((a, q) => a + (Math.abs(q) > 0.1 ? q : 0), 0) } };
   }
   /** Un bouton encore enfoncé à l'ouverture du menu ne valide rien. */
   armer(m: Manette) { this.avant = [0, 1, 4, 5].map((i) => m.boutons[i] > 0.5); }

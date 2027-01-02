@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.94.
+État : 3 janvier 2027, version 0.1.95.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -910,3 +910,8 @@ En cours ou de côté :
 ## Ajouts de la 0.1.94
 
 - Un parapet de pont s'interrompt partout où une route aboutissant au même carrefour passe à moins de 0,5 m de lui, à la même hauteur.
+
+## Ajouts de la 0.1.95
+
+- Contrôles par mode : `controlesCarriere` et `controlesBac` (`main.ts`), rangés séparément dans les réglages. Au bac à sable (`garageStore.illimite`) radars et police agissent sans suite : ni amende, ni point, ni courrier, ni pneu crevé, ni saisie ; boîtier d'alerte compris.
+- Grande carte agrandie : `deplacerVue`, `carteAgrandie`, `surCadrage` (`hud.ts`), flèches à l'écran, clavier, stick droit et gâchettes (`Geste.carte`, `manette.ts`).

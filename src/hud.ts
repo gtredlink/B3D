@@ -1222,6 +1222,14 @@ export function cadrerVue(facteur: number, sur?: { x: number; z: number }) {
   if (sur) { v.x = sur.x; v.z = sur.z; v.zoom = Math.max(v.zoom, Math.min(24, v.rayon / 1100)); }
   redessinerCarte?.();
 }
+/** Déplace la carte agrandie d'une part de la largeur visible : flèches, clavier et stick. Sans effet quand toute la carte est affichée. */
+export function deplacerVue(dx: number, dz: number) {
+  const v = vueCarte, max = v.carte?.rayon ?? 0; if (!v.carte || !carteAgrandie()) return;
+  const l = (2 * v.rayon) / v.zoom; v.x = borne(v.x + dx * l, -max, max); v.z = borne(v.z + dz * l, -max, max); redessinerCarte?.();
+}
+/** Appelé après chaque zoom ou déplacement : l'écran montre ou cache les flèches. */
+export const surCadrage: { suite: (() => void) | null } = { suite: null };
+export const carteAgrandie = () => vueCarte.zoom > 1.02;
 const TEINTES_BIOME: Record<string, string> = { mer: "#184163", cote: "#8fae62", plaine: "#6a9145", foret: "#3c6936", canyon: "#b56c46", montagne: "#7b7872", neige: "#e7edf4", vide: "#2b333e" };
 /** Relief de la carte, par cases de `pas` pixels ; les cases voisines de même nature sont peintes d'un seul trait. */
 function peindreBiomes(c: CanvasRenderingContext2D, carte: Carte, W: number, H: number, pas: number, X: (px: number) => number, Z: (py: number) => number) {
@@ -1375,7 +1383,7 @@ export function dessinerGrandeCarte(
   cadrerCarte(carte);
   ecouterCarte(canvas);
   repereCarte = repere;
-  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere, dangers); };
+  redessinerCarte = () => { dessinerGrandeCarte(canvas, carte, v, usagers, trace, livraisons, itineraire, decouverte, repere, dangers); surCadrage.suite?.(); };
   const apercu = carte.apercu?.(apercuLu) ?? null, zoom = vueCarte.zoom, scale = (Math.min(W, H) * zoom) / (2 * vueCarte.rayon);
   const cx = W / 2;
   const cy = H / 2;

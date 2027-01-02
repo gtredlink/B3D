@@ -75,6 +75,13 @@
           <button id="carte-moi" type="button" title="Ma position" aria-label="Ma position">◎</button>
           <button id="carte-tout" type="button" title="Toute la carte (0)" aria-label="Toute la carte">⤢</button>
         </div>
+        <div id="carte-fleches" class="carte-fleches" role="group" aria-label="Déplacer la carte" hidden>
+          <button type="button" data-dx="0" data-dz="-1" title="Vers le nord (↑)" aria-label="Vers le nord">▲</button>
+          <button type="button" data-dx="-1" data-dz="0" title="Vers l'ouest (←)" aria-label="Vers l'ouest">◀</button>
+          <button id="carte-centre" type="button" title="Choisir le point au centre" aria-label="Choisir le point au centre">✛</button>
+          <button type="button" data-dx="1" data-dz="0" title="Vers l'est (→)" aria-label="Vers l'est">▶</button>
+          <button type="button" data-dx="0" data-dz="1" title="Vers le sud (↓)" aria-label="Vers le sud">▼</button>
+        </div>
         <div id="carte-lieux" role="group" aria-label="Lieux choisis" hidden></div>
       </div>
     </div>
@@ -317,7 +324,7 @@
           <div id="bloc-assurance"><h2>Assurance</h2><div id="assurances" class="choix"></div><p id="assurance-info" class="info-discret"></p><p id="assurance-tarif" class="info-discret"></p>
           <p class="info-discret">La cotisation se paie toutes les 30 minutes de conduite. Une journée sans accident la baisse de 5 %, chaque accident pris en charge la monte de 25 %. Avec trop de malus, plus aucun assureur ne vous accepte.</p></div>
           <div id="bloc-boitier"><h2>Boîtier d'alerte</h2><div id="boitier" class="choix"></div><p class="info-discret">Il prévient des zones de danger, où un contrôle est possible, et des véhicules accidentés. L'abonnement se paie avec l'assurance et s'arrête quand vous voulez.</p></div>
-          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" title="À gauche, de rares radars ; à droite, partout" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" title="À gauche, de rares contrôles ; à droite, partout" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Voitures-radars : des voitures ordinaires qui mesurent en roulant, sans flash. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p>
+          <div id="bloc-police"><h2>Police et radars</h2><div id="police" class="choix"></div><label id="radars-reglage" class="curseur" hidden><span>Radars</span><input id="radars-part" type="range" title="À gauche, de rares radars ; à droite, partout" min="0" max="4" step="1" /><output id="radars-val"></output></label><label id="controles-reglage" class="curseur" hidden><span>Contrôles de police</span><input id="controles-part" type="range" title="À gauche, de rares contrôles ; à droite, partout" min="0" max="4" step="1" /><output id="controles-val"></output></label><p class="info-discret">À activer ou couper à tout moment. Radars fixes : annoncés par un panneau, flash et amende. Voitures-radars : des voitures ordinaires qui mesurent en roulant, sans flash. Police : contrôle au bord de la route, jusqu'à la confiscation du véhicule.</p><p id="police-bac" class="info-discret" hidden>En bac à sable, rien n'a de suite : ni amende, ni point, ni véhicule saisi, et le boîtier d'alerte est compris.</p>
           <div id="bloc-permis"><p id="permis-info"></p><div id="permis-stage" class="choix"></div><p id="stage-info" class="info-discret"></p></div></div>
           </details>
         </div>

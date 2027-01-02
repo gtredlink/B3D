@@ -84,6 +84,7 @@ export const AIDE: readonly Rubrique[] = [
   { titre: "Carte et GPS", actions: ["carte"], texte: [
     "Un appui sur la mini-carte ouvre la grande carte.",
     "Touchez la grande carte pour poser un repère : le GPS trace la route.",
+    "Une fois la carte agrandie, glissez-la, tenez les flèches, ou prenez le stick droit ; les gâchettes règlent le zoom.",
     "Les filtres montrent stations, bornes, garages, vendeurs et relais ; la liste les range du plus proche au plus loin.",
   ] },
   { titre: "Acheter et revendre", actions: [], texte: [

@@ -271,7 +271,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--encre)
 #carte-lieux { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0 auto; max-width: 480px; max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(20, 28, 40, 0.97); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
 .carte-zoom { position: absolute; right: 8px; top: 8px; display: grid; gap: 6px; }
 #grande-carte .carte-zoom button { width: 44px; min-height: 44px; padding: 0; font: 700 1.25rem/1 system-ui, sans-serif; background: rgba(20, 28, 40, 0.92); color: #f4f6fa; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; }
-#carte-lieux[hidden] { display: none; }
+#carte-lieux[hidden], .carte-fleches[hidden] { display: none; }
+.carte-fleches { position: absolute; left: 8px; top: 8px; display: grid; grid-template-columns: repeat(3, 44px); grid-template-areas: ". n ." "o c e" ". s ."; gap: 4px; }
+#grande-carte .carte-fleches button { width: 44px; min-height: 44px; padding: 0; font: 700 1rem/1 system-ui, sans-serif; background: rgba(20, 28, 40, 0.86); color: #f4f6fa; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 10px; touch-action: none; }
+.carte-fleches button:nth-child(1) { grid-area: n; } .carte-fleches button:nth-child(2) { grid-area: o; } .carte-fleches button:nth-child(3) { grid-area: c; } .carte-fleches button:nth-child(4) { grid-area: e; } .carte-fleches button:nth-child(5) { grid-area: s; }
+.carte-zone:has(.carte-fleches:not([hidden]))::after { content: ""; position: absolute; left: calc(50% - 11px); top: calc(50% - 11px); width: 22px; height: 22px; pointer-events: none; background: linear-gradient(#fff, #fff) center / 22px 2px no-repeat, linear-gradient(#fff, #fff) center / 2px 22px no-repeat; filter: drop-shadow(0 0 2px #000); }
 #carte-lieux.liste { max-height: min(calc(100% - 16px), 430px); }
 #carte-lieux .cl-tete { display: flex; align-items: center; gap: 6px; }
 #carte-lieux .cl-onglets { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
