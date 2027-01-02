@@ -1594,6 +1594,8 @@ const en: Record<string, string> = {
   "un mât": "a flagpole",
   "le totem": "the sign tower",
   "une moto garée": "a parked motorcycle",
+  "Drapeau jaune": "Yellow flag",
+  "Drapeau bleu": "Blue flag",
   "Drapeau jaune : véhicule arrêté devant, levez le pied": "Yellow flag: stopped vehicle ahead, lift off",
   "Drapeau bleu : pilote plus rapide derrière, facilitez le passage": "Blue flag: faster driver behind, let them through",
   "Pilotes sur circuit": "Track drivers",

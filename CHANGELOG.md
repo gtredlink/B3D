@@ -2,7 +2,14 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.88 (2 janvier 2027)
+## 0.1.89 (2 janvier 2027)
+
+- Circuits : les commissaires ont chacun leur poste, derrière la glissière, et y restent tout le temps. Ils n'apparaissent plus d'un coup et ne glissent plus le long de la piste : celui qui est avant l'accident lève le drapeau jaune, celui qui est devant vous lève le bleu quand on va vous doubler.
+- Circuits : un voyant en haut de l'écran montre la couleur du drapeau, jaune ou bleu, tant qu'il vous concerne.
+- Karting : le drapeau jaune est agité avant le bon endroit, quel que soit le départ de la ligne.
+- Steam Deck : une page d'installation, <https://gtredlink.github.io/b3d/deck/>. Un fichier à double-cliquer en mode Bureau remplace la ligne à recopier dans Konsole.
+
+## 0.1.88
 
 - Secours réels : sur une route à deux sens, la circulation reste arrêtée des deux côtés pendant que la dépanneuse recule, charge l'épave et reprend sa voie.
 - Menu principal plus simple : Continuer, avec la partie qui vous attend, puis Solo, Multijoueur et Réglages. Missions, épreuves, atelier et véhicules sont maintenant sur la page de la partie.

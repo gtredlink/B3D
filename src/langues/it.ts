@@ -1594,6 +1594,8 @@ const it: Record<string, string> = {
   "un mât": "un'asta",
   "le totem": "il totem",
   "une moto garée": "una moto parcheggiata",
+  "Drapeau jaune": "Bandiera gialla",
+  "Drapeau bleu": "Bandiera blu",
   "Drapeau jaune : véhicule arrêté devant, levez le pied": "Bandiera gialla: veicolo fermo davanti, alza il piede",
   "Drapeau bleu : pilote plus rapide derrière, facilitez le passage": "Bandiera blu: pilota più veloce dietro, agevola il sorpasso",
   "Pilotes sur circuit": "Piloti in circuito",

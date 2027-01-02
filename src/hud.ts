@@ -635,6 +635,7 @@ export class Hud {
   private dessinerChrono(t: NonNullable<ContexteHud["chrono"]>, droite: number, y: number, dpr: number): number {
     const c = this.c;
     const { temps, valide, ecart, meilleur } = t, l = 172 * dpr, h = (meilleur ? 62 : 42) * dpr, x = droite - l;
+    this.noter("chrono", x, y, l, h);
     c.save(); rectArrondi(c, x, y, l, h, 10 * dpr); c.fillStyle = ENCRE; c.fill(); c.strokeStyle = BORD; c.lineWidth = Math.max(1, dpr); c.stroke(); c.textBaseline = "middle";
     c.textAlign = "left"; c.font = `700 ${23 * dpr}px ${POLICE}`; c.fillStyle = valide ? PAPIER : ROUGE; c.fillText(temps, x + 12 * dpr, y + 22 * dpr);
     c.textAlign = "right"; c.font = `700 ${15 * dpr}px ${POLICE}`; c.fillStyle = ecart.startsWith("+") ? ROUGE : VERT; c.fillText(ecart, x + l - 12 * dpr, y + 23 * dpr);

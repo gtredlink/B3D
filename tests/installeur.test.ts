@@ -36,3 +36,15 @@ test("installeur Steam : la mise à jour remplace le jeu entier ou pas du tout",
   const m = monde(); m.publier("jeu 1"); m.lancer("--sans-maj"); const l = m.liste(); m.publier("jeu 2"); m.lancer("--maj"); assert.equal(readFileSync(m.jeu, "utf8"), "jeu 2"); assert.ok(m.liste().equals(l));
   m.publier("jeu abîmé", true); assert.match(m.lancer("--maj"), /impossible/); assert.equal(readFileSync(m.jeu, "utf8"), "jeu 2"); assert.ok(!readdirSync(join(m.maison, ".local/share/B3D")).some((n) => n.endsWith("AppImage.neuf")));
 });
+
+test("installeur à double-cliquer : il demande l'accord, ne lance que le script officiel, et un refus n'installe rien", { skip: sauter }, () => {
+  const t = readFileSync("public/deck/Installer-B3D.desktop", "utf8"), cmd = t.match(/^Exec=bash -c "([^"$`\\%]*)"$/m)?.[1]; assert.ok(cmd, "commande sans caractère à protéger");
+  const page = readFileSync("public/deck/index.html", "utf8"); assert.match(page, /href="Installer-B3D\.desktop"/); assert.match(t, /^Terminal=true$/m);
+  const essai = (oui: boolean) => {
+    const d = mkdtempSync(join(tmpdir(), "b3d-clic-")), j = join(d, "journal"); writeFileSync(j, "");
+    for (const [n, c] of [["kdialog", `exit ${oui ? 0 : 1}`], ["curl", `echo "curl $*" >> "${j}"`]]) { writeFileSync(join(d, n), `#!/bin/sh\n${c}\n`); chmodSync(join(d, n), 0o755); }
+    // Le script téléchargé est remplacé par un témoin : rien ne s'installe pendant l'essai.
+    writeFileSync(join(d, "installe.sh"), `echo installe >> "${j}"\n`); execFileSync("bash", ["-c", cmd.replaceAll("/tmp/B3D-installer.sh", join(d, "installe.sh"))], { env: { HOME: d, PATH: `${d}:${process.env.PATH}` }, input: "\n", stdio: ["pipe", "ignore", "ignore"] }); return readFileSync(j, "utf8");
+  };
+  assert.equal(essai(false), ""); const l = essai(true).trim().split("\n"); assert.equal(l.length, 2); assert.match(l[0], /https:\/\/github\.com\/gtredlink\/B3D\/releases\/latest\/download\/B3D-installer\.sh$/); assert.equal(l[1], "installe");
+});

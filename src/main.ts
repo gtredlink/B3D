@@ -221,7 +221,7 @@ import { CourseKart, TOURS_COURSE } from "./courseKart.ts";
 import { KART_LOCATION, KARTS, LIVREES_KART } from "./karts.ts";
 import { type ModeleAuto, ModeleKart, VueKarts } from "./modeleKart.ts";
 import { TraficCircuit } from "./traficCircuit.ts";
-import { DrapeauJaune } from "./drapeauJaune.ts";
+import { Commissaires } from "./commissaires.ts";
 import { convient, SERVICES, servicesDe } from "./livrees.ts";
 import { secoursDe, VieSecours } from "./vieSecours.ts";
 import { VieBus } from "./vieBus.ts";
@@ -580,7 +580,7 @@ const CONDUITES_CIRCUIT: Record<string, string> = {
 /** Le même réglage que sur la route ; mais, sur un circuit, même les prudents se trompent parfois. */
 const erreursCircuit = (c: string) => CONDUITES[c][1] || 1 / 3;
 let circulationCircuit: string = lus.roulage === 2 && Object.hasOwn(PILOTES, lus.circulationCircuit) ? lus.circulationCircuit : "normale", circulationPiste: string = lus.roulage === 2 && Object.hasOwn(PILOTES, lus.circulationPiste) ? lus.circulationPiste : "normale", conduiteCircuit: string = Object.hasOwn(CONDUITES_CIRCUIT, lus.conduiteCircuit) ? lus.conduiteCircuit : "realistes";
-const drapeauJaune = new DrapeauJaune(); monde.scene.add(drapeauJaune.groupe); let jauneVu = -1; let bleuVu = -1;
+const commissaires = new Commissaires(); monde.scene.add(commissaires.groupe); let jauneVu = -1; let bleuVu = -1;
 const CONSOS: Record<string, [string, number]> = { infini: ["Infini", 0], realiste: ["Réaliste (×1)", 1], rapide: ["Rapide (×3)", 3], intense: ["Intense (×6)", 6] };
 let consoCle: string = Object.hasOwn(CONSOS, lus.conso) ? lus.conso : "realiste";
 moto.consoFacteur = voiture.consoFacteur = CONSOS[consoCle][1];
@@ -2634,7 +2634,7 @@ function montrerJaugeWheeling() {
 }
 /** Le message suit la mini-carte, dont la taille et la place changent avec l'écran, la vue et le nombre de lignes dessous. */
 /** Commandes et panneaux affichés par-dessus la route, en pixels de la toile. Relevé quatre fois par seconde seulement : mesurer la page coûte. */
-const SURIMPRESSION = "#session, #multi-hud, #retro-cadre, #tactile button, #tactile .curseur-dir, #tactile .curseur-gaz, #energie, #voyants, #epreuve-hud, #jauge-wheeling, #charge, body > #btn-menu, body > #btn-plein, body > #btn-livraisons, body > #btn-garage";
+const SURIMPRESSION = "#voyant-drapeau, #session, #multi-hud, #retro-cadre, #tactile button, #tactile .curseur-dir, #tactile .curseur-gaz, #energie, #voyants, #epreuve-hud, #jauge-wheeling, #charge, body > #btn-menu, body > #btn-plein, body > #btn-livraisons, body > #btn-garage";
 /** Rétroviseur virtuel à l'écran : en conduite seulement. */
 const retroVoulu = () => retros.virtuel && style !== "fluide" && !pause && !camera.libre && !camera.cible && !carteOuverte && !panneauOuvert();
 /** Vue de l'arrière, si un rétroviseur la montre. */
@@ -2672,6 +2672,13 @@ function releverSurimpression(t: number) {
     Object.assign(cadre.style, { left: `${Math.round(h.left + placeRetro.x)}px`, top: `${Math.round(h.top + placeRetro.y)}px`, width: `${placeRetro.w}px`, height: `${placeRetro.h}px` });
     hud.occupes = [...hud.occupes.filter((o) => o.id !== "retro-cadre"), { id: "retro-cadre", ...placeRetro }];
   } else hud.occupes = hud.occupes.filter((o) => o.id !== "retro-cadre");
+  // Voyant de drapeau : en haut au milieu, sous les boutons et le rétroviseur.
+  const fanion = $("voyant-drapeau");
+  if (!fanion.hidden) {
+    const w = fanion.offsetWidth, k = fanion.offsetHeight, pris = occupesSauf("voyant-drapeau", "epreuve-hud", "degats", "btn-garage", "charge"), l = [0.5, 0.42, 0.58, 0.34, 0.66].map((x) => descendre({ x: Math.round(innerWidth * x - w / 2), y: 10, w, h: k }, pris, innerHeight * 0.5)).filter((z) => z !== null);
+    const z = l.length ? l.reduce((a, b) => (b.y < a.y - 12 ? b : a)) : { x: (innerWidth - w) / 2, y: 10, w, h: k }; fanion.style.top = `${Math.round(h.top + z.y)}px`; fanion.style.left = `${Math.round(h.left + z.x)}px`;
+    hud.occupes = [...hud.occupes.filter((o) => o.id !== "voyant-drapeau"), { id: "voyant-drapeau", ...z }];
+  }
   // Le défi en cours reste au milieu, sous les boutons ; il descend sous ce qui occupe déjà la place.
   const haut = entrees.mobile.actif || !$("tactile").hidden ? 52 : 12, carteCharge = $("charge");
   if (defi.hidden) placeDefi = null; else {
@@ -4870,37 +4877,30 @@ const enTouriste = () => departTour?.id === "touriste" || (multi.actif && Boolea
 const CONSIGNE_TOURISTE = "Tour touriste : descendez vers la barrière, à droite. Le chrono part sous le pont";
 /** Fin de tour touriste annoncée une fois par passage. */
 let sortieAnnoncee = false;
-/** Drapeaux jaune et bleu : annoncés une fois par événement, et agités au bord de la piste. */
+/** Drapeaux jaune et bleu : annoncés une fois par événement, montrés par le voyant, et agités par les commissaires des postes voisins. */
 function suivreDrapeau() {
-  let source: TraficCircuit | TraficKarts | null = null;
-  let pts: PointsCircuit | undefined = circuitIci()?.points;
-  let reculJ = 130, reculB = -110;
-  if (traficActif instanceof TraficCircuit) source = traficActif;
-  else if (traficActif instanceof TraficKarts) { source = traficActif; reculJ = 35; reculB = -25; }
-  else if (pilotesPiste && pointsCircuitSecondaire && pilotesPiste.usagers.length) {
-    source = pilotesPiste; pts = pointsCircuitSecondaire;
-  }
+  const karts = traficActif instanceof TraficKarts ? traficActif : null, second = !karts && !(traficActif instanceof TraficCircuit) && pilotesPiste?.usagers.length ? pilotesPiste : null;
+  const pts = second ? pointsCircuitSecondaire ?? undefined : circuitIci()?.points, source = karts ?? second ?? (traficActif instanceof TraficCircuit ? traficActif : null), suivi = pts && source ? pts : undefined, lieux = suivi ?? carteActive.circuit?.points; // les commissaires restent là, même sans pilote
   // Les drapeaux ne regardent que la piste : ni la route qui la longe, ni celle qui passe dessus ou dessous.
-  if (!pts || !surPiste(pts, v.x, v.y, v.z)) source = null;
-  const j = source ? source.jaune() : null;
+  const dessus = suivi && surPiste(suivi, v.x, v.y, v.z) ? source : null, j = dessus ? dessus.jaune() : null;
+  // Carrière : on roule sur l'autodrome en simple usager, sans drapeau bleu.
+  const b = dessus && !j && (circuitIci() || garageStore.illimite) ? dessus.bleu(courseKart ? courseKart.tour - 1 : 0) : null;
+  // Au karting, les abscisses partent de la ligne ; les postes, du début du tracé.
+  const ligne = karts && suivi ? karts.piste.ligne * suivi.pas : 0;
+  commissaires.suivre(lieux, carteActive, Boolean(carteActive.circuit?.karting), suivi && source ? (ligne ? source.dangers.map((d) => ({ s: d.s + ligne })) : source.dangers) : [], b && suivi ? projeterCircuit(suivi, v.x, v.z, rangTour).s : null, v.x, v.z, temps);
+  const couleur = j ? "jaune" : b ? "bleu" : ""; if (couleur) { drapeauVu = couleur; drapeauA = temps; } else if (temps - drapeauA > 1.5 || temps < drapeauA || !dessus) drapeauVu = "";
+  const f = $("voyant-drapeau"), montre = drapeauVu !== "" && !pause; if (f.hidden === montre || (montre && f.dataset.couleur !== drapeauVu)) { f.hidden = !montre; releve = 0; if (montre) { f.dataset.couleur = drapeauVu; f.setAttribute("aria-label", drapeauVu === "jaune" ? "Drapeau jaune" : "Drapeau bleu"); } }
   if (j) {
-    drapeauJaune.suivre(j.s, pts, carteActive.hauteurSol, temps, "jaune", reculJ);
     bleuVu = -1; if (scenes) tour?.signalerJaune();
     if (jauneVu < 0 || Math.abs(j.s - jauneVu) > 150) { jauneVu = j.s; dire("Drapeau jaune : véhicule arrêté devant, levez le pied", 3); }
     return;
   }
   jauneVu = -1;
-  // Carrière : on roule sur l'autodrome en simple usager, sans drapeau bleu.
-  const b = source && (circuitIci() || garageStore.illimite) ? source.bleu(courseKart ? courseKart.tour - 1 : 0) : null;
-  if (b && pts) {
-    const sJ = projeterCircuit(pts, v.x, v.z, rangTour).s;
-    drapeauJaune.suivre(sJ, pts, carteActive.hauteurSol, temps, "bleu", reculB);
-    if (bleuVu < 0 || Math.abs(b.s - bleuVu) > 150) { bleuVu = b.s; dire("Drapeau bleu : pilote plus rapide derrière, facilitez le passage", 3); }
-    return;
-  }
+  if (b) { if (bleuVu < 0 || Math.abs(b.s - bleuVu) > 150) { bleuVu = b.s; dire("Drapeau bleu : pilote plus rapide derrière, facilitez le passage", 3); } return; }
   bleuVu = -1;
-  drapeauJaune.suivre(null, pts, carteActive.hauteurSol, temps);
 }
+/** Couleur montrée par le voyant, et dernier instant où elle valait. */
+let drapeauVu: "" | "jaune" | "bleu" = "", drapeauA = -99;
 /** Tour payé et pas encore fini ; dernier refus annoncé. */
 let tourPaye = false, refusPeage = -99;
 /** Prix du tour en cours, 0 hors carrière ou sur un circuit sans péage. */

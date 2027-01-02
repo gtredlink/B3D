@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.88.
+État : 3 janvier 2027, version 0.1.89.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -868,6 +868,12 @@ En cours ou de côté :
 - Téléportation dans un lieu réel : posée sur la route du point choisi, jamais en l'air.
 - Grande Île d'Azur : départementales à 90, double sens, rayon d'au moins 120 m (`tests/plaisir.test.ts`) ; droites assouplies en grandes courbes (`tests/droites.test.ts`). Une sauvegarde posée sur une portion déplacée reprend sur la route.
 - Cartes : le triangle d'un accident passe devant tous les lieux.
+
+## Ajouts de la 0.1.89
+
+- Commissaires : postes fixes calculés une fois par circuit (60 à 260 m d'écart, derrière la glissière, hors de toute autre partie du tour). Jaune aux deux postes qui précèdent un danger, bleu au prochain poste devant le joueur ; un drapeau levé le reste 1,5 s.
+- Voyant de drapeau en haut de l'écran, jaune ou bleu, sans recouvrir les autres blocs.
+- `/deck/` : page d'installation et fichier à double-cliquer en mode Bureau, avec demande d'accord ; il lance l'installeur officiel de la dernière version.
 
 ## Ajouts de la 0.1.88
 

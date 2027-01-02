@@ -7,17 +7,21 @@ Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et 
 ## Installation automatique (conseillée)
 
 1. Bouton **Steam** → **Alimentation** → **Passer au Bureau**.
-2. Ouvrez **Konsole** (menu en bas à gauche → Système), collez ceci, puis Entrée :
+2. Ouvrez <https://gtredlink.github.io/b3d/deck/> dans un navigateur et téléchargez l'installeur.
+3. Dans **Téléchargements**, double-cliquez sur **Installer-B3D**, acceptez de l'exécuter, puis répondez **Oui**. Si son nom finit par `.download`, retirez d'abord ces lettres.
+
+   Autre façon, dans **Konsole** (menu en bas à gauche → Système) :
 
    ```sh
    curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh
    ```
 
-3. Double-cliquez sur **Retour au mode Jeu**, puis [réglez la manette](#4-régler-la-manette) au premier lancement.
+4. Double-cliquez sur **Retour au mode Jeu**, puis [réglez la manette](#4-régler-la-manette) au premier lancement.
 
 Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
 
 - **Dans le jeu** : à partir de la 0.1.83, l'application reçoit aussi les nouvelles versions pendant que vous jouez, même installée à la main ; elles servent au lancement suivant
+- **Depuis le mode Jeu** : un navigateur ne peut pas y installer de programme, il faut passer une fois par le mode Bureau
 - **Sans mise à jour automatique** : `bash /tmp/B3D-installer.sh --sans-maj`
 - **Mettre à jour tout de suite** : `bash ~/.local/share/B3D/B3D-installer.sh --maj`
 - **Désinstaller**, en gardant les sauvegardes : `bash ~/.local/share/B3D/B3D-installer.sh --desinstaller`

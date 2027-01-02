@@ -1594,6 +1594,8 @@ const es: Record<string, string> = {
   "un mât": "un mástil",
   "le totem": "el tótem",
   "une moto garée": "una moto aparcada",
+  "Drapeau jaune": "Bandera amarilla",
+  "Drapeau bleu": "Bandera azul",
   "Drapeau jaune : véhicule arrêté devant, levez le pied": "Bandera amarilla: vehículo parado delante, levante el pie",
   "Drapeau bleu : pilote plus rapide derrière, facilitez le passage": "Bandera azul: piloto más rápido detrás, facilite el paso",
   "Pilotes sur circuit": "Pilotos en circuito",

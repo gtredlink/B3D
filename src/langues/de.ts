@@ -1594,6 +1594,8 @@ const de: Record<string, string> = {
   "un mât": "einen Fahnenmast",
   "le totem": "die Werbesäule",
   "une moto garée": "ein geparktes Motorrad",
+  "Drapeau jaune": "Gelbe Flagge",
+  "Drapeau bleu": "Blaue Flagge",
   "Drapeau jaune : véhicule arrêté devant, levez le pied": "Gelbe Flagge: stehendes Fahrzeug voraus, Gas weg",
   "Drapeau bleu : pilote plus rapide derrière, facilitez le passage": "Blaue Flagge: schnellerer Fahrer hinter dir, Platz machen",
   "Pilotes sur circuit": "Fahrer auf der Strecke",

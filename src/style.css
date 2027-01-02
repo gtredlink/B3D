@@ -1141,3 +1141,8 @@ details.plus:has(> #bloc-exploration[hidden]), details.plus:has(> #bloc-pilotes[
 @media (max-width: 780px) and (min-height: 481px) { #menu .entrees-menu button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 /* Téléphone couché : les boutons du haut se serrent, aucun mot coupé. */
 @media (max-height: 500px) and (orientation: landscape) { #menu .panneau > .actions-menu button { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; padding: .4rem .6rem; font-size: .8rem; } #menu .panneau > .actions-menu #ouvrir-reglages { flex: none; } #menu .panneau > .actions-menu #rouler { flex: none; font-size: 1rem; padding: .4rem 1rem; } }
+
+/* Voyant de drapeau, sur piste : le même drapeau que celui des commissaires. */
+#voyant-drapeau { position: fixed; z-index: 5; top: 12px; left: calc(50% - 21px); width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: rgba(12, 15, 21, .82); border: 2px solid currentColor; pointer-events: none; color: #ffd21c; } #voyant-drapeau[hidden] { display: none; }
+#voyant-drapeau[data-couleur="bleu"] { color: #4a90ff; } #voyant-drapeau svg { width: 30px; height: 30px; } #voyant-drapeau .toile { fill: currentColor; } #voyant-drapeau .mat { stroke: #e8ecf2; stroke-width: 2; stroke-linecap: round; fill: none; }
+@media (prefers-reduced-motion: no-preference) { #voyant-drapeau { animation: fanion .9s ease-in-out infinite alternate; } @keyframes fanion { from { opacity: 1; } to { opacity: .72; } } }

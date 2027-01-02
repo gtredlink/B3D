@@ -26,7 +26,7 @@ Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://git
 
 **À jouer de préférence sur PC avec une manette, ou sur Steam Deck** : les gaz, le frein et la direction s'y dosent bien mieux. Le clavier convient, et le téléphone dépanne très bien pour une balade.
 
-**Sur Steam Deck, une seule commande installe le jeu**, l'ajoute à Steam avec ses images et le tient à jour. En mode Bureau, dans Konsole :
+**Sur Steam Deck**, ouvrez <https://gtredlink.github.io/b3d/deck/> en mode Bureau : un fichier à double-cliquer installe le jeu, l'ajoute à Steam avec ses images et le tient à jour. Ou, dans Konsole :
 
 ```sh
 curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh

@@ -323,3 +323,4 @@ tests/droites.test.ts
 tests/basCotes.test.ts
 tests/exploPonts.test.ts
 tests/panneauxRegion.test.ts
+tests/postesPiste.test.ts
