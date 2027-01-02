@@ -2,7 +2,11 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.93 (2 janvier 2027)
+## 0.1.94 (2 janvier 2027)
+
+- Ponts d'Azur : les murets ne dépassent plus sur la route là où une départementale rejoint le pont. Dix ponts étaient touchés, dont celui du Bois-Noir près du lac Bleu.
+
+## 0.1.93
 
 - Circulation : les conducteurs savent se sortir d'un bouchon. Nez à nez ou coincés derrière vous, ils reculent un peu, se rangent ou mordent sur le bas-côté, et ceux qui suivent reculent pour leur laisser la place. La route ne reste plus bloquée après votre passage.
 - Steam Deck : le guide explique la fenêtre de partage d'écran qui peut s'ouvrir quand Steam redémarre. Le jeu n'en a pas besoin.

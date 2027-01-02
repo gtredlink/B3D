@@ -1,5 +1,5 @@
 # B3D : spécification
-État : 3 janvier 2027, version 0.1.93.
+État : 3 janvier 2027, version 0.1.94.
 
 Ce document dit ce que le jeu doit faire et respecter. Le mode d'emploi est dans `README.md`. L'historique est dans `CHANGELOG.md`. Chaque domaine cite le fichier qui porte la règle (dans `src/`) et le test qui la contrôle (dans `tests/`). Quand le code et ce texte divergent, l'un des deux est à corriger.
 
@@ -906,3 +906,7 @@ En cours ou de côté :
 ## Ajouts de la 0.1.93
 
 - Un conducteur arrêté hors de sa voie, ou derrière un obstacle qui ne bouge pas, cherche après quelques secondes (selon son caractère) une petite manœuvre sûre : reculer de 0 à 4,5 m, puis avancer vers sa voie, à côté de l'obstacle ou sur le bas-côté. Faute de place, ceux qui le suivent reculent, le dernier de la file d'abord.
+
+## Ajouts de la 0.1.94
+
+- Un parapet de pont s'interrompt partout où une route aboutissant au même carrefour passe à moins de 0,5 m de lui, à la même hauteur.

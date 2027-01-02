@@ -180,7 +180,7 @@ test("carte : tout séparateur, rail et parapet dessiné arrête une voiture, su
   for (const g of decor.separateurs) voir("séparateur", g, (g.y1 + g.y2) / 2);
   for (const g of [...decor.rails, ...decor.glissieres]) voir("rail", g, carte.hauteurSol(g.x1, g.z1, g.y1 + 1));
   for (const r of d.routes) if (r.niveau > 0) for (let i = 0; i + 2 < r.points.length; i += 2) for (const c of [-1, 1]) {
-    const a = r.points[i], b = r.points[i + 2], l = (r.largeur / 2 + 0.65) * c; if (r.parapet && (a.s < r.parapet.s0 || b.s > r.parapet.s1)) continue;
+    const a = r.points[i], b = r.points[i + 2], l = (r.largeur / 2 + 0.65) * c; if (r.parapetOuvert?.has(i * 2 + (c > 0 ? 1 : 0)) || (r.parapet && (a.s < r.parapet.s0 || b.s > r.parapet.s1))) continue;
     voir(`parapet ${r.id}`, { x1: a.x - a.tz * l, z1: a.z + a.tx * l, x2: b.x - b.tz * l, z2: b.z + b.tx * l }, (a.y + b.y) / 2 + a.devers * l);
   }
   assert.ok(n > 5000, `${n}`); assert.deepEqual(rates.slice(0, 12), [], `${rates.length} sur ${n}`);

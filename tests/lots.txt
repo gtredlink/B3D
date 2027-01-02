@@ -111,6 +111,7 @@ tests/maisons.test.ts
 tests/signalisation.test.ts
 tests/blocage.test.ts
 tests/nezANez.test.ts
+tests/parapets.test.ts
 tests/constatPnj.test.ts
 tests/performancesMotos.test.ts
 tests/stabiliteMoto.test.ts

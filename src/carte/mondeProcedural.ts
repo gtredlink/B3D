@@ -9,6 +9,7 @@
  */
 import { type Assouplie, assouplir, estPlaisir, pointsAssouplis, tracerPlaisir } from "./plaisir.ts";
 import { ASSOUPLIES } from "./droitesTraces.ts";
+import { ouvrirParapets } from "./parapets.ts";
 import { ROUTES_PLAISIR } from "./plaisirTraces.ts";
 import { coupesLisses, pointLisse } from "./arrondi.ts";
 import { COURONNE, type Pelouse, pelouseDe } from "./pelouse.ts";
@@ -1946,6 +1947,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
+  ouvrirParapets(routes);
   // La campagne (fermes, maisons, forêts) se tire au hasard le long des routes : elle lit celles d'avant, sinon tout changerait de place.
   const routesAnciennes = champetres.length || droites.size ? routes.slice(0, nbAvant).map((r) => (droites.has(r.id) ? { ...r, points: droites.get(r.id)! } : r)) : undefined;
 
