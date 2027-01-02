@@ -129,6 +129,7 @@ const MODELES: Record<string, Part> = {
   arceau_200: { jante: "cinqDouble" },
   belvedere: { optique: "felin", feu: "triangle", calandre: "nid", jante: "cinqDouble", pneu: 0.215, echappement: "simple", baroud: true, montantNoir: true },
   versant: { optique: "felin", feu: "bandeau", calandre: "nid", jante: "bicolore", pneu: 0.225, echappement: "double", baroud: true, montantNoir: true },
+  versant7: { optique: "felin", feu: "bandeau", calandre: "nid", jante: "bicolore", pneu: 0.225, echappement: "double", baroud: true, montantNoir: true },
   plai: { optique: "rect", feu: "rect", calandre: "barres", jante: "cinqDouble", pneu: 0.215, echappement: "simple", baroud: true },
   biglia: { optique: "rond", feu: "vertical", calandre: "ovale", jante: "hublots", pneu: 0.175, echappement: "simple", becquet: false },
   rainette: { optique: "rond", feu: "rect", calandre: "pleine", jante: "tole", pneu: 0.145, echappement: "simple", becquet: false },

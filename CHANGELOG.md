@@ -2,7 +2,18 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.98 (2 janvier 2027)
+## 0.1.99 (2 janvier 2027)
+
+- Nouvelle île sur Azur : Courbelande, au nord-ouest, reliée par deux ponts. Plus de 50 km de départementales à 90 tout en virages, un tour complet de 20 km et des routes qui coupent par les collines et le lac.
+- Azur : une partie des longues droites prend une légère courbure, sur une trentaine de kilomètres de routes et cinq d'autoroute. Des droites restent pour doubler. Carrefours, lieux, maisons, ponts et échangeurs n'ont pas bougé, et une partie sauvegardée retrouve sa route.
+- Accidents : les conducteurs se débloquent plus vite, en respectant le code de la route. Ils restent sur la chaussée, doublent à gauche quand personne ne vient en face, et ne prennent le bas-côté qu'en dernier recours. Sur autoroute, le premier ouvre le passage et les autres suivent sa trace ; chacun se serre pour laisser un couloir aux secours.
+- Gyrophares : bien visibles de loin et en plein jour.
+- Police et gendarmerie : le SUV a retrouvé un vrai dessin, avec un arrière droit de sept places. Les patrouilles prennent aussi un SUV compact ou une berline, redessinée elle aussi, et la gendarmerie un tout-chemin sur les barrages.
+- Son depuis le siège : en passant en vue intérieure, les aigus s'effacent mais le moteur garde son grondement, comme avant la 0.1.98, avec un peu de résonance de caisse en plus.
+- Nouvelle version du jeu : l'avis reste affiché deux minutes.
+- Versant 1.5 D : le bandeau arrière est de nouveau noir à griffes rouges ; il était orange sur toute la largeur.
+
+## 0.1.98
 
 - **Son depuis le siège** : l'étouffement de l'habitacle est de retour. Une partie ne suivait plus le passage en vue intérieure, et la plupart des Boxer sonnaient comme des voitures de course, sans isolation. Les sportives de route, les citadines et les classiques sont maintenant mieux feutrées ; les versions de piste et les cabriolets restent francs.
 

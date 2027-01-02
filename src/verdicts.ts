@@ -14,7 +14,8 @@ export interface VerdictsPoses { empreinte: string; nombre: number; /** Un verdi
 export function empreinteCampagne(d: DonneesMonde): string {
   const R = d.routesAnciennes ?? d.routes; let h = 2166136261; const mettre = (v: number) => { h = Math.imul(h ^ (Math.round(v * 10) | 0), 16777619); };
   for (const r of R) { mettre(r.points.length); mettre(r.largeur); for (let i = 0; i < r.points.length; i += 9) { mettre(r.points[i].x); mettre(r.points[i].z); } }
-  for (const l of [d.batiments, d.stations, d.bornes ?? [], d.garages, d.concessions ?? [], d.parcs ?? [], d.relais, d.lieux, d.departs]) { mettre(l.length); for (const q of l) { mettre(q.x); mettre(q.z); } }
+  const A = d.avantIle ?? {};
+  for (const l of [d.batiments.slice(0, A.batiments), d.stations.slice(0, A.stations), (d.bornes ?? []).slice(0, A.bornes), d.garages.slice(0, A.garages), d.concessions ?? [], d.parcs ?? [], d.relais.slice(0, A.relais), d.lieux.slice(0, A.lieux), d.departs.slice(0, A.departs)]) { mettre(l.length); for (const q of l) { mettre(q.x); mettre(q.z); } }
   return `${R.length}:${(h >>> 0).toString(36)}`;
 }
 export class Verdicts {

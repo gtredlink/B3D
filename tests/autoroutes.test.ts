@@ -9,6 +9,7 @@ import { auNoeud, limiteEn, limiteLegale } from "../src/carte/limites.ts";
 import { construireCarteMonde, genererMonde } from "../src/carte/mondeProcedural.ts";
 import { casePolice } from "../src/carte/renduMonde.ts";
 import type { TronconRoute } from "../src/carte/types.ts";
+import { NOEUDS_ILE } from "../src/carte/ileDepartementale.ts";
 import { Guide } from "../src/itineraire.ts";
 import { TraficReseau } from "../src/trafic.ts";
 
@@ -59,7 +60,8 @@ test("échangeurs : rien d'existant ne bouge, ni équipement, ni bâtiment, et l
   const aires = new Set(d.aires!.map((a) => a.station)), fixes = (l: typeof d.stations) => l.filter((s) => !aires.has(s.id)).map(({ bord: _, ...s }) => s); assert.deepEqual(fixes(d.stations), fixes(nus.stations), "stations");
   for (const k of ["garages", "concessions", "relais", "lieux", "departs", "batiments"] as const) assert.deepEqual(d[k], nus[k], k);
   assert.deepEqual(d.arbres.slice(0, nus.arbres.length), nus.arbres, "arbres"); // ceux des aires viennent à la suite
-  for (const [i, n] of nus.noeuds.entries()) assert.ok(n.x === d.noeuds[i].x && n.z === d.noeuds[i].z && n.nom.length > 0, n.nom);
+  // Les carrefours de Courbelande se numérotent après ceux des échangeurs : mêmes places, rangs différents
+  for (const [i, n] of nus.noeuds.slice(0, -NOEUDS_ILE.length).entries()) assert.ok(n.x === d.noeuds[i].x && n.z === d.noeuds[i].z && n.nom.length > 0, n.nom);
   // Sept routes s'écartent un peu des bretelles, sur leurs derniers mètres seulement
   const ecartees = new Set<string>();
   for (const r of nus.routes) if (r.voies < 4) d.routes.find((q) => q.id === r.id)!.points.forEach((p, i) => {

@@ -8,20 +8,22 @@
  * précédé et suivi d'un raccord progressif. Tout s'ajoute après le reste du monde : rien d'existant ne bouge, hors l'intérieur des
  * portions assouplies, qui gardent leurs bouts, leur nombre de points et leurs altitudes.
  */
+import { deversAutoroute } from "./courbes.ts";
 import type { DonneesMonde, NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
 
 /** Sommet : x, z, rayon de l'arc (m). Les deux bouts ont un rayon nul. */
 export type Sommet = readonly [number, number, number];
 export interface RoutePlaisir { id: string; nom: string; zone: string; de: number; a: number; sommets: readonly Sommet[]; /** Altitudes tous les `PAS_PROFIL` m environ, d'un bout à l'autre. */ profil: readonly number[] }
 /** Portion d'une route existante, du point `i0` au point `i1` exclus : ces deux-là ne bougent pas. */
-export interface Assouplie { route: string; i0: number; i1: number; sommets: readonly Sommet[] }
+export interface Assouplie { route: string; i0: number; i1: number; sommets: readonly Sommet[]; /** Légère courbure ajoutée ensuite (`courbesTraces.ts`). `sol` : tronçon et rang de départ avant la découpe des autoroutes, pour façonner le relief. */ legere?: true; sol?: readonly [string, number] }
 export const PAS_PROFIL = 40, LARGEUR_PLAISIR = 7, VITESSE_PLAISIR = 90;
 /** Chaussée assez large (m) pour passer à 90 une fois ses courbes ouvertes. */
 export const LARGEUR_90 = 8.4;
-export const estPlaisir = (id: string) => id.startsWith("plaisir-");
+/** Départementale de plaisir : limite à 90, ni radar ni élément tiré au hasard d'avant elle. « courbe- » : celles de Courbelande. */
+export const estPlaisir = (id: string) => id.startsWith("plaisir-") || id.startsWith("courbe-");
 
-/** Longueur du raccord progressif d'un virage : un tiers du rayon, 35 à 90 m, sans manger plus des deux tiers du virage. */
-export const raccordDe = (R: number, angle: number) => Math.min(Math.max(35, Math.min(90, R * 0.36)), R * angle * 0.66);
+/** Longueur du raccord progressif d'un virage : un tiers du rayon, 35 à 90 m (davantage dans les très grandes courbes), sans manger plus des deux tiers du virage. */
+export const raccordDe = (R: number, angle: number) => Math.min(Math.max(35, Math.min(90, R * 0.36), R > 1000 ? R * 0.1 : 0), R * angle * 0.66);
 /** Longueur de tangente prise par un virage de rayon `R` et d'angle `angle` (rad), raccords compris. */
 export function tangenteDe(R: number, angle: number): number { const L = raccordDe(R, angle); return (R + (L * L) / (24 * R)) * Math.tan(angle / 2) + L / 2; }
 
@@ -52,11 +54,11 @@ export function repartirPoints(axe: readonly { x: number; z: number }[], n: numb
 
 const lisse = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
 /** Tangentes, courbure et dévers refaits entre deux rangs, comme le fait le générateur pour toute route. */
-function finir(P: PointRoute[], i0: number, i1: number, dur: number, max: number) {
+function finir(P: PointRoute[], i0: number, i1: number, dur: number, max: number, loi = (k: number) => Math.max(-max, Math.min(max, -k * dur))) {
   const n = P.length;
   for (let i = i0; i <= i1; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; P[i].tx = (b.x - a.x) / l; P[i].tz = (b.z - a.z) / l; }
   for (let i = i0; i <= i1; i++) { const a = P[Math.max(0, i - 3)], b = P[Math.min(n - 1, i + 3)]; P[i].courbure = (a.tx * b.tz - a.tz * b.tx) / Math.max(2, b.s - a.s); }
-  const brut = P.map((p) => Math.max(-max, Math.min(max, -p.courbure * dur)));
+  const brut = P.map((p) => loi(p.courbure));
   for (let i = i0; i <= i1; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - 8); j <= Math.min(n - 1, i + 8); j++) { s += brut[j]; c++; } P[i].devers = s / c; }
 }
 
@@ -82,8 +84,12 @@ export function assouplir(r: TronconRoute, portions: readonly Assouplie[]) {
   for (const a of portions) { const N = pointsAssouplis(a); for (let i = a.i0 + 1; i < a.i1; i++) { P[i].x = N[i - a.i0].x; P[i].z = N[i - a.i0].z; } }
   // Abscisses : pas d'origine hors des portions, pas mesuré dedans
   const dans = (i: number) => portions.some((a) => i > a.i0 && i <= a.i1); for (let i = 1; i < P.length; i++) P[i].s = P[i - 1].s + (dans(i) ? Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z) : r.points[i].s - r.points[i - 1].s);
-  for (const a of portions) { const d = [a.i0, a.i1].map((i) => r.points[i].devers); finir(P, a.i0 + 1, a.i1 - 1, 5, 0.04); for (let k = 1; k < 9 && a.i0 + k < a.i1 - k; k++) { const w = lisse(0, 9, k); P[a.i0 + k].devers = d[0] + (P[a.i0 + k].devers - d[0]) * w; P[a.i1 - k].devers = d[1] + (P[a.i1 - k].devers - d[1]) * w; } }
-  r.origine = r.points[r.points.length - 1].s; r.points = P; if (r.largeur >= LARGEUR_90 && r.vitesseMax >= 90) r.roulante = true;
+  for (const a of portions) { const d = [a.i0, a.i1].map((i) => r.points[i].devers); finir(P, a.i0 + 1, a.i1 - 1, 5, 0.04, r.autoroute ? deversAutoroute : undefined); for (let k = 1; k < 9 && a.i0 + k < a.i1 - k; k++) { const w = lisse(0, 9, k); P[a.i0 + k].devers = d[0] + (P[a.i0 + k].devers - d[0]) * w; P[a.i1 - k].devers = d[1] + (P[a.i1 - k].devers - d[1]) * w; } }
+  r.origine = r.points[r.points.length - 1].s; 
+  // Retouche légère : la limite ne change pas, et un radar garde sa place.
+  if (portions.every((a) => a.legere)) r.courbee = { s: Float64Array.from(r.points, (p) => p.s), portions: portions.map((a) => [a.i0, a.i1]) };
+  else if (r.largeur >= LARGEUR_90 && r.vitesseMax >= 90) r.roulante = true;
+  r.points = P;
 }
 
 /**

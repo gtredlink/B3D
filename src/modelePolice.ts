@@ -78,8 +78,8 @@ export class ModelePolice implements ModeleService {
     this.fiche = fiche; const m = (this.modele = new ModeleUsager(0, 0, fiche)), L = fiche.longueur, h = fiche.visuel.hauteur, tole = m.caisse.geometry; this.racine = m.racine; this.dl = fiche.largeur / 2; this.dL = L / 2; m.freiner(false); if (banalisee) return;
     const M = matieres(serviceDe(fiche)), entre = (m.av + m.ar) / 2, rayon = fiche.rayonRoue;
     const poser = (pose: Pose, mat: THREE.Material) => { const g = new THREE.BufferGeometry(); mouler(tole, pose, g); const o = new THREE.Mesh(g, mat); o.receiveShadow = true; this.racine.add(o); this.autocollants.push({ g, pose }); };
-    const yF = h * 0.42, dF = (m.ar - m.av) / 2 - rayon - 0.1; for (const s of [-1, 1] as const) poser({ axe: "x", signe: s, a: entre, b: yF, da: dF, db: dF * 0.156, na: 36, nb: 10 }, M.flanc);
-    poser({ axe: "y", signe: 1, a: 0, b: m.av + 0.02, da: 0.52, db: 0.13, na: 16, nb: 6 }, M.capot); poser({ axe: "z", signe: 1, a: 0, b: h * 0.6, da: 0.27, db: 0.05, na: 14, nb: 4 }, M.arriere);
+    const capot = m.av + (fiche.visuel.carrosserie === "fourgon" ? -0.2 : 0.02), yF = h * 0.42, dF = (m.ar - m.av) / 2 - rayon - 0.1; for (const s of [-1, 1] as const) poser({ axe: "x", signe: s, a: entre, b: yF, da: dF, db: dF * 0.156, na: 36, nb: 10 }, M.flanc);
+    poser({ axe: "y", signe: 1, a: 0, b: capot, da: 0.52, db: 0.13, na: 16, nb: 6 }, M.capot); poser({ axe: "z", signe: 1, a: 0, b: h * 0.6, da: 0.27, db: 0.05, na: 14, nb: 4 }, M.arriere);
     // Rampe au plus haut du pavillon.
     let z = 0, y = 0; for (let q = -0.4; q <= 0.9; q += 0.1) { const t = dessus(tole, 0.3, q); if (t > y + 0.004) { y = t; z = q; } }
     this.gyro = new Gyrophares([{ x: -0.3, y: y - 0.01, z, l: 0.5 }, { x: 0.3, y: y - 0.01, z, l: 0.5 }]); this.racine.add(this.gyro.racine);

@@ -19,11 +19,13 @@ import { ravitailler, type Station } from "../src/stations.ts";
 import { avecFourgons } from "../src/fourgonsAd.ts";
 import { VOITURES, voitureParId } from "../src/voitures.ts";
 
-const M = MONDES_PRETS[0], monter = (nues = false) => { const d = genererMonde(M.graine, M.id, M.nom, nues ? { bornes: false } : undefined); return { d, c: avecCampagne(avecFonds(avecFourgons(construireCarteMonde(d), d), d), d) }; };
-const { d, c } = monter(), nu = monter(true), B = c.bornes!, D = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), sol = () => ({ nom: "bitume" as const, mu: 1, roul: 0.012, relief: 0 });
+const M = MONDES_PRETS[0], monter = (nues = false, droites = false) => { const d = genererMonde(M.graine, M.id, M.nom, { ...(nues && { bornes: false as const }), ...(droites && { courbes: false as const }) }); return { d, c: avecCampagne(avecFonds(avecFourgons(construireCarteMonde(d), d), d), d) }; };
+const { d, c } = monter(), B = c.bornes!, D = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), sol = () => ({ nom: "bitume" as const, mu: 1, roul: 0.012, relief: 0 });
 const autos = VOITURES.map((f) => new Voiture(f)), motos = MOTOS.map((f) => new Moto(f)), parc = [...autos, ...motos];
 
 test("rien d'existant ne bouge : stations, garages, lieux, maisons à vendre", () => {
+  // Monde sans les légères courbures des deux côtés : ici, seul l'effet des bornes est jugé (les courbures : courbes.test.ts)
+  const [{ d, c }, nu] = [monter(false, true), monter(true, true)];
   for (const k of ["stations", "garages", "concessions", "parcs", "relais", "lieux", "departs", "batiments", "noeuds"] as const) assert.deepEqual(d[k], nu.d[k], k);
   assert.deepEqual(logementsDe(c).map((l) => l.id), logementsDe(nu.c).map((l) => l.id)); assert.ok(d.stations.every((s) => !s.prise), "une station de l'île ne recharge plus");
 });

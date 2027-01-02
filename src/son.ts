@@ -73,7 +73,7 @@ export class Son {
   /** Vue intérieure : dans la voiture, le souffle et le sifflement du turbo ressortent davantage. */
   interieur = false;
   /** Tout ce qui vient du dehors ou de la mécanique ; en vue intérieure, la carrosserie en retient une part. Alertes, sifflement du turbo et freins passent à côté. */
-  private dehors!: BiquadFilterNode; private aigus!: BiquadFilterNode; private isole!: GainNode; private isolement = 0; private ficheIso: unknown = null;
+  private dehors!: BiquadFilterNode; private aigus!: BiquadFilterNode; private caisse!: BiquadFilterNode; private isole!: GainNode; private isolement = 0; private ficheIso: unknown = null;
   private turboAigu!: OscillatorNode;
   private turboAiguGain!: GainNode;
   private dernierTurbo = 0;
@@ -138,7 +138,8 @@ export class Son {
     this.sortie.gain.value = 0;
     this.dehors = c.createBiquadFilter(); this.dehors.type = "lowpass"; this.dehors.frequency.value = 18000; this.dehors.Q.value = 0.5;
     this.aigus = c.createBiquadFilter(); this.aigus.type = "highshelf"; this.aigus.frequency.value = 1500; this.aigus.gain.value = 0; this.isole = c.createGain();
-    this.dehors.connect(this.aigus).connect(this.isole).connect(this.sortie);
+    this.caisse = c.createBiquadFilter(); this.caisse.type = "peaking"; this.caisse.frequency.value = 125; this.caisse.Q.value = 0.7; this.caisse.gain.value = 0;
+    this.dehors.connect(this.aigus).connect(this.caisse).connect(this.isole).connect(this.sortie);
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -570,7 +571,7 @@ export class Son {
     const voixT = this.voixTurbo, cabine = this.interieur && m.genre === "voiture" ? 1.4 : 1;
     if (this.ficheIso !== m.fiche) { this.ficheIso = m.fiche; this.isolement = isolation(m.genre, m.fiche as Parameters<typeof isolation>[1]); }
     const filtre = filtreHabitacle(this.interieur ? this.isolement : 0);
-    v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08);
+    v(this.dehors.frequency, filtre.coupure, 0.08); v(this.aigus.gain, filtre.aigus, 0.08); v(this.isole.gain, filtre.niveau, 0.08); v(this.caisse.gain, m.genre === "voiture" ? filtre.caisse : 0, 0.08);
     v(this.filtreBark.gain, p.barkDb * filtre.timbre, 0.08); // à chaque image : on change de vue bien plus souvent que de véhicule
     // Pop d'échappement au passage de rapport
     if (m.rapport !== this.dernierRapport) {

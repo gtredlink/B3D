@@ -9,6 +9,7 @@
  */
 import { type Assouplie, assouplir, estPlaisir, pointsAssouplis, tracerPlaisir } from "./plaisir.ts";
 import { ASSOUPLIES } from "./droitesTraces.ts";
+import { COURBES } from "./courbesTraces.ts";
 import { ouvrirParapets } from "./parapets.ts";
 import { ROUTES_PLAISIR } from "./plaisirTraces.ts";
 import { coupesLisses, pointLisse } from "./arrondi.ts";
@@ -29,6 +30,7 @@ import { tenue, terrainDe } from "../physique/terrains.ts";
 import { ansePour, creuser, sableEn } from "./rivages.ts";
 import { equilibrer, implanter, implanterTardifs } from "./implantations.ts";
 import { PLAGES_SAUVAGES, EQUIPEMENTS_LITTORAL, PORT_MIMOSA, tracerLittoral } from "./littoral.ts";
+import { creerIle, EQUIPEMENTS_ILE, estIle, RAYON_ILE, tracerCourbelande } from "./ileDepartementale.ts";
 import { creerTerresNouvelles, DEMI_TERRES_NOUVELLES, EQUIPEMENTS_LOINTAINS, tracerTerresNouvelles, type TraceLointain, type Traceur } from "./terresNouvelles.ts";
 import { EMPRISE_LIEU, type GenreLieu, type LieuTaxi, obstaclesLieu } from "../lieux.ts";
 import { filesSeules, estRueUrbaine, riveDe, voieLente, voiesParSens } from "./largeurs.ts";
@@ -45,7 +47,7 @@ import type { PointRelais } from "../livraisons.ts";
 import { borne, lisse, melange } from "../physique/maths.ts";
 import type { Sol } from "../physique/vehicule.ts";
 import { obstaclesStation, type Station } from "../stations.ts";
-import { type Borne, obstaclesBorne } from "../recharge.ts";
+import { type Borne, obstaclesBorne, RESEAUX } from "../recharge.ts";
 import { implanterBornes, type PoseBorne, relireBornes } from "./bornes.ts";
 import { BORNES_POSEES } from "./bornesPosees.ts";
 import type { BatimentMonde, Biome, Carte, DecorRoutier, DonneesMonde, NoeudMonde, PlanteMonde, PointDepart, PointRoute, SurfaceRoute, SegmentRail, SchemaCarrefour, TronconRoute, TypePanneau } from "./types.ts";
@@ -75,8 +77,8 @@ const CARREFOURS_A_FEUX = new Set([3, 4, 5, 7]);
  */
 export const RAYON_ETENDU = 12_000;
 const RAYON_PROCHE = 9400;
-/** Jusqu'où le monde est construit. Chaque étape garde la précédente à l'identique : 0 île d'origine, 1 terres proches, 2 terres lointaines. */
-type Etape = 0 | 1 | 2;
+/** Jusqu'où le monde est construit. Chaque étape garde la précédente à l'identique : 0 île d'origine, 1 terres proches, 2 terres lointaines, 3 île des départementales. */
+type Etape = 0 | 1 | 2 | 3;
 /** Rue de ville (Port-Azur « ville- », Saint-Clair « ville2- ») : trottoirs, lampadaires, arbres, passages piétons. */
 export { estRueUrbaine };
 export const ALTITUDE_VILLE = 20.0;
@@ -250,21 +252,23 @@ function creerRelief(graine: number, etape: Etape = 0) {
     }
     return h;
   };
-  const loin = etape > 1 ? creerTerresNouvelles(fbm, bruit2) : null;
+  const loin = etape > 1 ? creerTerresNouvelles(fbm, bruit2) : null, courbes = etape > 2 ? creerIle(fbm, bruit2) : null;
   const hauteurEtendue = (x: number, z: number): number => {
     if (x * x + z * z < 5600 * 5600) return hauteurNaturelle(x, z);
     const h = x > -6500 && x < 9500 && z > -9300 && z < 5000 ? terres(x, z) : -16; // boîte des terres proches
-    return loin && h < 0 && x * x + z * z > 5900 * 5900 ? Math.max(h, loin.hauteur(x, z)) : h;
+    const g = loin && h < 0 && x * x + z * z > 5900 * 5900 ? Math.max(h, loin.hauteur(x, z)) : h;
+    return courbes && g < 0 ? Math.max(g, courbes.hauteur(x, z)) : g;
   };
   const lireBiomeEtendu = (x: number, z: number, y = hauteurEtendue(x, z)): Biome => {
     if (y < 5 || x * x + z * z < 5600 * 5600) return lireBiome(x, z, y);
+    const c = courbes?.biome(x, z, y); if (c) return c;
     // Terres lointaines : la campagne descend jusqu'à la plage, même dans les pays bas.
     const b = loin && terres(x, z) < 0 ? loin.biome(x, z, y) : null; if (b) return b;
     if (y < 16) return lireBiome(x, z, y);
     if (z < -5000) return y > 285 ? "neige" : y > 185 ? "montagne" : y > 44 ? "foret" : "plaine"; // massif du Nord
     return y > (x > 0 ? 47 : 34) ? "foret" : "plaine";
   };
-  return { hauteurNaturelle: hauteurEtendue, lireBiome: lireBiomeEtendu, nomTerre: (x: number, z: number) => (loin && terres(x, z) < 0 ? loin.nom(x, z) : null) };
+  return { hauteurNaturelle: hauteurEtendue, lireBiome: lireBiomeEtendu, nomTerre: (x: number, z: number) => courbes?.nom(x, z) ?? (loin && terres(x, z) < 0 ? loin.nom(x, z) : null) };
 }
 
 interface SpecRoute {
@@ -504,7 +508,7 @@ function construireTroncon(
 /** Champ de terrassement : rapproche le relief de l'altitude des routes voisines (vallées et remblais larges). */
 const PAS_TERRASSE = 32;
 /** Demi-côté de la grille à chaque étape : toujours 5792 m plus un nombre entier de mailles, donc mêmes sommets au centre. */
-const DEMI_ORIGINE = 5792, DEMI_TERRASSES = [DEMI_ORIGINE, 9024, DEMI_ORIGINE + Math.ceil((DEMI_TERRES_NOUVELLES - DEMI_ORIGINE) / PAS_TERRASSE) * PAS_TERRASSE] as const;
+const DEMI_ORIGINE = 5792, DEMI_TERRASSES = [DEMI_ORIGINE, 9024, DEMI_ORIGINE + Math.ceil((DEMI_TERRES_NOUVELLES - DEMI_ORIGINE) / PAS_TERRASSE) * PAS_TERRASSE, DEMI_ORIGINE + Math.ceil((RAYON_ILE - DEMI_ORIGINE) / PAS_TERRASSE) * PAS_TERRASSE] as const;
 const PORTEE_TERRASSE = 210;
 
 function creerTerrassement(routes: TronconRoute[], hauteurBrute: (x: number, z: number) => number, DEMI_TERRASSE = DEMI_ORIGINE) {
@@ -621,6 +625,10 @@ export interface OptionsMonde {
   littoral?: false;
   /** Départementales de campagne (« neuves ») et droites assouplies (« droites »), en tout dernier (`plaisir.ts`) ; `false` : le monde d'avant, pour comparer. */
   plaisir?: false | "neuves" | "droites";
+  /** Légères courbures données aux longues droites et aux autoroutes ; `false` : le monde d'avant, pour comparer. */
+  courbes?: false;
+  /** Courbelande, l'île des départementales (`ileDepartementale.ts`) ; `false` : le monde d'avant, pour comparer. Absente aussi sans `plaisir`. */
+  ile?: false | "relief";
 }
 
 /** Demi-largeur du terre-plein central et longueur d'une coupure de demi-tour. */
@@ -632,7 +640,10 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   const j = (amp: number) => (rng() - 0.5) * 2 * amp;
   const rngTerres = mulberry32(graine * 17 + 4409); // décor des terres nouvelles, sans toucher aux tirages de l'île d'origine
   const rngTerresLoin = mulberry32(graine * 23 + 7919); // décor des terres lointaines
-  const voulue = options.etendue ?? id === "azur", etape: Etape = voulue === "proche" ? 1 : voulue ? 2 : 0, etendue = etape > 0;
+  const voulue = options.etendue ?? id === "azur", fournie = MONDES_PRETS.some((m) => m.id === id && m.graine === graine);
+  /** L'île des départementales et les routes de plaisir se posent sur le monde fourni, complet : leurs tracés ne valent que pour lui. */
+  const complet = fournie && voulue === true && options.plaisir !== false && options.littoral !== false && !options.maillage && options.maillage !== false;
+  const etape: Etape = voulue === "proche" ? 1 : voulue ? (complet && options.ile !== false ? 3 : 2) : 0, etendue = etape > 0;
   const { hauteurNaturelle: hauteurBrute, lireBiome: biomeBrut, nomTerre } = creerRelief(graine, etape);
 
   /** Relief moyen dans un rayon de ~140 m : altitude d'assise d'un carrefour. */
@@ -1888,6 +1899,22 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     for (const l of lieux) if (l.id.startsWith("lieu-mer-")) for (let k = arbres.length - 1; k >= 0; k--) if (arbres[k].palmier && Math.hypot(arbres[k].x - l.x, arbres[k].z - l.z) < 24 && (arbres[k].x - l.x) * Math.cos(l.cap) + (arbres[k].z - l.z) * Math.sin(l.cap) > -3) arbres.splice(k, 1);
     repartir(E.garages, miennes); departs.push(...E.departs.map((q) => pointDepart(...q)));
   };
+  /** Courbelande : mêmes règles que le bord de mer, tirages à part, en tout dernier. */
+  const equiperCourbelande = (miens: readonly NoeudMonde[]) => {
+    const E = EQUIPEMENTS_ILE, ici = routes.filter((r) => estIle(r.id));
+    avantIle = { batiments: batiments.length, stations: stations.length, bornes: bornes.length, garages: garages.length, relais: relais.length, lieux: lieux.length, departs: departs.length };
+    routePar.clear(); casesPoints.clear(); anciens.push(...miens); for (const r of routes) routePar.set(r.id, r); for (const r of ici) occupe.set(r.id, new Uint8Array(r.points.length));
+    indexerPoints(); stations.push(...E.stations.map((q) => placerStation(...q))); relais.push(...E.relais.map((q) => placerRelais(...q)));
+    for (const [idG, propre, lieu, route, frac, c] of E.garages) garages.push({ ...placerGarage(idG, "", route, frac, propre === "moto" ? "Motos toutes marques" : "Toutes marques", c), propre, lieu });
+    habillerGarages(garages, false); indexerDistances();
+    for (const [genre, idL, nomL, diff, stab, voies] of E.lieux) placerLieu(genre, `${idL}-${genre}`, nomL, diff, stab, ...voies);
+    const pose = ([reseau, idB, lieu, route, frac, c, n]: (typeof E.bornes)[number]): PoseBorne => [reseau, `bor-ile-${idB}`, `${RESEAUX[reseau].nom} ${lieu}`, route, Math.round((routePar.get(route)!.points.length - 1) * frac), c, n];
+    bornes.push(...(options.bornes === false ? [] : relireBornes({ routes, ici, noeuds: N, stations, garages, relais, lieux, batiments, arbres, occupe, rueUrbaine: estRueUrbaine, relief: hauteurNaturelle, elargir }, E.bornes.map(pose)) ?? []));
+    const pris = [...lieux.slice(-E.lieux.length).map((q) => ({ x: q.x, z: q.z, r: 45 })), ...bornes.slice(-E.bornes.length).map((q) => ({ x: q.x, z: q.z, r: 45 }))], nb = batiments.length; indexerDistances();
+    batirLointain({ axes: [], feux: [], villes: [], villages: E.villages, semis: E.semis.map(([n, x, z, r, nbM]) => ({ x: miens[n].x + x, z: miens[n].z + z, r, n: nbM, style: "maison" as const })), phares: E.phares.map(([n, x, z]) => ({ x: miens[n].x + x, z: miens[n].z + z })) }, { lieux: [] }, mulberry32(graine * 37 + 6073));
+    for (let k = batiments.length - 1; k >= nb; k--) if (pris.some((q) => Math.hypot(q.x - batiments[k].x, q.z - batiments[k].z) < q.r + Math.hypot(batiments[k].largeur, batiments[k].profondeur) / 2)) batiments.splice(k, 1);
+    departs.push(...E.departs.map((q) => pointDepart(...q)));
+  };
   // Tout le reste est posé : garages BD supplémentaires et concessions prennent les emplacements encore libres.
   const vendeurs = vendeursPour(longueurAvant / 1000, { voiture: VOITURES_EN_VENTE, moto: MOTOS });
   // Le maillage vient après, sur des tracés fixes : ce qui se pose ici n'a pas le droit d'être sur leur passage, quel que soit le nombre de marques.
@@ -1906,6 +1933,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   }
   equilibrer(garages, [...routesAvant, ...(lointain ? routesLoin : [])]);
   habillerGarages(garages, false);
+  let ile: ReturnType<typeof tracerCourbelande> | null = null, avantIle: DonneesMonde["avantIle"];
   const champetres: TronconRoute[] = [], portions = new Map<string, Assouplie[]>();
   // Le monde existant est complet : les petites routes s'y greffent sans rien pouvoir déplacer.
   if (maille) {
@@ -1916,11 +1944,15 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     longueurTotale += neuves.reduce((acc, r) => acc + r.points[r.points.length - 1].s, 0);
     couperAuxPiquages(routes, piquages);
     // Le relief n'est façonné qu'une fois : il compte déjà les départementales et les droites assouplies, qui n'entrent dans le monde qu'à la fin.
-    if (MONDES_PRETS.some((m) => m.id === id && m.graine === graine) && options.plaisir !== false && options.littoral !== false && !options.maillage) {
+    if (complet) {
       if (options.plaisir !== "droites") champetres.push(...ROUTES_PLAISIR.map((q) => tracerPlaisir(q, N[q.de], N[q.a], RAYON_PLATEAU_DEFAUT)));
       if (options.plaisir !== "neuves") for (const a of ASSOUPLIES) { const r = routes.find((q) => q.id === a.route); if (!r) continue; const l = portions.get(r.id); if (l) l.push(a); else portions.set(r.id, [a]); }
+      if (options.plaisir === undefined && options.courbes !== false) for (const c of COURBES) {
+        // Autoroutes laissées d'un seul tenant : mêmes courbes, comptées sur le tronçon d'origine.
+        const a = options.autoroutes === false && c.sol ? { ...c, route: c.sol[0], i0: c.sol[1], i1: c.sol[1] + c.i1 - c.i0 } : c, l = portions.get(a.route); if (l) l.push(a); else portions.set(a.route, [a]); }
+      if (etape > 2 && options.ile !== "relief") { ile = tracerCourbelande(N); champetres.push(...ile.routes); }
     }
-    terrassement.completer([...neuves, ...champetres, ...[...portions].flatMap(([idR, l]) => { const r = routes.find((q) => q.id === idR)!; return l.map((a) => { const P = pointsAssouplis(a); return { ...r, points: r.points.slice(a.i0, a.i1 + 1).map((p, i) => ({ ...p, x: P[i].x, z: P[i].z })) }; }); })], avant);
+    terrassement.completer([...neuves, ...champetres, ...[...portions].flatMap(([, l]) => l.map((a) => { const [idR, k] = a.sol ?? [a.route, a.i0], r = routes.find((q) => q.id === idR)!, P = pointsAssouplis(a); return { ...r, points: r.points.slice(k, k + a.i1 - a.i0 + 1).map((p, i) => ({ ...p, x: P[i].x, z: P[i].z })) }; }))], avant);
     if (cote) equiperLittoral(cote);
   }
   else terrassement.completer([], new Map());
@@ -1944,6 +1976,7 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
   const droites = new Map<string, TronconRoute["points"]>(), nbAvant = routes.length;
   for (const r of routes) { const l = portions.get(r.id); if (!l) continue; const L = r.points[r.points.length - 1].s; droites.set(r.id, r.points); assouplir(r, l); longueurTotale += r.points[r.points.length - 1].s - L; }
   for (const r of champetres) { routes.push(r); longueurTotale += r.points[r.points.length - 1].s; }
+  if (ile) equiperCourbelande(ile.greffer());
   qualifierRoutes(routes, lieux, (n) => Boolean(noeuds[n]?.giratoire));
   // Tous les points sous la même forme : la carte les lit des millions de fois, et un mélange de formes la ralentit de moitié.
   for (const r of routes) r.points = r.points.map((p) => ({ x: p.x, z: p.z, y: p.y, tx: p.tx, tz: p.tz, courbure: p.courbure, devers: p.devers, s: p.s }));
@@ -1956,8 +1989,8 @@ export function genererMonde(graine: number, id = `ile-${graine}`, nom = `Île #
     let m = Infinity; for (const r of routes) for (const p of r.points) { const d = (p.x - s.x) ** 2 + (p.z - s.z) ** 2; if (d < m) { m = d; const la = (p.x - s.x) * Math.cos(s.cap) + (p.z - s.z) * Math.sin(s.cap); s.bord = Math.sign(la) * (Math.abs(la) - r.largeur / 2); } }
   }
   return {
-    id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU][etape], altitudeBase: 0,
-    routes, routesAnciennes, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs, aires,
+    id, nom, graine, rayon: [RAYON_MONDE, RAYON_PROCHE, RAYON_ETENDU, RAYON_ILE][etape], altitudeBase: 0,
+    routes, routesAnciennes, avantIle, batiments, arbres, stations, bornes, garages, concessions, parcs, relais, lieux, departs, noeuds, longueurTotale, echangeurs, aires,
     hauteurNaturelle, lireBiome, nomTerre,
   };
 }

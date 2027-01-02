@@ -5,7 +5,7 @@
 /** Carrosseries paramétrées pour toutes les voitures du catalogue et le trafic (même architecture auto*). */
 import { geoStop, troisiemeFeu } from "./feuxStop.ts";
 import type { Gyro } from "./modeleSecours.ts";
-import { fichePolice } from "./voituresPolice.ts";
+import { ficheSecours } from "./flotteSecours.ts";
 import * as THREE from "three";
 import { geometrieVolume, OmbrePleine, relever, type RoueOmbre, tracerVolume } from "./volumeOmbre.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -140,7 +140,7 @@ const cleBase = (type: number, teinte: number) => `${type}-${teinteDe(type, tein
 const expos = new Map<string, ModeleBase>();
 // Guichet de l'usine (`usine.ts`) : fabriquer sans rien garder, savoir ce qui est prêt, ranger ce qui revient.
 export function fabriquerAuto(type: number, teinte: number, expo?: string): unknown {
-  const b = batirBase(type, teinte, expo ? fichePolice(expo) ?? VOITURES.find((f) => f.id === expo) : undefined), roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5).clone();
+  const b = batirBase(type, teinte, expo ? ficheSecours(expo) ?? VOITURES.find((f) => f.id === expo) : undefined), roue = geoRoue(b.rayon, b.pneu, b.jante, b.couleurJante, 0.5).clone();
   return { ...b, roue, roues: quatreRoues(b, roue) }; // des copies : l'original reste en réserve quand les tampons partent
 }
 /** Les quatre roues d'un véhicule garé, en une géométrie. */
@@ -162,7 +162,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture, pilote = f
     const r = f ? f.rayonRoue : g.h > 1.7 ? 0.35 : g.L < 4 ? 0.30 : 0.325;
     const ca = assembler(
       f ? { id: f.id, carrosserie: vis!.carrosserie, signature: vis!.signature, L: g.L, l: g.l, h: g.h, emp, r, electrique: f.electrique, moteur: f.architecture } : { id: `${m}_${teinte}`, carrosserie: carr, L: g.L, l: g.l, h: g.h, emp, r },
-      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi } : { taxi },
+      coul, f ? 0.7 : 0.52, f ? { bandes: vis!.bandes, aileron: vis!.aileron, taxi, service: expo ? vis!.service : undefined } : { taxi },
     );
     if (!expo && TYPES[type].radar) boitiersRadar(ca);
     const vides = ca.so.nt; if (pilote) conducteurTrafic(ca.so, ca, 4, false, true); else if (!expo) conducteurTrafic(ca.so, ca, teinte + type, !taxi && !ca.secours && !TYPES[type].radar && (teinte * 7 + type * 3) % 5 < 2); // deux voitures sur cinq roulent à deux
@@ -182,7 +182,7 @@ function batirBase(type: number, teinte: number, expo?: FicheVoiture, pilote = f
       escamotables = { opaque: ge.opaque, phare: ge.phare, halo: h };
     }
     b = {
-      escamotables, geo, gyros: ca.secours?.gyros, occupant, halo, stop, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
+      escamotables, geo, gyros: (ca.secours ?? ca.toitService)?.gyros, occupant, halo, stop, av: ca.c.zEssAv, ar: ca.c.zEssAr, rayon: r,
       voie: Math.max(1.2, g.l - ca.t.pneu - 0.04), pneu: ca.t.pneu,
       jante: ca.t.jante === "evasee" || ca.t.jante === "galbee" || ca.t.jante === "vedette" || ca.t.jante === "muscle60" || ca.t.jante === "boulonnee" || ca.t.jante === "helice" || ca.t.jante === "lucarnes" ? "cinq" : ca.t.jante === "crampons" ? "six" : ca.t.jante === "sept" || ca.t.jante === "ramure" || ca.t.jante === "octave" || ca.t.jante === "rayons" ? "multi" : ca.t.jante === "eclats" || ca.t.jante === "bicolore" || ca.t.jante === "vrille" ? "cinqDouble" : ca.t.jante === "croisillon" || ca.t.jante === "trous" || ca.t.jante === "hublots" || ca.t.jante === "pleine" || ca.t.jante === "turbine" || ca.t.jante === "etoile" || ca.t.jante === "fourche" || ca.t.jante === "tirets" ? "cinqDouble" : ca.t.jante,
       couleurJante: ca.t.jante === "tole" ? 0x8a919b : ca.t.jante === "eclats" ? 0x6d737b : 0xbcc2cc,

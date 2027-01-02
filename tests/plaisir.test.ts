@@ -17,7 +17,8 @@ import { Decouverte } from "../src/itineraire.ts";
 import { logementsDe } from "../src/logements.ts";
 
 const longueurRoute = (r: TronconRoute) => r.points[r.points.length - 1].s;
-const P = MONDES_PRETS.find((m) => m.id === "azur")!, avant = genererMonde(P.graine, P.id, P.nom, { plaisir: false }), d = genererMonde(P.graine, P.id, P.nom), par = new Map(d.routes.map((r) => [r.id, r])), neuves = d.routes.filter((r) => estPlaisir(r.id));
+// Courbelande et les légères courbures, venues ensuite, ont leurs propres contrôles (ileDepartementale.test.ts, courbes.test.ts) : ici, le monde sans elles
+const P = MONDES_PRETS.find((m) => m.id === "azur")!, avant = genererMonde(P.graine, P.id, P.nom, { plaisir: false }), d = genererMonde(P.graine, P.id, P.nom, { ile: false, courbes: false }), par = new Map(d.routes.map((r) => [r.id, r])), neuves = d.routes.filter((r) => estPlaisir(r.id));
 const nue = construireCarteMonde(d), nueAvant = construireCarteMonde(avant), carte = avecCampagne(nue, d), carteAvant = avecCampagne(nueAvant, avant), sansY = (l: readonly object[] | undefined) => JSON.stringify(l, (k, v) => (k === "y" || typeof v === "function" ? undefined : v));
 /** Rayon d'un arc passant par trois points espacés d'une dizaine de mètres. */
 const rayon = (Q: TronconRoute["points"], i: number) => { const a = Q[i - 2], b = Q[i], c = Q[i + 2], A = Math.hypot(b.x - a.x, b.z - a.z), B = Math.hypot(c.x - b.x, c.z - b.z), C = Math.hypot(c.x - a.x, c.z - a.z), S = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)); return S < 1e-6 ? Infinity : (A * B * C) / (2 * S); };

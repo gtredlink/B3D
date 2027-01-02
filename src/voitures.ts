@@ -25,7 +25,7 @@ export interface VisuelVoiture {
   bandes?: number;
   aileron?: boolean;
   /** Silhouette et signature lumineuse particulières, dessinées par modeleVoiture.ts. */
-  signature?: "gti7" | "tarn7" | "tarn7x" | "tarn7sw" | "tarn7xsw" | "estu2" | "estu2sw" | "estu3" | "estu3sw" | "arceau" | "s16" | "griffe2" | "griffe2sw" | "griffe2cc" | "griffe2rc" | "griffe2t" | "mx" | "swift" | "farallon" | "farallonhr" | "farallonx" | "farallonc" | "berl2";
+  signature?: "gti7" | "tarn7" | "tarn7x" | "tarn7sw" | "tarn7xsw" | "estu2" | "estu2sw" | "estu3" | "estu3sw" | "arceau" | "s16" | "griffe2" | "griffe2sw" | "griffe2cc" | "griffe2rc" | "griffe2t" | "mx" | "swift" | "farallon" | "farallonhr" | "farallonx" | "farallonc" | "berl2" | (string & {});
   /** Livrée de service posée à l'atelier (voir livrees.ts). */
   service?: Service;
   /** Lumineux de toit et filets de portière. */

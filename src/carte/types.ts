@@ -70,6 +70,8 @@ export interface TronconRoute {
   parapet?: { s0: number; s1: number };
   /** Morceaux de parapet absents : 2 × rang du point (pair), plus 1 du côté droit. */
   parapetOuvert?: Set<number>;
+  /** Route légèrement courbée après coup : abscisses d'avant, point par point, et portions déplacées. Les radars y lisent leur ancienne place. */
+  courbee?: { s: Float64Array; portions: readonly (readonly [number, number])[] };
   /** Hauteur (m) du trottoir par point, à droite puis à gauche : 0 hors trottoir, fondu linéaire aux extrémités. Rendu et physique lisent ces tableaux. */
   trottoirD?: ArrayLike<number>;
   trottoirG?: ArrayLike<number>;
@@ -209,6 +211,8 @@ export interface DonneesMonde {
   relais: PointRelais[];
   /** Routes telles qu'elles étaient avant les départementales et les droites assouplies : le tirage de la campagne les lit, pour que rien ne change de place. */
   routesAnciennes?: TronconRoute[];
+  /** Nombre de choses posées avant Courbelande, par liste : la campagne se tire comme si l'île n'était pas là. */
+  avantIle?: Partial<Record<"batiments" | "stations" | "bornes" | "garages" | "relais" | "lieux" | "departs", number>>;
   /** Lieux de prise et de dépose des clients du taxi. */
   lieux: LieuTaxi[];
   departs: PointDepart[];

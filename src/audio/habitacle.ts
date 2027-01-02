@@ -21,7 +21,8 @@ export function isolation(genre: "moto" | "voiture", f: { categorie: string; ele
 /**
  * Réglages du filtre pour une isolation donnée : les aigus partent d'abord, le grave traverse la tôle, le vent passe le moins bien.
  * `timbre` : part gardée de la résonance de l'échappement (l'aboiement du médium), qui se perd derrière la tôle et les garnitures.
+ * `caisse` : l'habitacle résonne dans le grave, dB. C'est ce contraste (moins d'aigus, autant de grondement) qui fait entrer dans la voiture ; baisser tout ensemble ne fait que baisser le son.
  */
-export function filtreHabitacle(iso: number): { coupure: number; aigus: number; niveau: number; vent: number; timbre: number } {
-  return { coupure: 18000 * (2800 / 18000) ** iso, aigus: -11.5 * iso, niveau: 10 ** ((-4 * iso) / 20), vent: 1 - 0.45 * iso, timbre: 1 - 0.55 * iso };
+export function filtreHabitacle(iso: number): { coupure: number; aigus: number; niveau: number; vent: number; timbre: number; caisse: number } {
+  return { coupure: 18000 * (3000 / 18000) ** iso, aigus: -11 * iso, niveau: 10 ** ((-3.4 * iso) / 20), vent: 1 - 0.45 * iso, timbre: 1 - 0.15 * iso, caisse: 2.6 * iso };
 }

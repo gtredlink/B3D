@@ -2319,7 +2319,7 @@ function installerMonde(donnees: DonneesMonde, opts: OptionsMonde = {}) {
   courseKart = null; vueKarts?.vider(); vueKarts = null; const kart = carte.circuit?.karting;
   if (kart) { traficActif = new TraficKarts(carte.circuit!.points, donnees.reel!.trace.ligne, (x, z) => carte.lireSol(x, z), carte.autour); vueKarts = new VueKarts(monde.scene); }
   else if (carte.circuit) traficActif = new TraficCircuit({ points: carte.circuit.points, mouille: () => mouille, cones: () => Boolean(carte.touriste?.enPlace), passage: (k) => (carte.touriste?.bras[k].ouverture ?? 1) > 0.8, decor: (x, z) => carte.autour(x, z) });
-  else { const reseau = new TraficReseau(carte.routes, carte.noeuds); reseau.erreurs = CONDUITES[conduite][1]; reseau.decor = (x, z) => carte.autour(x, z); traficActif = reseau; }
+  else { const reseau = new TraficReseau(carte.routes, carte.noeuds); reseau.erreurs = CONDUITES[conduite][1]; reseau.decor = (x, z) => carte.autour(x, z); reseau.relief = (x, z, y) => carte.lireSol(x, z, y).hauteur; traficActif = reseau; }
   const boucleAuto = !carte.circuit ? ["circuit-stands", "circuit-esses", "circuit-chicane"].map((id) => carte.routes.find((r) => r.id === id)).filter((r): r is NonNullable<typeof r> => Boolean(r)) : [];
   pointsCircuitSecondaire = boucleAuto.length === 3 ? pointsCircuitBoucle(boucleAuto, 2) : null;
   pilotesPiste = pointsCircuitSecondaire ? new TraficCircuit({ points: pointsCircuitSecondaire, mouille: () => mouille, decor: (x, z) => carteActive.autour(x, z) }) : null;
@@ -2502,7 +2502,7 @@ function installerZone(z: ZoneGlissante, x: number, zz: number, cap: number | nu
   campagne.installer(null); secours.installer(null); bus.installer(null);
   // Un circuit posé dans la zone : la circulation publique reste dehors, la piste a ses propres pilotes.
   const publiques = () => (carte.circuit ? carte.routes.filter((r) => !r.piste) : carte.routes); if (carte.circuit) { pointsCircuitSecondaire = carte.circuit.points; pilotesPiste = new TraficCircuit({ points: carte.circuit.points, mouille: () => mouille, cones: () => Boolean(carte.touriste?.enPlace), passage: (k) => (carte.touriste?.bras[k].ouverture ?? 1) > 0.8 }); }
-  const reseau = new TraficReseau(publiques(), carte.noeuds); reseau.erreurs = CONDUITES[conduite][1]; reseau.decor = (x, z) => carte.autour(x, z); traficActif = reseau;
+  const reseau = new TraficReseau(publiques(), carte.noeuds); reseau.erreurs = CONDUITES[conduite][1]; reseau.decor = (x, z) => carte.autour(x, z); reseau.relief = (x, z, y) => carte.lireSol(x, z, y).hauteur; traficActif = reseau;
   const passants = () => new Pietons(publiques(), (px, pz) => carte.hauteurSol(px, pz, -1e9), Math.random, (px, pz) => carte.lireBiome(px, pz), carte.autour);
   pietons = passants(); guide = new Guide(publiques()); decouverte = null; itineraire = null; cibleGuide = ""; reprendreRepere();
   livraisons.definirRelais(carte.relais, carte.lieux); reprendreMissions();
@@ -2765,6 +2765,14 @@ function dire(t: string, duree = 1.8, temoin?: Temoin, niveau?: Niveau) {
   m.classList.add("vu");
   finMessage = performance.now() + duree * 1000;
   resteMessage = 0;
+}
+/** Nouvelle version du jeu : l'avis reste deux minutes de jeu à l'écran. Tout autre message passe devant, puis il revient. */
+const AVIS_VERSION = 120; let avisVersion = { texte: "", reste: 0 };
+const annoncerVersion = (texte: string) => { avisVersion = { texte, reste: AVIS_VERSION }; };
+function suivreAvis(dt: number) {
+  if (avisVersion.reste <= 0 || pause || finMessage || resteMessage) return; const m = $("message");
+  if ((avisVersion.reste -= dt) <= 0) { m.classList.remove("vu"); return; }
+  if (m.textContent !== avisVersion.texte) ecrireMessage(m, avisVersion.texte); m.classList.add("vu"); placerMessage();
 }
 /** Un message de conduite attend la fermeture de la grande carte : il couvrirait ses boutons. Ceux qui répondent à un appui sur la carte passent en bas (style.css). */
 let resteMessage = 0;
@@ -4374,7 +4382,7 @@ if (copie) { void liaisonBureau!.chemin().then((c) => { cheminCopie = c; direCop
 const majBureau = liaisonBureau ? new SuiviMaj(liaisonBureau as PontMaj, (e) => {
   const b = $("maj-bureau"), pret = e.genre === "prete"; b.hidden = false; b.textContent = pret ? `Relancer en ${e.version}` : `Télécharger la ${e.version}`;
   b.onclick = () => { if (!pret) { window.open("https://github.com/gtredlink/B3D/releases/latest", "_blank", "noopener"); return; } sauverPositionCourante(); if (multi.actif) multi.quitter(); garderTout(); void (liaisonBureau as PontMaj).relancer?.(); };
-  dire(pret ? `Version ${e.version} prête : elle sert au prochain lancement` : `Version ${e.version} disponible : à télécharger depuis le menu`, 5);
+  annoncerVersion(pret ? `Version ${e.version} prête : elle sert au prochain lancement` : `Version ${e.version} disponible : à télécharger depuis le menu`);
 }) : null;
 /** Tout ce qui attend encore d'être écrit, avant un export ou la fermeture. */
 function garderTout() {
@@ -4834,7 +4842,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { cacheDepuis = Date.now(); if (!pause) mettrePause(true); mettreEnSuspens(); return; }
   leverSuspens();
   // Onglet retrouvé après un moment : on prévient, sans couper une partie en cours.
-  if (Date.now() - cacheDepuis > 600_000) void nouvelleVersion().then((n) => { if (n) dire("Nouvelle version disponible : rechargez la page", 7); });
+  if (Date.now() - cacheDepuis > 600_000) void nouvelleVersion().then((n) => { if (n) annoncerVersion("Nouvelle version disponible : rechargez la page"); });
 });
 addEventListener("pagehide", garderRoute);
 addEventListener("beforeunload", garderRoute);
@@ -5798,6 +5806,7 @@ function image(t: number) {
   if ((finMessage && t <= finMessage) || !$("voyants").hidden) placerMessage();
   if (hud.basDroite !== hautDroite) { hautDroite = hud.basDroite; rangerAides(); }
   if (finMessage && t > finMessage) { $("message").classList.remove("vu"); finMessage = 0; }
+  suivreAvis(Math.min(brut, 1));
   if ((telemetrie += dt) > 0.1) {
     telemetrie = 0;
     $("manette").textContent = entrees.manette

@@ -47,6 +47,56 @@ function lamesFace(o: Outils, sens: number, xs: readonly (readonly [number, numb
   }
 }
 
+/** SUV familial : le compact à cinq places, ou le long à sept places, au pavillon de la couleur de la caisse et au hayon droit. */
+const visageVersant = (long: boolean): Portrait["visage"] => (o) => {
+  const a = long ? 0.16 : 0;
+  const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur;
+  // Pavillon noir brillant, montants compris.
+  if (!long) zone(-1, { cote: [[1.84, 1.460], [2.10, 1.552], [2.48, 1.572], [3.20, 1.550], [3.96, 1.455], [4.10, 1.720], [1.90, 1.720]] }, M.LAQUE, NOIR);
+  // Jonc chromé supérieur de vitrage courant le long du pavillon jusqu'à la custode.
+  flanc(-1, long ? [[2.18, 1.506], [4.02, 1.492], [4.02, 1.515], [2.18, 1.532]] : [[2.18, 1.504], [3.86, 1.400], [3.86, 1.425], [2.18, 1.530]], M.CHROME, ALU_CLAIR);
+  // Grande calandre trapézoïdale inversée à entourage chromé et damier de tirets satinés.
+  zone(-1, { face: [[-0.1, 0.560], [0.390, 0.575], [0.465, 0.680], [0.495, 0.855], [0.440, 0.905], [-0.1, 0.920]] }, M.CHROME, CHROME);
+  zone(-1, { face: [[-0.1, 0.588], [0.368, 0.600], [0.435, 0.690], [0.462, 0.840], [0.415, 0.880], [-0.1, 0.892]] }, M.PLASTIQUE, NOIR);
+  for (const y of [0.630, 0.680, 0.730, 0.780, 0.830]) {
+    const l = 0.34 + (y - 0.60) * 0.34, xs: [number, number, number, number][] = [];
+    for (let x = 0.06; x < l; x += 0.088) xs.push([x, Math.min(l, x + 0.044), Math.min(l, x + 0.044), x]);
+    if (xs.length) lamesFace(o, -1, xs, y - 0.008, y + 0.008, 0.014, M.CHROME, ALU_CLAIR);
+  }
+  lamesFace(o, -1, [[0, 0.044, 0.044, 0]], 0.700, 0.790, 0.018, M.CHROME, CHROME);
+  // Phares effilés échancrés par un croc couleur caisse au bas.
+  const cote: Pt[] = [[-0.1, 0.70], [0.22, 0.72], [0.46, 0.87], [0.42, 0.94], [-0.1, 0.94]];
+  zone(-1, { face: [[0.50, 0.785], [0.60, 0.745], [0.76, 0.765], [1.0, 0.820], [1.0, 0.945], [0.66, 0.915], [0.51, 0.865]], cote }, M.LAQUE, GRIS_NOIR);
+  zone(-1, { face: [[0.525, 0.798], [0.61, 0.768], [0.74, 0.782], [0.85, 0.825], [0.85, 0.905], [0.67, 0.895], [0.53, 0.855]], cote }, M.CHROME, 0x9aa4ae);
+  rond(-1, 0.60, 0.835, 0.036, 0.034, M.PHARE, BLANC, 8, cote); rond(-1, 0.745, 0.848, 0.040, 0.038, M.PHARE, BLANC, 8, cote);
+  lamesFace(o, -1, [[0.52, 0.83, 0.83, 0.52]], 0.872, 0.888, 0.016, M.PHARE, BLANC);
+  // Croc couleur caisse entamant le bord inférieur du phare.
+  zone(-1, { face: [[0.640, 0.740], [0.705, 0.748], [0.688, 0.805], [0.652, 0.800]], cote }, M.PEINTURE, caisse);
+  zone(-1, { cote: [[0.34, 0.815], [0.43, 0.860], [0.41, 0.880], [0.34, 0.855]] }, M.CLIGNO, ORANGE);
+  // Sabre chromé soulignant la jonction aile/capot.
+  flanc(-1, [[0.46, 0.940], [1.20, 1.070], [1.20, 1.092], [0.46, 0.962]], M.CHROME, ALU_CLAIR);
+  // Prise d'air basse et large sabot gris satiné.
+  zone(-1, { face: [[-0.1, 0.285], [0.52, 0.295], [0.62, 0.390], [0.54, 0.445], [-0.1, 0.455]] }, M.PLASTIQUE, NOIR);
+  zone(-1, { face: [[-0.1, 0.14], [0.88, 0.14], [0.88, 0.245], [0.58, 0.285], [-0.1, 0.295]] }, M.CHROME, 0x9aa2ab);
+  const bas: Pt[] = R(-0.1, 0.40, 0.26, 0.62);
+  zone(-1, { face: [[0.68, 0.340], [0.88, 0.355], [0.90, 0.505], [0.72, 0.490]], cote: bas }, M.PLASTIQUE, NOIR);
+  rond(-1, 0.77, 0.415, 0.032, 0.030, M.PHARE, 0xdfe6ee, 8, bas);
+  cr.plaque(-1, 0.505, 0.26, 0.056, P.PC_AV);
+  // Bandeau noir brillant pleine largeur à l'arrière avec trois griffes rouges inclinées de chaque côté.
+  const cf: Pt[] = [[-0.1, 0.96], [0.24, 0.98], [0.44, 1.09], [0.38, 1.17], [-0.1, 1.17]];
+  zone(1, { face: [[-0.1, 1.005], [0.48, 1.000], [0.56, 0.985], [1.0, 0.985], [1.0, 1.170], [0.58, 1.160], [-0.1, 1.160]], cote: cf }, M.LAQUE, NOIR);
+  for (const x of [0.515, 0.600, 0.685]) zone(1, { face: [[x, 1.018], [x + 0.044, 1.018], [x + 0.068, 1.142], [x + 0.024, 1.142]], cote: cf }, M.FEU, VIF);
+  zone(1, { face: R(0.86, 1.0, 0.98, 1.17), cote: [[0.24, 1.010], [0.36, 1.065], [0.34, 1.115], [0.24, 1.100]] }, M.CLIGNO, ORANGE);
+  cr.plaque(1, 0.855, 0.26, 0.056, P.PC_AR);
+  // Bouclier arrière noir épais à sabot gris satiné et canules chromées.
+  zone(1, { face: [[-0.1, 0.14], [1.05, 0.14], [1.05, 0.440], [0.76, 0.495], [-0.1, 0.505]], cote: [[-0.1, 0], [0.48, 0], [0.44, 0.40], [-0.1, 0.49]] }, M.PLASTIQUE, GRIS_NOIR);
+  zone(1, { face: [[-0.1, 0.16], [0.66, 0.16], [0.62, 0.305], [-0.1, 0.315]] }, M.CHROME, 0x9aa2ab);
+  zone(1, { face: [[0.68, 0.415], [0.84, 0.415], [0.84, 0.455], [0.68, 0.455]] }, M.FEU, 0x9a1018);
+  // Bas de porte gainé noir à insert chromé.
+  flanc(-1, [[1.32, 0.06], [3.14 + a, 0.06], [3.14 + a, 0.360], [1.32, 0.345]], M.PLASTIQUE, GRIS_NOIR);
+  flanc(-1, [[1.40, 0.380], [3.08 + a, 0.395], [3.08 + a, 0.422], [1.40, 0.406]], M.CHROME, ALU_CLAIR);
+};
+
 export const COURANTES: Record<string, Portrait> = {
   mirabelle: {
     // Citadine galbée : bandeau noir d'un phare à l'autre, hanches rondes, vitre arrière qui remonte en virgule, bas de porte gainé.
@@ -247,55 +297,22 @@ export const COURANTES: Record<string, Portrait> = {
     profil: [[0, 0.690], [0.05, 0.840, 0.03], [0.16, 0.930, 0.08], [0.56, 1.030, 0.22], [1.22, 1.104, 0.05], [1.96, 1.510, 0.20], [2.46, 1.624, 0.42], [3.20, 1.610, 0.36], [3.96, 1.525, 0.08], [4.24, 1.210, 0.07], [4.37, 1.115, 0.05], [4.447, 0.880]],
     vitres: [[1.36, 1.095], [1.96, 1.430], [2.24, 1.508], [2.62, 1.522], [3.30, 1.502], [3.70, 1.455], [3.86, 1.380], [3.74, 1.195], [2.56, 1.125]],
     montants: [[2.54, 2.58, 0.048], [3.32, 3.36, 0.022]], porte: 2.52,
-    visage: (o) => {
-      const { zone, trait, rond, flanc, cr } = o, caisse = o.ca.couleur;
-      // Pavillon noir brillant, montants compris.
-      zone(-1, { cote: [[1.84, 1.460], [2.10, 1.552], [2.48, 1.572], [3.20, 1.550], [3.96, 1.455], [4.10, 1.720], [1.90, 1.720]] }, M.LAQUE, NOIR);
-      // Jonc chromé supérieur de vitrage courant le long du pavillon jusqu'à la custode.
-      flanc(-1, [[2.18, 1.504], [3.86, 1.400], [3.86, 1.425], [2.18, 1.530]], M.CHROME, ALU_CLAIR);
-      // Grande calandre trapézoïdale inversée à entourage chromé et damier de tirets satinés.
-      zone(-1, { face: [[-0.1, 0.560], [0.390, 0.575], [0.465, 0.680], [0.495, 0.855], [0.440, 0.905], [-0.1, 0.920]] }, M.CHROME, CHROME);
-      zone(-1, { face: [[-0.1, 0.588], [0.368, 0.600], [0.435, 0.690], [0.462, 0.840], [0.415, 0.880], [-0.1, 0.892]] }, M.PLASTIQUE, NOIR);
-      for (const y of [0.630, 0.680, 0.730, 0.780, 0.830]) {
-        const l = 0.34 + (y - 0.60) * 0.34, xs: [number, number, number, number][] = [];
-        for (let x = 0.06; x < l; x += 0.088) xs.push([x, Math.min(l, x + 0.044), Math.min(l, x + 0.044), x]);
-        if (xs.length) lamesFace(o, -1, xs, y - 0.008, y + 0.008, 0.014, M.CHROME, ALU_CLAIR);
-      }
-      lamesFace(o, -1, [[0, 0.044, 0.044, 0]], 0.700, 0.790, 0.018, M.CHROME, CHROME);
-      // Phares effilés échancrés par un croc couleur caisse au bas.
-      const cote: Pt[] = [[-0.1, 0.70], [0.22, 0.72], [0.46, 0.87], [0.42, 0.94], [-0.1, 0.94]];
-      zone(-1, { face: [[0.50, 0.785], [0.60, 0.745], [0.76, 0.765], [1.0, 0.820], [1.0, 0.945], [0.66, 0.915], [0.51, 0.865]], cote }, M.LAQUE, GRIS_NOIR);
-      zone(-1, { face: [[0.525, 0.798], [0.61, 0.768], [0.74, 0.782], [0.85, 0.825], [0.85, 0.905], [0.67, 0.895], [0.53, 0.855]], cote }, M.CHROME, 0x9aa4ae);
-      rond(-1, 0.60, 0.835, 0.036, 0.034, M.PHARE, BLANC, 8, cote); rond(-1, 0.745, 0.848, 0.040, 0.038, M.PHARE, BLANC, 8, cote);
-      lamesFace(o, -1, [[0.52, 0.83, 0.83, 0.52]], 0.872, 0.888, 0.016, M.PHARE, BLANC);
-      // Croc couleur caisse entamant le bord inférieur du phare.
-      zone(-1, { face: [[0.640, 0.740], [0.705, 0.748], [0.688, 0.805], [0.652, 0.800]], cote }, M.PEINTURE, caisse);
-      zone(-1, { cote: [[0.34, 0.815], [0.43, 0.860], [0.41, 0.880], [0.34, 0.855]] }, M.CLIGNO, ORANGE);
-      // Sabre chromé soulignant la jonction aile/capot.
-      flanc(-1, [[0.46, 0.940], [1.20, 1.070], [1.20, 1.092], [0.46, 0.962]], M.CHROME, ALU_CLAIR);
-      // Prise d'air basse et large sabot gris satiné.
-      zone(-1, { face: [[-0.1, 0.285], [0.52, 0.295], [0.62, 0.390], [0.54, 0.445], [-0.1, 0.455]] }, M.PLASTIQUE, NOIR);
-      zone(-1, { face: [[-0.1, 0.14], [0.88, 0.14], [0.88, 0.245], [0.58, 0.285], [-0.1, 0.295]] }, M.CHROME, 0x9aa2ab);
-      const bas: Pt[] = R(-0.1, 0.40, 0.26, 0.62);
-      zone(-1, { face: [[0.68, 0.340], [0.88, 0.355], [0.90, 0.505], [0.72, 0.490]], cote: bas }, M.PLASTIQUE, NOIR);
-      rond(-1, 0.77, 0.415, 0.032, 0.030, M.PHARE, 0xdfe6ee, 8, bas);
-      cr.plaque(-1, 0.505, 0.26, 0.056, P.PC_AV);
-      // Bandeau noir brillant pleine largeur à l'arrière avec trois griffes rouges inclinées de chaque côté.
-      const cf: Pt[] = [[-0.1, 0.96], [0.24, 0.98], [0.44, 1.09], [0.38, 1.17], [-0.1, 1.17]];
-      zone(1, { face: [[-0.1, 1.005], [0.48, 1.000], [0.56, 0.985], [1.0, 0.985], [1.0, 1.170], [0.58, 1.160], [-0.1, 1.160]], cote: cf }, M.LAQUE, NOIR);
-      for (const x of [0.515, 0.600, 0.685]) zone(1, { face: [[x, 1.018], [x + 0.044, 1.018], [x + 0.068, 1.142], [x + 0.024, 1.142]], cote: cf }, M.FEU, VIF);
-      zone(1, { cote: [[0.24, 1.010], [0.36, 1.065], [0.34, 1.115], [0.24, 1.100]] }, M.CLIGNO, ORANGE);
-      cr.plaque(1, 0.855, 0.26, 0.056, P.PC_AR);
-      // Bouclier arrière noir épais à sabot gris satiné et canules chromées.
-      zone(1, { face: [[-0.1, 0.14], [1.05, 0.14], [1.05, 0.440], [0.76, 0.495], [-0.1, 0.505]], cote: [[-0.1, 0], [0.48, 0], [0.44, 0.40], [-0.1, 0.49]] }, M.PLASTIQUE, GRIS_NOIR);
-      zone(1, { face: [[-0.1, 0.16], [0.66, 0.16], [0.62, 0.305], [-0.1, 0.315]] }, M.CHROME, 0x9aa2ab);
-      zone(1, { face: [[0.68, 0.415], [0.84, 0.415], [0.84, 0.455], [0.68, 0.455]] }, M.FEU, 0x9a1018);
-      // Bas de porte gainé noir à insert chromé.
-      flanc(-1, [[1.32, 0.06], [3.14, 0.06], [3.14, 0.360], [1.32, 0.345]], M.PLASTIQUE, GRIS_NOIR);
-      flanc(-1, [[1.40, 0.380], [3.08, 0.395], [3.08, 0.422], [1.40, 0.406]], M.CHROME, ALU_CLAIR);
-    },
+    visage: visageVersant(false),
     pieces: (o) => {
       o.visiere(3.96, 4.18, -0.014, 0.034, -0.02, M.LAQUE, NOIR);
+      o.sortie(0.56, 0.250, 0.038, 0.025, 1.45);
+    },
+  },
+  versant7: {
+    // Version longue à sept places : même face, pavillon étiré presque plat, troisième rangée vitrée, hayon droit.
+    levreBrute: true, pli: 0.014,
+    lunette: { face: [[-0.1, 1.185], [0.645, 1.185], [0.650, 1.220], [0.590, 1.530], [-0.1, 1.540]] },
+    profil: [[0, 0.690], [0.05, 0.840, 0.03], [0.16, 0.930, 0.08], [0.56, 1.030, 0.22], [1.22, 1.104, 0.05], [1.96, 1.510, 0.20], [2.46, 1.628, 0.42], [3.45, 1.640, 0.40], [4.30, 1.590, 0.07], [4.50, 1.215, 0.06], [4.585, 1.115, 0.05], [4.641, 0.880]],
+    vitres: [[1.36, 1.095], [1.96, 1.430], [2.24, 1.510], [2.70, 1.530], [3.45, 1.526], [4.06, 1.494], [4.24, 1.410], [4.22, 1.215], [2.64, 1.128]],
+    montants: [[2.60, 2.65, 0.048], [3.50, 3.56, 0.034]], porte: 2.58,
+    visage: visageVersant(true),
+    pieces: (o) => {
+      o.visiere(4.28, 4.44, -0.010, 0.030, -0.02, M.LAQUE, NOIR);
       o.sortie(0.56, 0.250, 0.038, 0.025, 1.45);
     },
   },

@@ -6,7 +6,7 @@
 import type { RailsPoses } from "./mondeProcedural.ts";
 
 export const RAILS_POSES: Record<string, RailsPoses> = {
-  azur: { empreinte: "707:2942713642", plages: {
+  azur: { empreinte: "735:827984127", plages: {
     "a1-viaduc-o": [[62,67],[62,67]],
     "a1-viaduc-e": [[0,5],[0,5]],
     "liaison-canyon-col": [[],[3,10]],
@@ -49,13 +49,13 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "corniche-couchant": [[],[85,105]],
     "roche-grise-ouest": [[2,18,63,69,96,113,123,129,154,178],[2,10,35,41,67,81,93,99,126,156]],
     "mouettes-pont": [[],[52,56]],
-    "porte-rouge": [[2,9,35,60],[2,10,35,61]],
+    "porte-rouge": [[2,9,35,40],[2,10,36,58]],
     "mesas-nord": [[],[3,9]],
     "mesas-ouest": [[],[2,12]],
     "mesas-est": [[28,32],[28,39]],
     "pointe-nord": [[39,45],[39,45]],
     "bois-noir-entree": [[2,8],[2,8]],
-    "aiguilles-sud": [[18,23,53,63,90,96,137,155,181,187,228,242,267,271],[50,56,93,107,134,140,184,195,225,231,298,303]],
+    "aiguilles-sud": [[18,23,53,63,90,96,137,154,181,187,228,242,267,271],[50,56,93,107,134,140,184,196,225,231,298,303]],
     "aiguilles-nord": [[14,19,34,38,63,69,78,96,126,131,144,160,188,194,210,217,238,243],[35,66,93,99,111,128,158,164,175,191,215,222]],
     "massif-est": [[203,210],[2,10,201,210]],
     "lac-noir-pont": [[2,11],[2,9]],
@@ -75,12 +75,11 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "sauvage-est": [[2,9],[]],
     "vallee-no-a1~3": [[],[77,85]],
     "acces-belvedere~2": [[33,42],[]],
-    "landes-cap~4": [[],[7,14]],
+    "landes-cap~4": [[],[7,15]],
     "cap-gris-pont~3": [[41,48],[40,48]],
-    "coteaux-no~3": [[140,144],[140,144]],
+    "coteaux-no~3": [[140,144],[139,144]],
     "col-vents-est~2": [[],[3,30]],
     "col-vents-est~3": [[],[17,21]],
-    "corniche-landes~3": [[],[103,110]],
     "mesas-falaises~2": [[40,52],[39,51]],
     "mesas-falaises~3": [[319,324],[319,325]],
     "e12-rampe-a": [[19,31],[19,31]],
@@ -156,5 +155,11 @@ export const RAILS_POSES: Record<string, RailsPoses> = {
     "plaisir-8c": [[2,6,211,217],[2,7,213,218]],
     "plaisir-35": [[2,9],[2,8]],
     "plaisir-36": [[2,7],[2,9]],
+    "courbe-aube": [[],[136,140,178,197]],
+    "courbe-tamaris": [[],[129,134]],
+    "courbe-acces-midi": [[2,6],[2,6]],
+    "courbe-acces-levant": [[2,9],[2,7]],
+    "courbe-acces-terrasses": [[12,19],[12,19]],
+    "courbe-acces-magnanerie": [[5,13],[8,13]],
   } },
 };

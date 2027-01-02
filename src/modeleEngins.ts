@@ -13,8 +13,7 @@ import { cabinePorteur, construireUtilitaire, outils } from "./modeleUtilitaire.
 import { ModeleUsager } from "./modeleVoiture.ts";
 import { COTES, type Service } from "./secoursReels.ts";
 import type { Commande } from "./usine.ts";
-import { parcPolice } from "./voituresPolice.ts";
-import { VOITURES_SECOURS } from "./voituresSecours.ts";
+import { ficheSecours } from "./flotteSecours.ts";
 
 /** Ce que `VueSecours` demande à un véhicule. `cligno` : −1, 0, 1, ou 2 pour les deux côtés. */
 export interface ModeleEngin { readonly racine: THREE.Group; readonly av: number; readonly ar: number; readonly rayon: number; rouler(tour: number, braquage: number): void; image(t: number, nuit: number, freine: boolean, cligno: number): void; /** À l'arrêt pour protéger : panneau à flèche levé, brosses au sol. */ travailler?(oui: boolean, t: number): void }
@@ -93,13 +92,14 @@ class ModelePatrouille extends ModeleOrange implements ModeleEngin {
   }
 }
 
-const ficheDe = { ambulance: "ambulance", pompiers: "fpt" } as const;
+/** Véhicule par défaut d'un service, quand l'intervention n'en a pas choisi. */
+const DEFAUT = { police: "police_suv", ambulance: "ambulance", pompiers: "fpt" } as const;
 /** Pièces à demander d'abord au second fil : construites ici, elles coûteraient une saccade. */
-export const commandeEngin = (q: Service): Commande | null => (q === "police" ? { genre: "expo", id: parcPolice().suv.id } : q === "ambulance" || q === "pompiers" ? { genre: "expo", id: ficheDe[q] } : null);
-export function creerEngin(q: Exclude<Service, "depanneuse">): ModeleEngin {
-  if (q === "voirie") return new ModeleVoirie(); if (q === "patrouille") return new ModelePatrouille();
-  if (q === "police") { const p = new ModelePolice(parcPolice().suv); return new ModeleBleu(p.modele, (t, nuit) => p.image(true, t, nuit)); }
-  const f = VOITURES_SECOURS.find((v) => v.id === ficheDe[q])!, m = new ModeleUsager(0, 0, f), g = new Gyrophares(m.gyros); m.racine.add(g.racine); return new ModeleBleu(m, (t, nuit) => g.suivre(true, t, nuit), m.milieu);
+export const commandeEngin = (q: Service, id?: string): Commande | null => (q === "police" || q === "ambulance" || q === "pompiers" ? { genre: "expo", id: id ?? DEFAUT[q] } : null);
+export function creerEngin(q: Exclude<Service, "depanneuse">, id?: string): ModeleEngin {
+  if (q === "voirie") return new ModeleVoirie(); if (q === "patrouille") return new ModelePatrouille(); const f = ficheSecours(id ?? DEFAUT[q])!;
+  if (q === "police") { const p = new ModelePolice(f); return new ModeleBleu(p.modele, (t, nuit) => p.image(true, t, nuit)); }
+  const m = new ModeleUsager(0, 0, f), g = new Gyrophares(m.gyros); m.racine.add(g.racine); return new ModeleBleu(m, (t, nuit) => g.suivre(true, t, nuit), m.milieu);
 }
 /** Cône de chantier, d'un seul maillage pour tous : la foule de cônes ne coûte qu'un dessin. */
 export function creerCones(nombre: number): THREE.InstancedMesh {

@@ -234,6 +234,7 @@ tests/accidentes.test.ts
 tests/abonnements.test.ts
 tests/ombresFoule.test.ts
 tests/livrees.test.ts
+tests/flotteSecours.test.ts
 tests/projetAtelier.test.ts
 tests/modeles.test.ts|^gabarits : un modèle mal décrit est ramené à une silhouette plausible, et le contrôle voit les erreurs
 tests/reserveChocs.test.ts
@@ -322,7 +323,9 @@ tests/burn.test.ts
 tests/erreurs.test.ts
 tests/duelsPilotes.test.ts
 tests/plaisir.test.ts
+tests/ileDepartementale.test.ts
 tests/droites.test.ts
+tests/courbes.test.ts
 tests/basCotes.test.ts
 tests/exploPonts.test.ts
 tests/panneauxRegion.test.ts

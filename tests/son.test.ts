@@ -545,7 +545,7 @@ test("turbo : il s'entend sur tout moteur qui en a un, jamais sur un atmosphéri
 });
 
 test("vue intérieure : son un peu étouffé et vent réduit, selon la voiture ; rien ne change dehors", () => {
-  const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1, timbre: 1 });
+  const iso = (id: string) => isolation("voiture", VOITURES.find((f) => f.id === id)!); assert.deepEqual(filtreHabitacle(0), { coupure: 18000, aigus: -0, niveau: 1, vent: 1, timbre: 1, caisse: 0 });
   assert.ok(iso("mx") < iso("gt3rs") && iso("gt3rs") < iso("s16") && iso("s16") < iso("berline_l6"), "cabriolet, piste, citadine, berline");
   for (const [g, l] of [["voiture", VOITURES], ["moto", MOTOS]] as const) for (const f of l) { const i = isolation(g, f), q = filtreHabitacle(i); assert.ok(i >= 0 && i <= 1, f.id); assert.ok(q.niveau > 0.62 && q.coupure > 2790 && q.vent >= 0.5 && q.timbre >= 0.4, `${f.id} : étouffé, jamais éteint`); if (g === "moto") assert.ok(i < 0.3, f.id); }
 });

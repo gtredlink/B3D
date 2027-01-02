@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Any distributed derivative work, even partial or AI-generated, must stay under GPL v3, keep this notice and provide its source code.
 /** Emplacements des radars fixes et des contrôles de police, tirés de la carte : toujours les mêmes sur une île donnée. */
+import { estIle } from "./ileDepartementale.ts";
 import { estPlaisir } from "./plaisir.ts";
 import { estCircuit, limiteEn } from "./limites.ts";
 import type { Carte, NoeudMonde, PointRoute, TronconRoute } from "./types.ts";
@@ -51,14 +52,16 @@ export function placeAuBord(carte: Carte, r: TronconRoute, i: number, sens: 1 | 
 }
 const index = (P: readonly PointRoute[], s: number) => { let a = 0, b = P.length - 1; while (a < b) { const m = (a + b) >> 1; if (P[m].s < s) a = m + 1; else b = m; } return a; };
 
+const rangDe = (S: Float64Array, s: number) => { let a = 0, b = S.length - 1; while (a < b) { const m = (a + b) >> 1; if (S[m] < s) a = m + 1; else b = m; } return a; };
+
 /** Tous les endroits convenables : route dégagée, limite stable, ligne droite ou grande courbe. */
 export function postes(carte: Carte, recul: number, place: number, pas = 60, garde: (p: PointRoute, r: TronconRoute) => boolean = () => true): Poste[] {
   const l: Poste[] = [];
   for (const r of carte.routes) {
     if (estCircuit(r.id) || r.voisine || r.bretelle || r.acces || r.zone30 || r.niveau !== 0 || r.surface === "gravier" || r.surface === "terre") continue;
-    const P = r.points, L = P[P.length - 1].s, g = genreRoute(r); if (L < 260) continue;
-    for (let s = 120; s < L - 120; s += pas) {
-      const i = index(P, s); if (!garde(P[i], r)) continue;
+    const P = r.points, A = r.courbee?.s, L = A ? A[A.length - 1] : P[P.length - 1].s, g = genreRoute(r); if (L < 260) continue;
+    for (let s0 = 120; s0 < L - 120; s0 += pas) {
+      const i = A ? rangDe(A, s0) : index(P, s0), s = A ? P[i].s : s0; if (!garde(P[i], r)) continue;
       const lim = limiteEn(r, s); if (!lim || lim < LIMITE_MIN[g] || [-110, 0, 60].some((d) => ([1, -1] as const).some((c) => limiteEn(r, s + d, false, c) !== lim))) continue;
       let droit = true; for (let k = index(P, s - 110); k < P.length && P[k].s < s + 60; k++) if (Math.abs(P[k].courbure) > 1 / 260) { droit = false; break; }
       if (!droit) continue;
@@ -77,9 +80,11 @@ export const lireDensite = (x: unknown): number => (typeof x === "number" && (DE
 /** Quatre radars à la densité 1, éloignés les uns des autres, chacun annoncé par son panneau. Les premiers restent en place quand on en ajoute. */
 export function placerRadars(carte: Carte, densite = 1): Radar[] {
   // Départementales ajoutées et droites assouplies : aucun radar fixe, pour que ceux d'avant gardent leur place.
-  const ajoutee = new Set(carte.routes.filter((r) => estPlaisir(r.id) || r.origine !== undefined).map((r) => r.id));
+  const ajoutee = new Set(carte.routes.filter((r) => estPlaisir(r.id) || estIle(r.id) || (r.origine !== undefined && !r.courbee)).map((r) => r.id));
+  // Portion légèrement courbée depuis : pas de radar, ceux du reste de la route ne bougent pas.
+  const courbees = new Map(carte.routes.filter((r) => r.courbee).map((r) => [r.id, r])), deplace = (p: Poste) => { const r = courbees.get(p.route), i = r ? index(r.points, p.s) : 0; return Boolean(r?.courbee!.portions.some(([a, b]) => i > a && i < b)); };
   // Ni masqué par un panneau, ni lui-même devant : 30 m de champ libre.
-  const tous = postes(carte, 1.7, 3).filter((p) => !ajoutee.has(p.route) && !panneauPres(carte, p.px, p.pz, 30)), choix: Radar[] = [], par = new Map(carte.routes.map((r) => [r.id, r]));
+  const tous = postes(carte, 1.7, 3).filter((p) => !ajoutee.has(p.route) && !deplace(p) && !panneauPres(carte, p.px, p.pz, 30)), choix: Radar[] = [], par = new Map(carte.routes.map((r) => [r.id, r]));
   const genres = Object.keys(RADARS) as Genre[], ordre: Genre[] = []; for (let k = 0; k < Math.ceil(densite); k++) for (const g of genres) for (let n = 0; n < RADARS[g]; n++) ordre.push(g);
   const total = Math.max(1, Math.round((ordre.length / Math.ceil(densite)) * densite));
   for (const g of ordre.slice(0, total)) {
@@ -92,8 +97,8 @@ const panneauPres = (carte: Carte, x: number, z: number, d: number) => Boolean(c
 function annoncer(carte: Carte, r: TronconRoute, p: Poste, loin: number) {
   // Sur un tronçon court, le panneau se rapproche, sans jamais descendre sous 60 % de la distance voulue.
   for (let d = loin; d >= loin * 0.6; d -= 15) {
-    const s = p.s - d * p.sens; if (s < 25 || s > r.points[r.points.length - 1].s - 25) continue;
-    const i = index(r.points, s), b = bord(carte, r, i, p.sens, 1.9, 1.5); if (b && !panneauPres(carte, b.x, b.z, 20)) return { ...b, tx: r.points[i].tx * p.sens, tz: r.points[i].tz * p.sens };
+    const A = r.courbee?.s, s = (A ? A[index(r.points, p.s)] : p.s) - d * p.sens; if (s < 25 || s > (A ? A[A.length - 1] : r.points[r.points.length - 1].s) - 25) continue;
+    const i = A ? rangDe(A, s) : index(r.points, s), b = bord(carte, r, i, p.sens, 1.9, 1.5); if (b && !panneauPres(carte, b.x, b.z, 20)) return { ...b, tx: r.points[i].tx * p.sens, tz: r.points[i].tz * p.sens };
   }
   return null;
 }

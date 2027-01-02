@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { genererMonde } from "../src/carte/mondeProcedural.ts";
 
 const MER = /^(mimosa-|ville5-|sauvage-|village-calanque)/;
-const sans = genererMonde(42, "azur", "A", { littoral: false }), avec = genererMonde(42, "azur", "A");
+const sans = genererMonde(42, "azur", "A", { littoral: false }), avec = genererMonde(42, "azur", "A", { ile: false });
 
 test("bord de mer : l'existant ne bouge pas, les sauvegardes restent valables", () => {
   // Les droites assouplies ont leur propre contrôle (droites.test.ts) : ici, le bord de mer seul

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { CLE_MEMOIRE_MONDES, MemoireMondes, type StockageSimple } from "../src/carte/memoire.ts";
 import { construireCarteMonde, DEMI_TERRE_PLEIN, genererMonde, HAUTEUR_TROTTOIR, LONGUEUR_COUPURE, LARGEUR_TROTTOIR, marquagesDeRoute, MONDES_PRETS, penteMaxRoute } from "../src/carte/mondeProcedural.ts";
 import { RIVE_AUTOROUTE } from "../src/carte/autoroutes.ts";
+import { NOEUDS_ILE } from "../src/carte/ileDepartementale.ts";
 import { MAILLAGE } from "../src/carte/maillage.ts";
 import type { Carte } from "../src/carte/types.ts";
 import type { Obstacle } from "../src/chocs.ts";
@@ -178,8 +179,8 @@ test("routes : pente plafonnée par type de voie, déblais et remblais modérés
 
 test("carrefours : plateau commun plat (tracé, physique), bras écartés d'au moins 30°, giratoires cohérents", () => {
   for (const { nom, d, carte } of mondesPrets()) {
-    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 + 15 /* bord de mer : 12 à Port-Mimosa, la Pointe des Pins, 2 sur la côte sauvage */ + 30 /* huit aires : quatre nœuds de pleine voie chacune, deux changements de limite en moins */ : 31);
-    if (d.id === "azur") assert.equal(d.noeuds.filter((n) => !n.voie).length, 312, "carrefours");
+    assert.equal(d.noeuds.length, d.id === "azur" ? 145 + MAILLAGE.noeuds.length + 115 + 15 /* bord de mer : 12 à Port-Mimosa, la Pointe des Pins, 2 sur la côte sauvage */ + 30 /* huit aires : quatre nœuds de pleine voie chacune, deux changements de limite en moins */ + NOEUDS_ILE.length : 31);
+    if (d.id === "azur") assert.equal(d.noeuds.filter((n) => !n.voie).length, 312 + NOEUDS_ILE.length, "carrefours");
     assert.ok(d.noeuds.filter((n) => n.giratoire).length >= 12, `${nom} : giratoires attendus`);
     for (const nd of d.noeuds) {
       if (nd.voie) continue; // pleine voie d'autoroute : ni plateau ni priorité, voir autoroutes.test.ts
@@ -703,7 +704,7 @@ test("taille du monde : plus de 200 km² de terres, plus de 300 km de routes, ch
   const km2 = (n * PAS * PAS) / 1e6;
   assert.ok(km2 >= 200, `${km2.toFixed(1)} km² de terres`);
   assert.ok(d.longueurTotale >= 300_000, `${(d.longueurTotale / 1000).toFixed(1)} km de routes`);
-  assert.deepEqual([...noms.keys()].sort(), ["Bois-Noir", "Grand Sud", "Landes du Couchant", "Mesas", "Salines"]);
+  assert.deepEqual([...noms.keys()].sort(), ["Bois-Noir", "Courbelande", "Grand Sud", "Landes du Couchant", "Mesas", "Salines"]);
   for (const [nom, c] of noms) assert.ok((c * PAS * PAS) / 1e6 > 9, `${nom} trop petite`);
   assert.ok(biomes.get("Mesas")!.has("canyon") && biomes.get("Bois-Noir")!.has("neige") && biomes.get("Landes du Couchant")!.has("montagne"));
   // Un pays vert : sable et roche ocre par touches seulement, dans chaque terre

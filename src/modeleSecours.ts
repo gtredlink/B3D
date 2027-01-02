@@ -60,6 +60,8 @@ function chevrons(so: Soupe, x0: number, x1: number, y0: number, y1: number, z: 
 
 function ambulance(so: Soupe, m: Mesures, coul: number): EquipementSecours {
   const { boite, tube } = outils(so), D = m.L / 2, w = m.l / 2, r = m.r, R = r + 0.075, av = -D + NEZ_SECOURS.ambulance, ar = av + m.emp, h = m.h - 0.12, hv = 2.12;
+  // Celle des pompiers est rouge : bande et lettres blanches, appel au 18.
+  const rouge = m.id === "secours_vsav", TRAIT = rouge ? BLANC : BLEU;
   const porte: [number, number] = [-D + 1.32, -D + 2.28], lat: [number, number] = [porte[1] + 0.06, porte[1] + 1.2], nez = matiereNez(coul, hv), A: Anneau[] = nezFourgon(hv + 0.36), rec = A[A.length - 1][2], vit: [number, number] = [lat[0] + 0.14, lat[1] - 0.14];
   const c = peau(so, {
     z0: -D, z1: D, w, rav: 0.28, rar: 0.12, arches: [av, ar], R, r, ceinture: 1.03,
@@ -76,7 +78,7 @@ function ambulance(so: Soupe, m: Mesures, coul: number): EquipementSecours {
         if (y < hv + 0.05 && (entre(z, porte[1], porte[1] + 0.012) || entre(z, porte[0], porte[0] + 0.012) && y < 1.32 || s > 0 && entre(z, lat[1], lat[1] + 0.012))) return [M.LAQUE, NOIR];
         // Cellule : vitres dépolies, large bande bleue et damier réfléchissant à la ceinture.
         if ((entre(z, ...vit) || s < 0 && entre(z, vit[1] + 0.3, D - 0.5)) && entre(y, 1.6, hv - 0.02)) return [M.LAQUE, 0xb9c6cf];
-        if (entre(y, 1.08, 1.29) && z > porte[0] + 0.02) return [M.LAQUE, BLEU];
+        if (entre(y, 1.08, 1.29) && z > porte[0] + 0.02) return [M.LAQUE, TRAIT];
         if (entre(y, 0.81, 1.03) && z > porte[1] + 0.02) return [M.LAQUE, JAUNE];
       }
       if (zone === "coinAr") { if (entre(y, 0.8, 1.1)) return [M.FEU, ROUGE]; if (entre(y, 1.1, 1.3)) return [M.CLIGNO, 0]; if (entre(y, 1.3, 1.62)) return [M.FEU, ROUGE]; }
@@ -90,20 +92,20 @@ function ambulance(so: Soupe, m: Mesures, coul: number): EquipementSecours {
   for (const s of [-1, 1]) {
     boite(0.024, 0.036, 0.16, s * (w + 0.004), 1.14, porte[1] - 0.14, M.PLASTIQUE, NOIR);
     const x = s * (c.x(1.45) + 0.004), ry = (s * Math.PI) / 2;
-    ecrire(so, "AMBULANCE", 0.2, x, 1.46, lat[1] + 0.86, ry, BLEU); ecrire(so, "15", 0.24, s * (c.x(1.9) + 0.012), 1.92, D - 0.3, ry, ROUGE);
+    ecrire(so, rouge ? "POMPIERS" : "AMBULANCE", 0.2, x, 1.46, lat[1] + 0.86, ry, TRAIT); ecrire(so, rouge ? "18" : "15", 0.24, s * (c.x(1.9) + 0.012), 1.92, D - 0.3, ry, rouge ? BLANC : ROUGE);
     // Croix bleue pleine sur la porte.
-    boite(0.012, 0.1, 0.34, s * (c.x(1.0) + 0.001), 0.94, porte[0] + 0.45, M.LAQUE, BLEU); boite(0.012, 0.34, 0.1, s * (c.x(1.0) + 0.001), 0.94, porte[0] + 0.45, M.LAQUE, BLEU);
+    boite(0.012, 0.1, 0.34, s * (c.x(1.0) + 0.001), 0.94, porte[0] + 0.45, M.LAQUE, TRAIT); boite(0.012, 0.34, 0.1, s * (c.x(1.0) + 0.001), 0.94, porte[0] + 0.45, M.LAQUE, TRAIT);
   }
   boite(0.02, 0.05, 1.35, c.x(1.45) + 0.004, 1.32, lat[1] + 0.72, M.PLASTIQUE, GRIS); boite(0.024, 0.036, 0.16, w + 0.002, 1.14, lat[0] + 0.14, M.PLASTIQUE, NOIR);
   // Portes arrière vitrées, marchepied.
   boite(0.012, h - 0.85, 0.012, 0, 0.62 + (h - 0.85) / 2, D - 0.004, M.LAQUE, NOIR, -0.012); boite(0.05, 0.2, 0.03, 0.07, 1.3, D + 0.006, M.PLASTIQUE, NOIR); boite(0.52, 0.11, 0.02, -0.42, 0.72, D + 0.006, M.PLASTIQUE, 0xf2f2ee);
   for (const s of [-1, 1]) boite(0.6, 0.46, 0.014, s * 0.42, 1.86, c.dos(1.86) + 0.004, M.LAQUE, 0xb9c6cf, -0.02);
-  chevrons(so, 0.02, w - 0.14, 0.84, 1.2, D + 0.006, JAUNE, BLEU);
+  chevrons(so, 0.02, w - 0.14, 0.84, 1.2, D + 0.006, JAUNE, rouge ? ROUGE : BLEU);
   boite(m.l - 0.1, 0.16, 0.2, 0, 0.5, D + 0.02, M.PLASTIQUE, BRUT); boite(1.2, 0.02, 0.2, 0, 0.59, D + 0.03, M.ALU, GRIS);
   // Climatiseur de toit et rampe.
   boite(0.9, 0.09, 0.7, 0, h + 0.03, 0.7, M.PLASTIQUE, 0xdfe4e8); tube(0.02, 0.3, 0.5, h + 0.015, 1.6, M.PLASTIQUE, NOIR, "z", 6);
   const zR = -D + 2.75;
-  boite(1.4, 0.05, 0.24, 0, h + 0.005, zR, M.PLASTIQUE, 0x2a2f36); ecrire(so, "AMBULANCE", 0.1, 0, 0.955, -D + 0.028, Math.PI, BLEU);
+  boite(1.4, 0.05, 0.24, 0, h + 0.005, zR, M.PLASTIQUE, 0x2a2f36); ecrire(so, rouge ? "POMPIERS" : "AMBULANCE", 0.1, 0, 0.955, -D + 0.028, Math.PI, TRAIT);
   for (const s of [-1, 1]) boite(0.16, 0.05, 0.16, s * 0.72, h - 0.005, D - 0.5, M.PLASTIQUE, 0x2a2f36);
   return {
     gyros: [{ x: -0.42, y: h + 0.03, z: zR, l: 0.5 }, { x: 0.42, y: h + 0.03, z: zR, l: 0.5 }, { x: -0.72, y: h + 0.02, z: D - 0.5, l: 0.13 }, { x: 0.72, y: h + 0.02, z: D - 0.5, l: 0.13 }],
@@ -272,20 +274,20 @@ function citerne(so: Soupe, m: Mesures, coul: number): EquipementSecours {
 
 /** Caisse complète d'un véhicule de secours, dans le repère de la caisse (z = 0 au milieu de l'empattement) ; null pour les autres. */
 export function assemblerSecours(m: Mesures, couleur: number, o: Options): Caisse | null {
-  const dessin = { ambulance, fpt: pompeTonne, ccf: citerne, citybus: autobus, carscolaire: autobus }[m.id];
+  const cle = m.id === "secours_vsav" ? "ambulance" : m.id, dessin = { ambulance, fpt: pompeTonne, ccf: citerne, citybus: autobus, carscolaire: autobus }[cle];
   if (!dessin) return null;
-  const so = new Soupe(), eq = dessin(so, m, couleur), dz = -m.emp / 2 - (-m.L / 2 + NEZ_LOURDS[m.id]);
+  const so = new Soupe(), eq = dessin(so, m, couleur), dz = -m.emp / 2 - (-m.L / 2 + NEZ_LOURDS[cle]);
   for (let i = 0; i < so.nt * 27; i += 9) so.v[i + 2] += dz;
   const p = eq.poste; p.zOeil += dz; p.zPlanche += dz; p.fond += dz; p.baie += dz; eq.lance[2] += dz; for (const g of eq.gyros) g.z += dz;
-  const t = tracer(m); Object.assign(t, { pneu: PNEUS_LOURDS[m.id], jante: "tole", evase: 0, corps: "fourgon", garde: p.plancher - 0.07 });
-  const c = coter(m, t), zAv = -m.emp / 2 - NEZ_LOURDS[m.id]; Object.assign(c, { zAv, zAr: zAv + m.L, zBaie: p.baie, zHaut: p.zOeil - 0.3, zSommet: p.zOeil });
+  const t = tracer(m); Object.assign(t, { pneu: PNEUS_LOURDS[cle], jante: "tole", evase: 0, corps: "fourgon", garde: p.plancher - 0.07 });
+  const c = coter(m, t), zAv = -m.emp / 2 - NEZ_LOURDS[cle]; Object.assign(c, { zAv, zAr: zAv + m.L, zBaie: p.baie, zHaut: p.zOeil - 0.3, zSommet: p.zOeil });
   const carene = { demi: () => m.l / 2, flanc: () => m.l / 2, haut: () => p.yPlanche, surDessus: (z: number, x: number, v: THREE.Vector3) => v.set(x, p.toit + 0.05, z) } as unknown as Carene;
   return { so, carene, t, c, m, couleur, zPorte: p.zPlanche, zMontant: p.fond, zPorteAr: p.fond, o, secours: eq };
 }
 
 /** Poste de conduite des véhicules de secours : grand volant, planche large, sièges, console de commande des gyrophares. */
 export function posteSecours(ca: Caisse, geometries: (so: Soupe) => { opaque: THREE.BufferGeometry; pieces: Habitacle["pieces"]["fixe"] }): Habitacle {
-  const p = ca.secours!.poste, so = new Soupe(), lum = new Soupe(), vo = new Soupe(), ai = new Soupe(), { boite } = outils(so), camion = ca.m.id !== "ambulance", R = camion ? 0.23 : 0.2;
+  const p = ca.secours!.poste, so = new Soupe(), lum = new Soupe(), vo = new Soupe(), ai = new Soupe(), { boite } = outils(so), camion = ca.m.id !== "ambulance" && ca.m.id !== "secours_vsav", R = camion ? 0.23 : 0.2;
   const zB = p.zPlanche, yB = p.yPlanche, prof = Math.max(0.2, zB - p.baie - 0.1), W = 2 * p.demi - 0.06;
   boite(2 * p.demi, 0.04, p.fond - p.baie - 0.2, 0, p.plancher, (p.fond + p.baie) / 2 + 0.1, M.TISSU, 0x1c1e22);
   // Planche : dessus incliné, façade, genoux.
