@@ -2,7 +2,13 @@
 
 Les nouveautés de B3D, de la plus récente à la plus ancienne. Le site suit chaque version ; les versions pour Steam Deck, Linux et Windows sont dans les [publications GitHub](https://github.com/gtredlink/B3D/releases).
 
-## 0.1.90 (2 janvier 2027)
+## 0.1.91 (2 janvier 2027)
+
+- Steam : nouvelles images du jeu dans la bibliothèque, sur le front de mer et sur circuit.
+- Steam Deck : la mise à jour automatique remplace aussi ces images, sauf celles que vous avez choisies vous-même.
+- Steam Deck : la page d'installation et le guide disent où trouver le jeu ensuite, dans l'onglet « Non Steam » de la bibliothèque.
+
+## 0.1.90
 
 - Son : les moteurs des autres véhicules se préparent au menu, et non plus au moment où une voiture passe ou au premier mètre de la partie.
 - Son : un à-coup de la machine ne fait plus taire les moteurs voisins pendant plusieurs secondes.

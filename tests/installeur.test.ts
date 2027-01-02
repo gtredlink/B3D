@@ -37,6 +37,11 @@ test("installeur Steam : la mise à jour remplace le jeu entier ou pas du tout",
   m.publier("jeu abîmé", true); assert.match(m.lancer("--maj"), /impossible/); assert.equal(readFileSync(m.jeu, "utf8"), "jeu 2"); assert.ok(!readdirSync(join(m.maison, ".local/share/B3D")).some((n) => n.endsWith("AppImage.neuf")));
 });
 
+test("installeur Steam : la mise à jour pose les nouvelles images, sauf celle que le joueur a choisie", { skip: sauter }, () => {
+  const m = monde(); m.publier("jeu 1"); m.lancer("--sans-maj"); const g = join(m.config, "grid"), f = (fin: RegExp) => join(g, readdirSync(g).find((n) => fin.test(n))!), mien = f(/p\.jpg$/), fond = f(/_hero\.jpg$/); writeFileSync(mien, "à moi");
+  for (const n of ["portrait.jpg", "bandeau.jpg"]) writeFileSync(join(m.d, "images", n), `neuve ${n}`); execFileSync("tar", ["-czf", join(m.d, "site/B3D-steam.tar.gz"), "-C", m.d, "images"]); m.publier("jeu 2"); const l = m.liste(); m.lancer("--maj");
+  assert.equal(readFileSync(fond, "utf8"), "neuve bandeau.jpg"); assert.equal(readFileSync(mien, "utf8"), "à moi"); assert.ok(m.liste().equals(l)); assert.ok(!existsSync(join(m.maison, ".local/share/B3D/images.avant")));
+});
 test("installeur à double-cliquer : il demande l'accord, ne lance que le script officiel, et un refus n'installe rien", { skip: sauter }, () => {
   const t = readFileSync("public/deck/Installer-B3D.desktop", "utf8"), cmd = t.match(/^Exec=bash -c "([^"$`\\%]*)"$/m)?.[1]; assert.ok(cmd, "commande sans caractère à protéger");
   const page = readFileSync("public/deck/index.html", "utf8"); assert.match(page, /href="Installer-B3D\.desktop"/); assert.match(t, /^Terminal=true$/m);

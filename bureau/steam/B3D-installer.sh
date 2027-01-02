@@ -33,7 +33,16 @@ telecharger() {
     bon "$ICI/$nom.neuf" "$attendu" || { rm -f "$ICI/$nom.neuf"; dire "$nom : fichier incomplet, rien n'est remplacé."; return 1; }
     chmod +x "$ICI/$nom.neuf"; mv -f "$ICI/$nom.neuf" "$ICI/$nom"; CHANGE=1
   done
-  rm -f "$ICI/sommes.neuf"; tar -xzf "$ICI/B3D-steam.tar.gz" -C "$ICI"
+  rm -f "$ICI/sommes.neuf"; rm -rf "$ICI/images.avant"; [ ! -d "$ICI/images" ] || mv "$ICI/images" "$ICI/images.avant"
+  tar -xzf "$ICI/B3D-steam.tar.gz" -C "$ICI"; rajeunir; rm -rf "$ICI/images.avant"
+}
+# Nouvelles images du jeu : posées dans Steam à la place des nôtres. Une image choisie par le joueur n'est jamais remplacée.
+rajeunir() {
+  [ -d "$ICI/images.avant" ] || return 0
+  local d n f; while IFS= read -r d; do for n in portrait.jpg paysage.jpg bandeau.jpg logo.png; do
+    cmp -s "$ICI/images/$n" "$ICI/images.avant/$n" && continue
+    for f in "$d"/userdata/[1-9]*/config/grid/*; do if [ -f "$f" ] && cmp -s "$f" "$ICI/images.avant/$n"; then cp -f "$ICI/images/$n" "$f" || true; fi; done
+  done; done < <(dossiers_steam)
 }
 
 dossiers_steam() {
@@ -130,12 +139,12 @@ case "${1:-}" in
   --maj) telecharger || { dire "Mise à jour impossible pour l'instant, le jeu reste tel quel."; exit 0; }; [ "$CHANGE" = 1 ] && dire "B3D est à jour." || true ;;
   --desinstaller)
     systemctl --user disable --now b3d-maj.timer > /dev/null 2>&1 || true; rm -f "$UNITES/b3d-maj.service" "$UNITES/b3d-maj.timer" "$MENU"; pour_steam retirer
-    rm -rf "$ICI/images"; rm -f "$JEU" "$ICI/B3D-steam.tar.gz" "$ICI/B3D-installer.sh" "$ICI/sommes.neuf"; rmdir "$ICI" 2> /dev/null || true
+    rm -rf "$ICI/images" "$ICI/images.avant"; rm -f "$JEU" "$ICI/B3D-steam.tar.gz" "$ICI/B3D-installer.sh" "$ICI/sommes.neuf"; rmdir "$ICI" 2> /dev/null || true
     dire "B3D est retiré. Vos sauvegardes restent dans Documents/B3D et ~/.config." ;;
   ""|--sans-maj)
     telecharger || arreter "téléchargement impossible. Vérifiez la connexion, puis relancez."
     menu; pour_steam ajouter; if [ "${1:-}" = --sans-maj ]; then systemctl --user disable --now b3d-maj.timer > /dev/null 2>&1 || true; else minuterie; fi
-    dire "C'est prêt : B3D est dans la bibliothèque Steam, rubrique « Hors Steam »."; dire "Sur Steam Deck, choisissez la disposition de manette « Gamepad » au premier lancement." ;;
+    dire "C'est prêt : B3D est dans la bibliothèque Steam, onglet « Non Steam »."; dire "Sur Steam Deck, choisissez la disposition de manette « Gamepad » au premier lancement." ;;
   *) arreter "option inconnue : $1" ;;
 esac
 }

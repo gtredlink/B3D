@@ -16,7 +16,7 @@ Comptez une seule installation ; ensuite, le jeu se lance depuis le mode Jeu et 
    curl -fL -o /tmp/B3D-installer.sh https://github.com/gtredlink/B3D/releases/latest/download/B3D-installer.sh && bash /tmp/B3D-installer.sh
    ```
 
-4. Double-cliquez sur **Retour au mode Jeu**, puis [réglez la manette](#4-régler-la-manette) au premier lancement.
+4. Double-cliquez sur **Retour au mode Jeu**. B3D se trouve dans **Bibliothèque** → onglet **Non Steam** (tout à droite), pas avec les jeux Steam. Puis [réglez la manette](#4-régler-la-manette) au premier lancement.
 
 Le script télécharge le jeu, contrôle le fichier, l'ajoute à Steam avec ses images et son icône, puis le met à jour tout seul chaque jour. Steam se ferme quelques secondes pendant l'ajout. Rien ne demande de mot de passe, et vos autres jeux ne sont pas touchés. Il marche aussi sur un PC Linux.
 
@@ -53,7 +53,7 @@ N'activez pas Proton : c'est une application Linux.
 ## 4. Régler la manette
 
 1. Double-cliquez sur **Retour au mode Jeu**.
-2. **Bibliothèque** → **Hors Steam** → **B3D**.
+2. Bouton **Steam** → **Bibliothèque** → onglet **Non Steam** (tout à droite) → **B3D**.
 3. Icône **manette** → choisissez une disposition **Gamepad** (manette avec joystick). Sans elle, SteamOS envoie des touches de clavier et des mouvements de souris.
 4. Dans cette disposition, vérifiez que **L2** et **R2** ont le comportement **Gâchette** (analogique) et non **Clic complet** seul : le jeu dose alors gaz et frein selon la course.
 5. **Jouer**.

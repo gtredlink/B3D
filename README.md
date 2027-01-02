@@ -15,7 +15,7 @@ Jouable en ligne : <https://gtredlink.github.io/b3d/> • [Installer sur Steam D
     <td width="33%"><a href="apercu/campagne.jpg"><img src="apercu/campagne.jpg" alt="À moto en campagne"></a><br><sub>À moto en campagne</sub></td>
   </tr>
   <tr>
-    <td width="33%"><a href="apercu/montagne.jpg"><img src="apercu/montagne.jpg" alt="Un col enneigé, dans la circulation"></a><br><sub>Un col enneigé, dans la circulation</sub></td>
+    <td width="33%"><a href="apercu/montagne.jpg"><img src="apercu/montagne.jpg" alt="Sur la route d'un col"></a><br><sub>Sur la route d'un col</sub></td>
     <td width="33%"><a href="apercu/circuit.jpg"><img src="apercu/circuit.jpg" alt="La Boucle de l'Eifel, au milieu des autres pilotes"></a><br><sub>La Boucle de l'Eifel, au milieu des autres pilotes</sub></td>
     <td width="33%"><a href="apercu/accident.jpg"><img src="apercu/accident.jpg" alt="La tôle se plie, les pièces volent"></a><br><sub>La tôle se plie, les pièces volent</sub></td>
   </tr>
@@ -34,7 +34,7 @@ Un problème, une idée ? [Ouvrir ou consulter les tickets (issues)](https://git
 
 1. Passez en **mode Bureau** : bouton Steam → Alimentation → Passer au Bureau.
 2. Ouvrez [gtredlink.github.io/b3d/deck](https://gtredlink.github.io/b3d/deck/), téléchargez l'installeur, double-cliquez dessus et acceptez.
-3. Retour au **mode Jeu** : B3D est dans la bibliothèque, rubrique « Hors Steam ».
+3. Retour au **mode Jeu**, puis bouton **Steam** → **Bibliothèque** → onglet **Non Steam** (tout à droite) : B3D est là, pas dans les jeux Steam.
 
 Sans mot de passe, et le jeu se met à jour tout seul. Réglage de la manette, ligne de commande, désinstallation : [guide Steam Deck](STEAM_DECK.md).
 
